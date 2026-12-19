@@ -3,6 +3,7 @@
 
 import SwiftUI
 import GameKit
+import SpriteKit
 
 // MARK: - 23 Daily challenge
 
