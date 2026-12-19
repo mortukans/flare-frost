@@ -39,6 +39,12 @@ final class MatchService: NSObject, ObservableObject {
     var onPartnerLeft: (() -> Void)?
 
     var localHero: Hero { isHost ? hostHero : hostHero.other }
+
+    override init() {
+        super.init()
+        // Screenshot state for the lobby: you host a room, your partner is ready.
+        if LaunchConfig.screen == "lobby" { isHost = true; roomCode = "KX7Q2M"; status = .lobby; guestReady = true }
+    }
     var bothReady: Bool { hostReady && guestReady }
 
     // MARK: Game Center

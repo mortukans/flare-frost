@@ -17,20 +17,20 @@ struct PaywallView: View {
                 RadialGradient(colors: [FFColor.ember.opacity(0.16), .clear], center: UnitPoint(x: 0.25, y: 0.4), startRadius: 10, endRadius: 420)
             }
             .ignoresSafeArea()
-            HStack(alignment: .top, spacing: 40) {
-                VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 24) {
+                VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 12) {
                         Text("PRO").font(FFFont.display(20)).foregroundStyle(FFColor.warmBackground)
                             .padding(.horizontal, 12).padding(.vertical, 4).background(RoundedRectangle(cornerRadius: 10).fill(FFColor.gold))
                         Text("Flare & Frost").font(FFFont.body(17)).foregroundStyle(FFColor.textSecondary)
                     }
-                    Text("Play without ads, unlock everything").font(FFFont.display(30)).foregroundStyle(FFColor.snow)
-                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    Text("Play without ads,\nunlock everything").font(FFFont.display(28)).foregroundStyle(FFColor.snow)
+                        .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
                     // Only what Pro delivers today (review S19): Storm Peaks is marked as coming.
                     ForEach(["No ads for you and your partner", "Unlimited hints", "2 Pro-only skins", "Pro badge in every lobby", "Storm Peaks world (coming soon)"], id: \.self) { b in
                         HStack(spacing: 12) {
                             Image(systemName: "checkmark").font(.system(size: 15, weight: .heavy)).foregroundStyle(FFColor.success)
-                            Text(b).font(FFFont.body(16)).foregroundStyle(FFColor.snow).oneLine(0.85)
+                            Text(b).font(FFFont.body(15)).foregroundStyle(FFColor.snow).oneLine(0.8)
                         }
                     }
                 }
@@ -55,11 +55,11 @@ struct PaywallView: View {
                     }
                     .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.textSecondary).underline()
                 }
-                .frame(width: 340)
+                .frame(width: 300)
                 .padding(.top, 34)
             }
             .padding(.leading, 56)
-            .padding(.trailing, 84)
+            .padding(.trailing, 70)
             .padding(.top, 16)
             IconButton(systemName: "xmark", label: "Close") { app.pop() }
                 .padding(.trailing, 20).padding(.top, 12)
