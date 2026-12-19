@@ -19,6 +19,8 @@ struct GameScreen: View {
                 Color.black.ignoresSafeArea()
                 SpriteView(scene: session.scene, options: [.ignoresSiblingOrder])
                     .ignoresSafeArea()
+                    .onAppear { fit(geo) }
+                    .onChange(of: geo.size) { _, _ in fit(geo) }
                     .accessibilityLabel("Level \(session.level.id) \(session.level.name)")
                     .accessibilityIdentifier("game.scene")
                     .gesture(pingGesture(in: geo.size))
@@ -27,7 +29,10 @@ struct GameScreen: View {
                     TouchControls(session: session, layout: save.settings.layout, leftHanded: save.settings.leftHanded)
                 }
                 hud
-                if let coach = session.coach, session.phase == .playing { CoachBanner(step: coach) }
+                if let coach = session.coach, session.phase == .playing {
+                    CoachBanner(step: coach)
+                    CoachPointers(session: session, step: coach, layout: save.settings.layout, leftHanded: save.settings.leftHanded)
+                }
                 if let hintText { hintBanner(hintText) }
                 overlays
             }
@@ -44,6 +49,12 @@ struct GameScreen: View {
         }
     }
 
+    /// The level is drawn below the HUD and inside the horizontal safe area (Dynamic Island, rounded corners).
+    private func fit(_ geo: GeometryProxy) {
+        let i = geo.safeAreaInsets
+        session.scene.fitInsets = UIEdgeInsets(top: 62 + i.top, left: max(i.leading, 8), bottom: max(i.bottom, 4), right: max(i.trailing, 8))
+    }
+
     // MARK: HUD
 
     private var hud: some View {
@@ -52,17 +63,19 @@ struct GameScreen: View {
                 IconButton(systemName: "pause.fill", label: "Pause") { session.pause() }
                     .accessibilityIdentifier("game.pause")
                 Chip(fill: Color.black.opacity(0.55)) {
-                    Text("\(session.level.id) \(session.level.name)").font(FFFont.display(17)).foregroundStyle(FFColor.snow)
-                    Text(formatTime(session.clock)).font(FFFont.display(17)).foregroundStyle(FFColor.gold).monospacedDigit()
-                    gemCount(.flare, session.gems.flare, session.gems.flareTotal)
-                    Text("·").foregroundStyle(FFColor.textSecondary)
-                    gemCount(.frost, session.gems.frost, session.gems.frostTotal)
+                    Text("\(session.level.id) \(session.level.name)").font(FFFont.display(17)).foregroundStyle(FFColor.snow).oneLine()
+                    if !session.isTutorial {
+                        Text(formatTime(session.clock)).font(FFFont.display(17)).foregroundStyle(FFColor.gold).monospacedDigit()
+                        gemCount(.flare, session.gems.flare, session.gems.flareTotal)
+                        Text("·").foregroundStyle(FFColor.textSecondary)
+                        gemCount(.frost, session.gems.frost, session.gems.frostTotal)
+                    }
                 }
                 Spacer()
                 if session.isOnline { partnerChip } else { swapControl }
             }
-            .padding(.horizontal, 44)
-            .padding(.top, 10)
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
             Spacer()
         }
     }
@@ -111,7 +124,7 @@ struct GameScreen: View {
             .accessibilityIdentifier("game.emotes")
             Chip(fill: Color.black.opacity(0.55)) {
                 Circle().fill(session.localHero.other.color).frame(width: 10, height: 10)
-                Text(session.partnerName ?? "Partner").font(FFFont.body(14, weight: .semibold)).foregroundStyle(FFColor.snow)
+                Text(session.partnerName ?? "Partner").font(FFFont.name(14, weight: .semibold)).foregroundStyle(FFColor.snow).oneLine()
                 Text("as \(session.localHero.other.displayName)").font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary)
                 ConnectionBars(bars: session.connectionBars)
             }
@@ -123,7 +136,7 @@ struct GameScreen: View {
             .sequenced(before: DragGesture(minimumDistance: 0))
             .onEnded { value in
                 guard session.isOnline, case .second(true, let drag?) = value else { return }
-                session.ping(atWorld: session.scene.convertPoint(fromView: drag.location))
+                session.ping(atWorld: session.scene.worldPoint(fromViewPoint: drag.location))
             }
     }
 
@@ -211,15 +224,22 @@ struct TouchControls: View {
         CGPoint(x: (leftHanded ? 1 - p.x : p.x) * w, y: p.y * h)
     }
 
+    /// Floating stick: invisible until the left thumb touches. A faint hint ring shows only in the first
+    /// 3 seconds of a World 1 level (designer review G2).
     private func moveArea(width: CGFloat, height: CGFloat) -> some View {
         let rest = CGPoint(x: leftHanded ? width - 120 : 120, y: height - 90)
+        let hint = stickOrigin == nil && session.level.world == 1 && session.clock < 3
         return ZStack {
             Color.white.opacity(0.001)
-            let origin = stickOrigin ?? rest
-            Circle().stroke(Color.white.opacity(0.25), lineWidth: 3).frame(width: 104 * layout.scale, height: 104 * layout.scale)
-                .position(origin)
-            Circle().fill(Color.white.opacity(0.35)).frame(width: 46 * layout.scale, height: 46 * layout.scale)
-                .position(knob(origin: origin))
+            if let origin = stickOrigin {
+                Circle().stroke(Color.white.opacity(0.3), lineWidth: 3).frame(width: 104 * layout.scale, height: 104 * layout.scale)
+                    .position(origin)
+                Circle().fill(Color.white.opacity(0.4)).frame(width: 46 * layout.scale, height: 46 * layout.scale)
+                    .position(knob(origin: origin))
+            } else if hint {
+                Circle().stroke(Color.white.opacity(0.12), lineWidth: 2).frame(width: 104 * layout.scale, height: 104 * layout.scale)
+                    .position(rest)
+            }
         }
         .frame(width: width, height: height)
         .contentShape(Rectangle())
@@ -258,6 +278,7 @@ struct TouchControls: View {
             .background(Circle().fill(Color.black.opacity(jumpDown ? 0.6 : 0.4)))
             .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 4))
             .scaleEffect(jumpDown ? 0.94 : 1)
+            .opacity(jumpDown ? 0.8 : 0.45)
             .contentShape(Circle())
             .gesture(
                 DragGesture(minimumDistance: 0)
@@ -282,6 +303,7 @@ struct TouchControls: View {
             .overlay(Circle().stroke(hero.color, lineWidth: 4))
             .overlay(Circle().trim(from: 0, to: session.cooldown).stroke(Color.white.opacity(0.85), style: StrokeStyle(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(-90)))
             .scaleEffect(powerDown ? 0.94 : 1)
+            .opacity(powerDown ? 0.85 : 0.45)
             .contentShape(Circle())
             .gesture(
                 DragGesture(minimumDistance: 0)
@@ -340,10 +362,12 @@ struct PauseOverlay: View {
                     HStack(spacing: 10) {
                         Chip(fill: FFColor.stone) {
                             Image(systemName: "star").foregroundStyle(FFColor.gold)
-                            Text("best: \(save.record(session.level.id).stars) stars").font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.snow)
+                            let best = save.record(session.level.id).stars
+                            Text(best == 0 ? "No stars yet" : "Best: \(best) \(best == 1 ? "star" : "stars")")
+                                .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.snow).fixedSize()
                         }
                         Chip(fill: FFColor.stone) {
-                            Text("par \(formatTime(Double(session.level.parSeconds)))").font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.snow)
+                            Text("Par \(formatTime(Double(session.level.parSeconds)))").font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.snow).fixedSize()
                         }
                     }
                     if session.isOnline {
@@ -394,6 +418,43 @@ struct MenuRow: View {
     }
 }
 
+// MARK: - 02 Tutorial pointer labels next to the real controls
+
+struct CoachPointers: View {
+    @ObservedObject var session: GameSession
+    let step: CoachStep
+    let layout: ControlLayout
+    let leftHanded: Bool
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            ZStack {
+                pointer("Drag here to move", active: step == .move)
+                    .position(x: leftHanded ? w - 150 : 150, y: h - 150)
+                pointer("Tap to jump", active: step == .jump)
+                    .position(x: (leftHanded ? 1 - layout.jump.x : layout.jump.x) * w, y: layout.jump.y * h - 70 * layout.scale)
+                pointer("Power: \(session.activeHero.powerName)", active: step == .freeze || step == .melt)
+                    .position(x: (leftHanded ? 1 - layout.power.x : layout.power.x) * w - 30, y: layout.power.y * h - 60 * layout.scale)
+                pointer("Swap", active: step == .swap || step == .cross)
+                    .position(x: w - 70, y: 96)
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
+
+    private func pointer(_ text: String, active: Bool) -> some View {
+        Text(text)
+            .font(FFFont.body(13, weight: .bold))
+            .foregroundStyle(active ? FFColor.midnight : FFColor.snow)
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .background(Capsule().fill(active ? FFColor.gold : Color.black.opacity(0.6)))
+            .fixedSize()
+            .scaleEffect(active ? 1.06 : 1)
+    }
+}
+
 // MARK: - 10 Stuck: hint or skip
 
 struct StuckOverlay: View {
@@ -405,15 +466,15 @@ struct StuckOverlay: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.78).ignoresSafeArea()
-            VStack(spacing: 16) {
-                Text("\(session.failedTries) TRIES ON \(session.level.id) \(session.level.name.uppercased())")
-                    .font(FFFont.body(14, weight: .semibold)).foregroundStyle(FFColor.textSecondary)
-                Text("Stuck? We've got you.").font(FFFont.display(36)).foregroundStyle(FFColor.snow)
-                HStack(spacing: 14) {
-                    choice(icon: "lightbulb.fill", tint: FFColor.gold, title: "Show me how", text: "A hint for the next step of this level.", button: "Show a hint", style: .ffPro, action: onHint)
+            Color.black.opacity(0.82).ignoresSafeArea()
+            VStack(spacing: 12) {
+                Text("\(max(session.failedTries, AdRules.skipOfferAfterFailedTries)) TRIES ON \(session.level.id) \(session.level.name.uppercased())")
+                    .font(FFFont.body(13, weight: .semibold)).tracking(1).foregroundStyle(FFColor.textSecondary)
+                Text("Stuck? We've got you.").font(FFFont.display(30)).foregroundStyle(FFColor.snow)
+                HStack(spacing: 12) {
+                    choice(icon: "lightbulb.fill", tint: FFColor.gold, title: "Show me how", text: "A hint for the next step.", button: "Show a hint", style: .ffPro, action: onHint)
                         .accessibilityIdentifier("stuck.hint")
-                    choice(icon: "forward.end.fill", tint: FFColor.glacier, title: "Skip this level", text: "Unlock the next level. You can come back for the stars.", button: "Skip level", style: .ffOnline, action: onSkip)
+                    choice(icon: "forward.end.fill", tint: FFColor.glacier, title: "Skip this level", text: "Come back later for the stars.", button: "Skip level", style: .ffOnline, action: onSkip)
                         .accessibilityIdentifier("stuck.skip")
                 }
                 HStack(spacing: 24) {
@@ -425,63 +486,67 @@ struct StuckOverlay: View {
                             .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.gold)
                     }
                 }
-                Text("Test build: hints and skips are free. The released game uses a short ad or Pro.")
-                    .font(FFFont.body(12)).foregroundStyle(FFColor.textSecondary)
+                Text("Test build: hints and skips are free.").font(FFFont.body(12)).foregroundStyle(FFColor.textSecondary)
             }
-            .padding(.horizontal, 60)
+            .padding(22)
+            .frame(width: 600)
+            .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(FFColor.stone))
+            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).stroke(FFColor.stoneEdge, lineWidth: 1))
         }
     }
 
     private func choice(icon: String, tint: Color, title: String, text: String, button: String, style: FFButtonStyle, action: @escaping () -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Image(systemName: icon).font(.system(size: 22, weight: .bold)).foregroundStyle(tint)
-            Text(title).font(FFFont.display(21)).foregroundStyle(FFColor.snow)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: icon).font(.system(size: 18, weight: .bold)).foregroundStyle(tint)
+                Text(title).font(FFFont.display(19)).foregroundStyle(FFColor.snow).oneLine()
+            }
             Text(text).font(FFFont.body(14)).foregroundStyle(FFColor.textSecondary).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 4)
-            Button(button, action: action).buttonStyle(style)
+            Button(button, action: action).buttonStyle(FFButtonStyle(fill: style.fill, edge: style.edge, textColor: style.textColor, height: 48))
         }
-        .padding(18)
-        .frame(maxWidth: 330, minHeight: 200, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(FFColor.stone))
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(FFColor.stoneLight))
     }
 }
 
-// MARK: - 08 Emote picker
+// MARK: - 08 Emote picker (anchored right, under the emote button; the level stays visible)
 
 struct EmotePicker: View {
     @ObservedObject var session: GameSession
     let close: () -> Void
     var body: some View {
-        ZStack {
-            Color.black.opacity(0.55).ignoresSafeArea().onTapGesture(perform: close)
-            VStack(spacing: 14) {
+        ZStack(alignment: .topTrailing) {
+            Color.black.opacity(0.001).ignoresSafeArea().onTapGesture(perform: close)
+            VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text("Send an emote").font(FFFont.display(22)).foregroundStyle(FFColor.snow)
+                    Text("Emotes").font(FFFont.display(19)).foregroundStyle(FFColor.snow)
                     Spacer()
-                    IconButton(systemName: "xmark", label: "Close", size: 40, action: close)
+                    IconButton(systemName: "xmark", label: "Close", size: 36, action: close)
                 }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                     ForEach(Emote.allCases, id: \.self) { e in
                         Button {
                             session.sendEmote(e)
                             close()
                         } label: {
-                            VStack(spacing: 6) {
-                                Image(systemName: EmoteText.symbol(e)).font(.system(size: 22)).foregroundStyle(FFColor.gold)
-                                Text(EmoteText.text(e)).font(FFFont.body(14, weight: .semibold)).foregroundStyle(FFColor.snow)
+                            HStack(spacing: 6) {
+                                Image(systemName: EmoteText.symbol(e)).font(.system(size: 15)).foregroundStyle(FFColor.gold)
+                                Text(EmoteText.text(e)).font(FFFont.body(14, weight: .semibold)).foregroundStyle(FFColor.snow).oneLine()
                             }
-                            .frame(maxWidth: .infinity, minHeight: 70)
-                            .background(RoundedRectangle(cornerRadius: 16).fill(FFColor.stoneLight))
+                            .frame(maxWidth: .infinity, minHeight: 40)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(FFColor.stoneLight))
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                Text("Ping: press and hold anywhere on the level to show your partner a spot.")
-                    .font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary)
+                Text("Hold anywhere on the level to ping a spot.").font(FFFont.body(12)).foregroundStyle(FFColor.textSecondary)
             }
-            .padding(20)
-            .frame(width: 520)
-            .background(RoundedRectangle(cornerRadius: 22).fill(FFColor.stone))
+            .padding(14)
+            .frame(width: 280)
+            .background(RoundedRectangle(cornerRadius: 20).fill(FFColor.stone.opacity(0.96)))
+            .padding(.top, 64)
+            .padding(.trailing, 70)
         }
     }
 }
@@ -492,8 +557,8 @@ struct DisconnectedOverlay: View {
     @ObservedObject var session: GameSession
     var body: some View {
         ZStack {
-            Color.black.opacity(0.78).ignoresSafeArea()
-            VStack(spacing: 16) {
+            Color.black.opacity(0.82).ignoresSafeArea()
+            HStack(spacing: 22) {
                 ZStack {
                     Circle().stroke(FFColor.stoneEdge, lineWidth: 8).frame(width: 96, height: 96)
                     Circle().trim(from: 0, to: CGFloat(session.disconnectSeconds) / CGFloat(NetRates.disconnectWait))
@@ -502,15 +567,24 @@ struct DisconnectedOverlay: View {
                         .frame(width: 96, height: 96)
                     Text("\(max(0, session.disconnectSeconds))").font(FFFont.display(34)).foregroundStyle(FFColor.snow)
                 }
-                Text("\(session.partnerName ?? "Your partner") lost connection").font(FFFont.display(30)).foregroundStyle(FFColor.snow)
-                Text("We'll wait \(Int(NetRates.disconnectWait)) seconds for them to come back. You can also keep playing from here on your own, with swap.")
-                    .font(FFFont.body(15)).foregroundStyle(FFColor.textSecondary).multilineTextAlignment(.center).frame(maxWidth: 480)
-                HStack(spacing: 14) {
-                    Button("Keep playing solo") { session.continueSolo() }.buttonStyle(.ffPrimary).frame(width: 240)
-                        .accessibilityIdentifier("disconnected.solo")
-                    Button("Leave level") { session.leave() }.buttonStyle(FFButtonStyle(fill: FFColor.stoneLight, edge: FFColor.stone)).frame(width: 200)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("\(session.partnerName ?? "Your partner") lost connection").font(FFFont.display(26)).foregroundStyle(FFColor.snow).oneLine()
+                    Text("We'll wait \(Int(NetRates.disconnectWait)) seconds. You can also keep playing from here on your own, with swap.")
+                        .font(FFFont.body(15)).foregroundStyle(FFColor.textSecondary).fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 6) {
+                        Circle().fill(FFColor.success).frame(width: 8, height: 8)
+                        Text("Your connection is fine").font(FFFont.body(13, weight: .semibold)).foregroundStyle(FFColor.success)
+                    }
+                    HStack(spacing: 12) {
+                        Button("Keep playing solo") { session.continueSolo() }.buttonStyle(FFButtonStyle(height: 50))
+                            .accessibilityIdentifier("disconnected.solo")
+                        Button("Leave level") { session.leave() }.buttonStyle(FFButtonStyle(fill: FFColor.stoneLight, edge: FFColor.stone, height: 50))
+                    }
                 }
             }
+            .padding(24)
+            .frame(width: 620)
+            .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(FFColor.stone))
         }
     }
 }

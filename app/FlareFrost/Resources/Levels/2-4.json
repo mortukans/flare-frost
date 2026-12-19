@@ -1,61 +1,125 @@
 {
-  "format": "flare-frost-level",
-  "version": 1,
-  "id": "2-4",
-  "world": 2,
-  "worldName": "Glacier Halls",
-  "name": "Frozen Crossing",
-  "parSeconds": 90,
-  "tileSize": 32,
-  "width": 26,
-  "height": 12,
-  "legend": {
-    ".": "empty",
-    "#": "stone (solid)",
-    "W": "water (kills Flare, Frost can freeze it)",
-    "L": "lava (kills Frost, Flare can melt ice with heat pulse)",
-    "O": "void ooze (kills both)",
-    "I": "ice wall (solid, Flare's heat pulse melts it)"
+ "format": "flare-frost-level",
+ "version": 1,
+ "id": "2-4",
+ "world": 2,
+ "worldName": "Glacier Halls",
+ "name": "Frozen Crossing",
+ "parSeconds": 90,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "legend": {
+  ".": "empty",
+  "#": "stone (solid)",
+  "W": "water (kills Flare, Frost can freeze it)",
+  "L": "lava (kills Frost, Flare can melt ice with heat pulse)",
+  "O": "void ooze (kills both)",
+  "I": "ice wall (solid, Flare's heat pulse melts it)"
+ },
+ "tiles": [
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  "..................#######.",
+  ".#######..................",
+  "..........................",
+  "........#................#",
+  "........#................#",
+  "#########WWWWW##LLL#######",
+  "#########WWWWW##LLL#######"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 5,
+   "y": 9
   },
-  "tiles": [
-    "..........................",
-    "..........................",
-    "..........................",
-    "..........................",
-    "..........................",
-    "..................#######.",
-    ".#######..................",
-    "..........................",
-    "........#................#",
-    "........#................#",
-    "#########WWWWW##LLL#######",
-    "#########WWWWW##LLL#######"
-  ],
-  "spawns": {
-    "flare": { "x": 1, "y": 9 },
-    "frost": { "x": 3, "y": 9 }
+  "frost": {
+   "x": 7,
+   "y": 9
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 2,
+   "y": 4
   },
-  "doors": {
-    "flare": { "x": 2, "y": 4 },
-    "frost": { "x": 5, "y": 4 }
+  "frost": {
+   "x": 5,
+   "y": 4
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 17,
+   "y": 7
   },
-  "gems": [
-    { "hero": "flare", "x": 17, "y": 7 },
-    { "hero": "flare", "x": 20, "y": 3 },
-    { "hero": "frost", "x": 11, "y": 8 },
-    { "hero": "frost", "x": 24, "y": 4 }
-  ],
-  "objects": [
-    { "id": "plate1", "type": "pressurePlate", "x": 21, "y": 9, "width": 2 },
-    { "id": "lift1", "type": "movingPlatform", "width": 3, "from": { "x": 16, "y": 11 }, "to": { "x": 16, "y": 9 }, "speed": 2.0, "activeWhile": ["plate1"] },
-    { "id": "lever1", "type": "lever", "x": 22, "y": 4 },
-    { "id": "gate1", "type": "gate", "x": 6, "y": 4, "height": 2, "openWhen": ["lever1"] }
-  ],
-  "hints": [
-    "Frost freezes the water so both can cross. The ice lasts 6 seconds.",
-    "Flare walks through the lava and holds the plate. A platform rises out of the lava for Frost.",
-    "Climb the right wall to the top ledge and pull the lever to open the gate by the doors.",
-    "Go back the same way and finish together."
-  ],
-  "notes": "Coordinates are in tiles, origin top-left, y grows downward. An object's x,y is its top-left tile. Doors are 1 tile wide and 2 tall. Built in Tiled: the tile layer maps to 'tiles' using the legend, and each object layer item maps to 'objects' by its custom 'type' property."
+  {
+   "hero": "flare",
+   "x": 20,
+   "y": 3
+  },
+  {
+   "hero": "frost",
+   "x": 11,
+   "y": 8
+  },
+  {
+   "hero": "frost",
+   "x": 24,
+   "y": 4
+  }
+ ],
+ "objects": [
+  {
+   "id": "plate1",
+   "type": "pressurePlate",
+   "x": 19,
+   "y": 9,
+   "width": 1
+  },
+  {
+   "id": "lift1",
+   "type": "movingPlatform",
+   "width": 3,
+   "from": {
+    "x": 16,
+    "y": 11
+   },
+   "to": {
+    "x": 16,
+    "y": 9
+   },
+   "speed": 2.0,
+   "activeWhile": [
+    "plate1"
+   ]
+  },
+  {
+   "id": "lever1",
+   "type": "lever",
+   "x": 22,
+   "y": 4
+  },
+  {
+   "id": "gate1",
+   "type": "gate",
+   "x": 6,
+   "y": 4,
+   "height": 2,
+   "openWhen": [
+    "lever1"
+   ]
+  }
+ ],
+ "hints": [
+  "Frost freezes the water so both can cross. The ice lasts 6 seconds.",
+  "Flare walks through the lava and holds the plate. A platform rises out of the lava for Frost.",
+  "Climb the right wall to the top ledge and pull the lever to open the gate by the doors.",
+  "Go back the same way and finish together."
+ ],
+ "notes": "Coordinates are in tiles, origin top-left, y grows downward. An object's x,y is its top-left tile. Doors are 1 tile wide and 2 tall. Built in Tiled: the tile layer maps to 'tiles' using the legend, and each object layer item maps to 'objects' by its custom 'type' property. Round-1 review: spawns moved to cols 5/7 and the plate to col 19 so nothing sits under the touch controls."
 }

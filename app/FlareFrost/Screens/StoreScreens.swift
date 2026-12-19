@@ -24,12 +24,13 @@ struct PaywallView: View {
                             .padding(.horizontal, 12).padding(.vertical, 4).background(RoundedRectangle(cornerRadius: 10).fill(FFColor.gold))
                         Text("Flare & Frost").font(FFFont.body(17)).foregroundStyle(FFColor.textSecondary)
                     }
-                    Text("Play without ads, unlock everything").font(FFFont.display(36)).foregroundStyle(FFColor.snow)
-                        .fixedSize(horizontal: false, vertical: true)
-                    ForEach(["No ads, for you and your online partner", "Storm Peaks world, 15 extra levels", "Unlimited hints", "A new skin every month", "Pro badge in every lobby"], id: \.self) { b in
+                    Text("Play without ads, unlock everything").font(FFFont.display(30)).foregroundStyle(FFColor.snow)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    // Only what Pro delivers today (review S19): Storm Peaks is marked as coming.
+                    ForEach(["No ads for you and your partner", "Unlimited hints", "2 Pro-only skins", "Pro badge in every lobby", "Storm Peaks world (coming soon)"], id: \.self) { b in
                         HStack(spacing: 12) {
-                            Image(systemName: "checkmark").font(.system(size: 16, weight: .heavy)).foregroundStyle(FFColor.success)
-                            Text(b).font(FFFont.body(17)).foregroundStyle(FFColor.snow)
+                            Image(systemName: "checkmark").font(.system(size: 15, weight: .heavy)).foregroundStyle(FFColor.success)
+                            Text(b).font(FFFont.body(16)).foregroundStyle(FFColor.snow).oneLine(0.85)
                         }
                     }
                 }
@@ -54,12 +55,14 @@ struct PaywallView: View {
                     }
                     .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.textSecondary).underline()
                 }
-                .frame(width: 360)
+                .frame(width: 340)
+                .padding(.top, 34)
             }
-            .padding(.horizontal, 56)
-            .padding(.top, 20)
+            .padding(.leading, 56)
+            .padding(.trailing, 84)
+            .padding(.top, 16)
             IconButton(systemName: "xmark", label: "Close") { app.pop() }
-                .padding(.trailing, 24).padding(.top, 14)
+                .padding(.trailing, 20).padding(.top, 12)
                 .accessibilityIdentifier("paywall.close")
         }
     }
@@ -71,8 +74,8 @@ struct PaywallView: View {
             HStack(spacing: 14) {
                 Image(systemName: selected ? "largecircle.fill.circle" : "circle").font(.system(size: 24)).foregroundStyle(selected ? FFColor.gold : FFColor.stoneEdge)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(isYearly ? "Yearly" : "Monthly") · \(price)").font(FFFont.display(20)).foregroundStyle(FFColor.snow)
-                    if isYearly { Text("7 days free, then €1.67 a month").font(FFFont.body(14)).foregroundStyle(FFColor.gold) }
+                    Text("\(isYearly ? "Yearly" : "Monthly") · \(price)").font(FFFont.display(20)).foregroundStyle(FFColor.snow).oneLine()
+                    if isYearly { Text("7 days free, then €1.67 a month").font(FFFont.body(14)).foregroundStyle(FFColor.gold).oneLine() }
                 }
                 Spacer()
             }
@@ -103,14 +106,14 @@ struct WelcomeProView: View {
                 Text("Welcome to Pro!").font(FFFont.display(46)).foregroundStyle(FFColor.snow)
                 HStack(spacing: 14) {
                     unlocked("nosign", "No ads", "for you and your partner")
-                    unlocked("cloud.bolt.fill", "Storm Peaks", "15 Pro levels")
                     unlocked("lightbulb.fill", "Hints", "as many as you like")
-                    unlocked("sparkles", "Skin of the month", "Golden Ember")
+                    unlocked("crown.fill", "Pro skins", "Golden Ember and Aurora")
+                    unlocked("cloud.bolt.fill", "Storm Peaks", "coming soon")
                 }
                 .frame(maxWidth: 720)
                 HStack(spacing: 14) {
                     Button("Choose skins") { app.replaceTop(.skins) }.buttonStyle(FFButtonStyle(fill: FFColor.stoneLight, edge: FFColor.stone))
-                    Button("Play Storm Peaks") { app.replaceTop(.worlds) }.buttonStyle(.ffPro)
+                    Button("Play") { app.replaceTop(.worlds) }.buttonStyle(.ffPro)
                 }
                 .frame(width: 520)
                 Text("Storm Peaks is still being built. It arrives in an update and is yours with Pro.")
@@ -122,8 +125,8 @@ struct WelcomeProView: View {
     private func unlocked(_ icon: String, _ title: String, _ sub: String) -> some View {
         VStack(spacing: 6) {
             Image(systemName: icon).font(.system(size: 24)).foregroundStyle(FFColor.gold)
-            Text(title).font(FFFont.display(17)).foregroundStyle(FFColor.snow)
-            Text(sub).font(FFFont.body(12)).foregroundStyle(FFColor.textSecondary).multilineTextAlignment(.center)
+            Text(title).font(FFFont.display(17)).foregroundStyle(FFColor.snow).oneLine()
+            Text(sub).font(FFFont.body(12)).foregroundStyle(FFColor.textSecondary).multilineTextAlignment(.center).lineLimit(2)
         }
         .frame(maxWidth: .infinity, minHeight: 110)
         .background(RoundedRectangle(cornerRadius: 18).fill(Color.black.opacity(0.45)))
@@ -151,22 +154,20 @@ struct ShopSkinsView: View {
                 VStack(spacing: 10) {
                     ZStack {
                         RoundedRectangle(cornerRadius: 22).fill(hero == .flare ? FFColor.warmBackground : FFColor.coldBackground)
-                        HeroImage(hero: hero, height: 130)
-                            .colorMultiply(shown.tint == .clear ? .white : shown.tint)
+                        SkinnedHero(skin: shown, height: 120)
                     }
-                    .frame(width: 220, height: 190)
-                    Text(shown.name).font(FFFont.display(22)).foregroundStyle(FFColor.snow)
+                    .frame(width: 210, height: 180)
+                    Text(shown.name).font(FFFont.display(22)).foregroundStyle(FFColor.snow).oneLine()
                     HStack(spacing: 0) {
                         heroTab(.flare)
                         heroTab(.frost)
                     }
                     .padding(4).background(Capsule().fill(FFColor.stone))
                 }
-                ScrollView {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
-                        ForEach(skins) { s in skinCell(s) }
-                    }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+                    ForEach(skins) { s in skinCell(s) }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
             if let m = store.message { Text(m).font(FFFont.body(13)).foregroundStyle(FFColor.gold) }
         }
@@ -205,8 +206,8 @@ struct ShopSkinsView: View {
             }
         } label: {
             VStack(spacing: 6) {
-                HeroImage(hero: s.hero, height: 54).colorMultiply(s.tint == .clear ? .white : s.tint)
-                Text(s.name).font(FFFont.body(14, weight: .semibold)).foregroundStyle(FFColor.snow).lineLimit(1)
+                SkinnedHero(skin: s, height: 50)
+                Text(s.name).font(FFFont.body(14, weight: .semibold)).foregroundStyle(FFColor.snow).oneLine()
                 Group {
                     if equipped { Text("Equipped").foregroundStyle(FFColor.success) }
                     else if owned { Text("Owned").foregroundStyle(FFColor.textSecondary) }
@@ -216,7 +217,7 @@ struct ShopSkinsView: View {
                 }
                 .font(FFFont.body(13, weight: .semibold))
             }
-            .frame(maxWidth: .infinity, minHeight: 120)
+            .frame(maxWidth: .infinity, minHeight: 118)
             .background(RoundedRectangle(cornerRadius: 18).fill(FFColor.stone))
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(equipped ? FFColor.success : (preview?.id == s.id ? FFColor.gold : .clear), lineWidth: 2.5))
         }
@@ -266,16 +267,17 @@ struct ShopPacksView: View {
                     Text("LEVEL PACK").font(FFFont.body(12, weight: .bold)).tracking(1.5).foregroundStyle(FFColor.gold)
                     Image(systemName: "cloud.bolt.fill").font(.system(size: 44)).foregroundStyle(FFColor.gold)
                     Text("Storm Peaks").font(FFFont.display(28)).foregroundStyle(FFColor.snow)
-                    Text("15 levels of wind and falling platforms. Free with Pro. Coming in an update.").font(FFFont.body(14)).foregroundStyle(FFColor.textSecondary)
+                    Text("15 levels of wind and falling platforms. Coming in an update, free with Pro.").font(FFFont.body(14)).foregroundStyle(FFColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     if store.isPro || store.ownedPacks.contains(StoreService.levelPack) {
                         Text("Yours").font(FFFont.display(18)).foregroundStyle(FFColor.success)
                     } else {
-                        HStack(spacing: 10) {
+                        VStack(spacing: 10) {
                             Button("Buy \(store.price(StoreService.levelPack) ?? "€2.99")") { Task { _ = await store.buy(StoreService.levelPack) } }
-                                .buttonStyle(FFButtonStyle(height: 50))
+                                .buttonStyle(FFButtonStyle(height: 48))
                             Button("Free with Pro") { app.push(.paywall) }
-                                .buttonStyle(FFButtonStyle(fill: FFColor.gold, edge: FFColor.goldShadow, textColor: FFColor.warmBackground, height: 50))
+                                .buttonStyle(FFButtonStyle(fill: FFColor.gold, edge: FFColor.goldShadow, textColor: FFColor.warmBackground, height: 48))
                         }
                     }
                 }
@@ -287,7 +289,13 @@ struct ShopPacksView: View {
                         Button { Task { _ = await store.buy(b.id) } } label: {
                             HStack {
                                 Image(systemName: "circle.circle.fill").font(.system(size: 26)).foregroundStyle(FFColor.gold)
-                                Text("\(b.coins.formatted()) coins").font(FFFont.display(20)).foregroundStyle(FFColor.snow)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(b.coins.formatted()) coins").font(FFFont.display(20)).foregroundStyle(FFColor.snow).oneLine()
+                                    if let tag = tag(b.id) {
+                                        Text(tag).font(FFFont.body(11, weight: .bold)).foregroundStyle(FFColor.midnight)
+                                            .padding(.horizontal, 8).padding(.vertical, 2).background(Capsule().fill(FFColor.success))
+                                    }
+                                }
                                 Spacer()
                                 Text(store.price(b.id) ?? fallbackPrice(b.id)).font(FFFont.display(18)).foregroundStyle(FFColor.warmBackground)
                                     .padding(.horizontal, 14).frame(height: 40).background(Capsule().fill(FFColor.gold))
@@ -310,6 +318,10 @@ struct ShopPacksView: View {
     }
 
     private func fallbackPrice(_ id: String) -> String {
-        switch id { case "coins.small": return "€0.99"; case "coins.medium": return "€2.49"; default: return "€4.99" }
+        switch id { case "coins.small": return "€0.99"; case "coins.medium": return "€1.99"; default: return "€4.99" }
+    }
+
+    private func tag(_ id: String) -> String? {
+        switch id { case "coins.medium": return "Popular"; case "coins.large": return "Best value"; default: return nil }
     }
 }

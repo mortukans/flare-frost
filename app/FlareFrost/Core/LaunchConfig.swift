@@ -22,6 +22,14 @@ enum LaunchConfig {
         return args[i + 1]
     }
     static var screen: String? { value("-screen") }
+    /// TestFlight or a debug build: test-only switches are shown (never in the App Store build).
+    static var isTestBuild: Bool {
+        #if DEBUG
+        return true
+        #else
+        return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+        #endif
+    }
     static var levelId: String { value("-level") ?? "2-4" }
 
     static func apply(to data: inout SaveData) {
@@ -39,6 +47,7 @@ enum LaunchConfig {
         d.completions = 31
         d.onlineGames = 12
         d.onlineWins = 9
+        d.partners = ["Liga", "Jānis", "Anna"]
         d.deaths = 64
         d.seenWorldUnlock = [1, 2]
         data = d

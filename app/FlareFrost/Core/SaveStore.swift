@@ -21,18 +21,22 @@ struct Skin: Identifiable, Hashable {
     let price: Int?      // coins; nil = Pro or pack only
     let pack: String?    // product id of the pack that includes it
     let proOnly: Bool
+    /// One simple overlay so skins differ in more than colour (review answer 3). SF Symbol name.
+    var overlay: String? = nil
+    var glow: Bool = false
 
+    /// Tinted copies of the base heroes until the artist draws them. Each differs in colour and brightness.
     static let all: [Skin] = [
         Skin(id: "flare.classic", hero: .flare, name: "Ember", tint: .clear, price: 0, pack: nil, proOnly: false),
+        Skin(id: "flare.lavaknight", hero: .flare, name: "Lava Knight", tint: Color(hex: "#7A1212"), price: nil, pack: "skins.knightqueen", proOnly: false, overlay: "shield.lefthalf.filled"),
+        Skin(id: "flare.neon", hero: .flare, name: "Neon Flare", tint: Color(hex: "#FF4FF0"), price: 600, pack: nil, proOnly: false, glow: true),
+        Skin(id: "flare.gold", hero: .flare, name: "Golden Ember", tint: Color(hex: "#FFE14A"), price: nil, pack: nil, proOnly: true, overlay: "crown.fill"),
+        Skin(id: "flare.pixel", hero: .flare, name: "Pixel Ember", tint: Color(hex: "#B8743A"), price: 400, pack: nil, proOnly: false, overlay: "square.grid.3x3.fill"),
         Skin(id: "frost.classic", hero: .frost, name: "Crystal", tint: .clear, price: 0, pack: nil, proOnly: false),
-        Skin(id: "flare.lavaknight", hero: .flare, name: "Lava Knight", tint: Color(hex: "#FF3B1F"), price: nil, pack: "skins.knightqueen", proOnly: false),
-        Skin(id: "frost.icequeen", hero: .frost, name: "Ice Queen", tint: Color(hex: "#C9F0FF"), price: nil, pack: "skins.knightqueen", proOnly: false),
-        Skin(id: "flare.neon", hero: .flare, name: "Neon Flare", tint: Color(hex: "#FF4FD8"), price: 600, pack: nil, proOnly: false),
-        Skin(id: "frost.neon", hero: .frost, name: "Neon Frost", tint: Color(hex: "#3DFFD2"), price: 600, pack: nil, proOnly: false),
-        Skin(id: "flare.gold", hero: .flare, name: "Golden Ember", tint: Color(hex: "#FFD46B"), price: nil, pack: nil, proOnly: true),
-        Skin(id: "frost.aurora", hero: .frost, name: "Aurora", tint: Color(hex: "#9BFFB0"), price: nil, pack: nil, proOnly: true),
-        Skin(id: "flare.pixel", hero: .flare, name: "Pixel Ember", tint: Color(hex: "#FF9A3D"), price: 400, pack: nil, proOnly: false),
-        Skin(id: "frost.pixel", hero: .frost, name: "Pixel Frost", tint: Color(hex: "#7FC8FF"), price: 400, pack: nil, proOnly: false),
+        Skin(id: "frost.icequeen", hero: .frost, name: "Ice Queen", tint: Color(hex: "#F4FBFF"), price: nil, pack: "skins.knightqueen", proOnly: false, overlay: "crown"),
+        Skin(id: "frost.neon", hero: .frost, name: "Neon Frost", tint: Color(hex: "#2BFFC6"), price: 600, pack: nil, proOnly: false, glow: true),
+        Skin(id: "frost.aurora", hero: .frost, name: "Aurora", tint: Color(hex: "#A97BFF"), price: nil, pack: nil, proOnly: true, overlay: "sparkles"),
+        Skin(id: "frost.pixel", hero: .frost, name: "Pixel Frost", tint: Color(hex: "#3557A8"), price: 400, pack: nil, proOnly: false, overlay: "square.grid.3x3.fill"),
     ]
 }
 
@@ -46,6 +50,22 @@ struct ControlLayout: Codable, Equatable {
 }
 
 struct SettingsData: Codable, Equatable {
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = SettingsData()
+        sound = (try? c.decodeIfPresent(Bool.self, forKey: .sound)) ?? d.sound
+        music = (try? c.decodeIfPresent(Bool.self, forKey: .music)) ?? d.music
+        haptics = (try? c.decodeIfPresent(Bool.self, forKey: .haptics)) ?? d.haptics
+        leftHanded = (try? c.decodeIfPresent(Bool.self, forKey: .leftHanded)) ?? d.leftHanded
+        reducedMotion = (try? c.decodeIfPresent(Bool.self, forKey: .reducedMotion)) ?? d.reducedMotion
+        lessShake = (try? c.decodeIfPresent(Bool.self, forKey: .lessShake)) ?? d.lessShake
+        assistMode = (try? c.decodeIfPresent(Bool.self, forKey: .assistMode)) ?? d.assistMode
+        shakeToReport = (try? c.decodeIfPresent(Bool.self, forKey: .shakeToReport)) ?? d.shakeToReport
+        layout = (try? c.decodeIfPresent(ControlLayout.self, forKey: .layout)) ?? d.layout
+    }
+    private enum CodingKeys: String, CodingKey { case sound, music, haptics, leftHanded, reducedMotion, lessShake, assistMode, shakeToReport, layout }
+
     var sound = true
     var music = true
     var haptics = true
@@ -68,12 +88,39 @@ struct SaveData: Codable {
     var completions = 0
     var onlineGames = 0
     var onlineWins = 0
+    var partners: Set<String> = []
     var deaths = 0
     var dailyBest: [String: Double] = [:]   // "yyyy-MM-dd" -> seconds
     var blockedPlayers: Set<String> = []
     var settings = SettingsData()
     var isProDebug = false                  // TestFlight-only switch in Settings
     var seenWorldUnlock: Set<Int> = [1]
+    init() {}
+
+    /// Missing or changed fields fall back to defaults, so a save from an older build still loads.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = SaveData()
+        records = (try? c.decodeIfPresent([String: LevelRecord].self, forKey: .records)) ?? d.records
+        failedTries = (try? c.decodeIfPresent([String: Int].self, forKey: .failedTries)) ?? d.failedTries
+        coins = (try? c.decodeIfPresent(Int.self, forKey: .coins)) ?? d.coins
+        ownedSkins = (try? c.decodeIfPresent(Set<String>.self, forKey: .ownedSkins)) ?? d.ownedSkins
+        equipped = (try? c.decodeIfPresent([String: String].self, forKey: .equipped)) ?? d.equipped
+        tutorialDone = (try? c.decodeIfPresent(Bool.self, forKey: .tutorialDone)) ?? d.tutorialDone
+        consentAsked = (try? c.decodeIfPresent(Bool.self, forKey: .consentAsked)) ?? d.consentAsked
+        completions = (try? c.decodeIfPresent(Int.self, forKey: .completions)) ?? d.completions
+        onlineGames = (try? c.decodeIfPresent(Int.self, forKey: .onlineGames)) ?? d.onlineGames
+        onlineWins = (try? c.decodeIfPresent(Int.self, forKey: .onlineWins)) ?? d.onlineWins
+        partners = (try? c.decodeIfPresent(Set<String>.self, forKey: .partners)) ?? d.partners
+        deaths = (try? c.decodeIfPresent(Int.self, forKey: .deaths)) ?? d.deaths
+        dailyBest = (try? c.decodeIfPresent([String: Double].self, forKey: .dailyBest)) ?? d.dailyBest
+        blockedPlayers = (try? c.decodeIfPresent(Set<String>.self, forKey: .blockedPlayers)) ?? d.blockedPlayers
+        settings = (try? c.decodeIfPresent(SettingsData.self, forKey: .settings)) ?? d.settings
+        isProDebug = (try? c.decodeIfPresent(Bool.self, forKey: .isProDebug)) ?? d.isProDebug
+        seenWorldUnlock = (try? c.decodeIfPresent(Set<Int>.self, forKey: .seenWorldUnlock)) ?? d.seenWorldUnlock
+    }
+
+    private enum CodingKeys: String, CodingKey { case records, failedTries, coins, ownedSkins, equipped, tutorialDone, consentAsked, completions, onlineGames, onlineWins, partners, deaths, dailyBest, blockedPlayers, settings, isProDebug, seenWorldUnlock }
 }
 
 final class SaveStore: ObservableObject {
@@ -107,7 +154,7 @@ final class SaveStore: ObservableObject {
         let info = WorldInfo.named(world)
         if Catalog.shared.levels(inWorld: world).isEmpty { return false }
         if info.isPro { return pro }
-        guard let need = Progression.starsToUnlock[world] else { return true }
+        guard let need = Catalog.shared.starsToUnlock[world] else { return true }
         return totalStars >= need
     }
 
@@ -140,6 +187,12 @@ final class SaveStore: ObservableObject {
 
     func noteDeath(level: String) {
         update { $0.failedTries[level, default: 0] += 1; $0.deaths += 1 }
+    }
+
+    /// Today's daily level, picked only from worlds this player has opened (review S23).
+    func dailyLevel(pro: Bool) -> Level? {
+        let open = Catalog.shared.levels.filter { isWorldUnlocked($0.world, pro: pro) }
+        return Catalog.shared.dailyLevel(from: open)
     }
 
     func equippedSkin(for hero: Hero) -> Skin {

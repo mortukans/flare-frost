@@ -44,6 +44,19 @@ struct HomeView: View {
     var body: some View {
         ZStack {
             SplitBackground()
+            // Floor band with both heroes standing on it (design 03).
+            VStack(spacing: 0) {
+                Spacer()
+                HStack(alignment: .bottom, spacing: 46) {
+                    HeroImage(hero: .flare, height: 150)
+                    HeroImage(hero: .frost, height: 140)
+                    Spacer()
+                }
+                .padding(.leading, 150)
+                Rectangle().fill(Color(hex: "#120C18")).frame(height: 30)
+                    .overlay(alignment: .top) { Rectangle().fill(FFColor.stoneEdge.opacity(0.6)).frame(height: 2) }
+            }
+            .ignoresSafeArea()
             HStack(alignment: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 14) {
                     Button { app.push(.profile) } label: {
@@ -51,7 +64,7 @@ struct HomeView: View {
                             Text(String(match.playerName.prefix(1)).uppercased())
                                 .font(FFFont.display(20)).foregroundStyle(FFColor.warmBackground)
                                 .frame(width: 36, height: 36).background(Circle().fill(FFColor.ember))
-                            Text(match.playerName).font(FFFont.display(19, weight: .semibold)).foregroundStyle(FFColor.snow).lineLimit(1).fixedSize()
+                            Text(match.playerName).font(FFFont.name(17)).foregroundStyle(FFColor.snow).lineLimit(1).fixedSize()
                             Text("★ \(save.totalStars)").font(FFFont.display(17)).foregroundStyle(FFColor.gold)
                         }
                         .padding(.leading, 6).padding(.trailing, 16).frame(height: 48)
@@ -63,14 +76,7 @@ struct HomeView: View {
                     Spacer()
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
-                Spacer()
-                HStack(alignment: .bottom, spacing: 50) {
-                    HeroImage(hero: .flare, height: 150)
-                    HeroImage(hero: .frost, height: 140)
-                }
-                .padding(.bottom, 24)
-                .frame(maxHeight: .infinity, alignment: .bottom)
-                Spacer()
+                Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 14) {
                     HStack(spacing: 10) {
                         Chip {
@@ -118,14 +124,15 @@ struct HomeView: View {
     }
 
     private var dailyCard: some View {
-        let level = Catalog.shared.dailyLevel()
+        let level = save.dailyLevel(pro: store.isPro)
         let best = save.data.dailyBest[DailyKey.today]
         return Button { app.push(.daily) } label: {
             HStack(spacing: 12) {
                 Image(systemName: "calendar").font(.system(size: 20, weight: .semibold)).foregroundStyle(FFColor.gold)
                     .frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: "#3A2A10")))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Daily challenge · \(level?.name ?? "")").font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.snow).lineLimit(1)
+                    Text("Daily challenge · \(level?.name ?? "")").font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.snow)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     Text(best.map { "Your best today \(formatTime($0)) · \(hoursLeft) h left" } ?? "New level today · \(hoursLeft) h left")
                         .font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary).lineLimit(1)
                 }
@@ -174,6 +181,7 @@ struct WorldMapView: View {
     @EnvironmentObject var app: AppModel
     @EnvironmentObject var save: SaveStore
     @EnvironmentObject var store: StoreService
+    @State private var visibleWorld: Int? = 1
 
     var body: some View {
         let maxStars = Catalog.shared.levels.count * 3
@@ -188,8 +196,20 @@ struct WorldMapView: View {
                 HStack(spacing: 16) {
                     ForEach(WorldInfo.all) { w in card(w) }
                 }
-                .padding(.bottom, 8)
+                .padding(.leading, 56)
+                .padding(.trailing, 40)
+                .scrollTargetLayout()
             }
+            .scrollPosition(id: $visibleWorld)
+            .scrollTargetBehavior(.viewAligned)
+            .padding(.horizontal, -56)
+            HStack(spacing: 6) {
+                ForEach(WorldInfo.all) { w in
+                    Capsule().fill((visibleWorld ?? 1) == w.number ? FFColor.snow : FFColor.stoneEdge)
+                        .frame(width: (visibleWorld ?? 1) == w.number ? 22 : 7, height: 7)
+                }
+            }
+            .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, 56)
         .padding(.vertical, 16)
@@ -231,8 +251,8 @@ struct WorldMapView: View {
                     Text(lockText(w, levels: levels)).font(FFFont.display(17)).foregroundStyle(FFColor.snow).frame(maxWidth: .infinity).padding(.top, 34)
                 }
                 Spacer()
-                Text(w.name).font(FFFont.display(24)).foregroundStyle(FFColor.snow.opacity(unlocked ? 1 : 0.45))
-                Text("World \(w.number) · \(w.teaches.lowercased())").font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary).lineLimit(2)
+                Text(w.name).font(FFFont.display(24)).foregroundStyle(FFColor.snow.opacity(unlocked ? 1 : 0.45)).oneLine()
+                Text("World \(w.number) · \(w.short)").font(FFFont.body(14)).foregroundStyle(FFColor.textSecondary).oneLine()
                 if unlocked {
                     HStack(spacing: 4) {
                         Image(systemName: "star").foregroundStyle(FFColor.gold)
@@ -241,7 +261,7 @@ struct WorldMapView: View {
                 }
             }
             .padding(18)
-            .frame(width: 220, height: 270)
+            .frame(width: 230, height: 262)
             .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(LinearGradient(colors: [w.warm, w.warm.opacity(0.35)], startPoint: .top, endPoint: .bottom)))
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(here ? FFColor.gold : w.accent.opacity(0.25), lineWidth: here ? 4 : 1))
         }
@@ -252,7 +272,7 @@ struct WorldMapView: View {
     private func lockText(_ w: WorldInfo, levels: [Level]) -> String {
         if levels.isEmpty { return "Coming soon" }
         if w.isPro { return "Pro world" }
-        return "Need \(Progression.starsToUnlock[w.number] ?? 0) stars"
+        return "Need \(Catalog.shared.starsToUnlock[w.number] ?? 0) stars"
     }
 
     private func icon(_ n: Int) -> String {
@@ -292,9 +312,8 @@ struct LevelSelectView: View {
                 }
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 5), spacing: 14) {
-                ForEach(0..<Progression.levelsPerWorld, id: \.self) { i in
-                    if i < levels.count { tile(levels[i], next: levels[i].id == nextId) } else { lockedTile(comingSoon: true) }
-                }
+                ForEach(levels, id: \.id) { l in tile(l, next: l.id == nextId) }
+                if levels.count < Progression.levelsPerWorld { lockedTile(comingSoon: true) }
             }
             Spacer(minLength: 0)
         }
@@ -325,7 +344,7 @@ struct LevelSelectView: View {
                 }
             } label: {
                 VStack(spacing: 4) {
-                    Text(level.id).font(FFFont.display(26)).foregroundStyle(FFColor.snow)
+                    Text(level.id).font(FFFont.display(26)).foregroundStyle(FFColor.snow).oneLine()
                     HStack(spacing: 2) {
                         ForEach(0..<3, id: \.self) { s in
                             Image(systemName: s < rec.stars ? "star.fill" : "star").font(.system(size: 13, weight: .bold))
@@ -349,8 +368,11 @@ struct LevelSelectView: View {
 
     private func lockedTile(comingSoon: Bool) -> some View {
         VStack(spacing: 4) {
-            Image(systemName: "lock").font(.system(size: 20, weight: .semibold)).foregroundStyle(FFColor.stoneEdge)
-            if comingSoon { Text("Soon").font(FFFont.body(11)).foregroundStyle(FFColor.stoneEdge) }
+            Image(systemName: comingSoon ? "sparkles" : "lock").font(.system(size: 20, weight: .semibold)).foregroundStyle(comingSoon ? FFColor.textSecondary : FFColor.stoneEdge)
+            if comingSoon {
+                Text("More levels coming soon").font(FFFont.body(12, weight: .semibold)).foregroundStyle(FFColor.textSecondary)
+                    .multilineTextAlignment(.center).padding(.horizontal, 6)
+            }
         }
         .frame(maxWidth: .infinity, minHeight: 84)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(FFColor.locked))
@@ -379,18 +401,21 @@ struct ResultsView: View {
                 Text("\(result.levelId) \(result.levelName.uppercased())\(result.partnerName.map { " · WITH \($0.uppercased())" } ?? "")")
                     .font(FFFont.body(15, weight: .semibold)).tracking(1.5).foregroundStyle(FFColor.textSecondary)
                 Text(result.time == 0 ? "Level skipped" : "Level complete!").font(FFFont.display(46)).foregroundStyle(FFColor.snow)
+                let earned = result.starFlags.filter { $0 }.count
                 HStack(alignment: .bottom, spacing: 18) {
                     ForEach(0..<3, id: \.self) { i in
-                        Image(systemName: result.starFlags[i] ? "star.fill" : "star")
+                        Image(systemName: i < earned ? "star.fill" : "star")
                             .font(.system(size: i == 1 ? 50 : 40, weight: .bold))
-                            .foregroundStyle(result.starFlags[i] ? FFColor.gold : FFColor.stoneEdge)
+                            .foregroundStyle(i < earned ? FFColor.gold : FFColor.stoneEdge)
                             .scaleEffect(shown ? 1 : 0.3)
                             .opacity(shown ? 1 : 0)
                             .animation(.spring(response: 0.4, dampingFraction: 0.55).delay(Double(i) * 0.15), value: shown)
                     }
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(result.starFlags.filter { $0 }.count) stars")
+                .accessibilityLabel("\(earned) stars")
+                Text("Finish \(mark(result.starFlags[0])) · All gems \(mark(result.starFlags[1])) · Under par \(mark(result.starFlags[2]))")
+                    .font(FFFont.body(14, weight: .semibold)).foregroundStyle(FFColor.textSecondary)
                 HStack(spacing: 12) {
                     stat(Text(formatTime(result.time)).foregroundColor(FFColor.snow), "par \(formatTime(Double(result.par)))")
                     stat(Text("\(result.gemsFlare)").foregroundColor(FFColor.emberText) + Text(" + ").foregroundColor(FFColor.snow) + Text("\(result.gemsFrost)").foregroundColor(FFColor.frost),
@@ -424,11 +449,11 @@ struct ResultsView: View {
                 if let partner = result.partnerName {
                     HStack(spacing: 28) {
                         Button("Add \(partner) as friend") { app.match.openGameCenterSettings() }
-                        Button("Report") { app.push(.report) }
+                        Button("Block") { app.push(.report) }
                         Button("Leave") { app.endGame() }
                     }
                     .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.textSecondary).underline()
-                } else {
+                } else if result.nextLevelId != nil {
                     Button("Back to levels") { app.endGame() }
                         .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.textSecondary).underline()
                 }
@@ -437,6 +462,8 @@ struct ResultsView: View {
         }
         .onAppear { shown = true }
     }
+
+    private func mark(_ ok: Bool) -> String { ok ? "✓" : "✗" }
 
     private func replay() {
         if let l = Catalog.shared.level(result.levelId) { app.play(l) }

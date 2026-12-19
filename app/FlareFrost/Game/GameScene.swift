@@ -28,13 +28,31 @@ final class GameScene: SKScene {
     private var tagNodes: [Hero: SKLabelNode] = [:]
     private var landSquash: [Hero: Double] = [:]
 
+    /// Space (in view points) kept clear around the level: the HUD on top, safe-area insets at the sides.
+    /// The level is scaled to fit inside what is left (designer review G3, G8).
+    var fitInsets: UIEdgeInsets = .zero { didSet { if fitInsets != oldValue { layoutRoot() } } }
+
     init(world: GameWorld) {
         self.world = world
         super.init(size: world.size)
-        scaleMode = .aspectFit
+        scaleMode = .resizeFill
         anchorPoint = .zero
         addChild(root)
         build()
+    }
+
+    override func didChangeSize(_ oldSize: CGSize) {
+        super.didChangeSize(oldSize)
+        layoutRoot()
+    }
+
+    private func layoutRoot() {
+        let w = max(1, size.width - fitInsets.left - fitInsets.right)
+        let h = max(1, size.height - fitInsets.top - fitInsets.bottom)
+        let scale = min(w / world.size.width, h / world.size.height)
+        root.setScale(scale)
+        root.position = CGPoint(x: fitInsets.left + (w - world.size.width * scale) / 2,
+                                y: fitInsets.bottom + (h - world.size.height * scale) / 2)
     }
 
     required init?(coder aDecoder: NSCoder) { fatalError("not used") }
@@ -51,6 +69,7 @@ final class GameScene: SKScene {
         platformNodes = []; blockNodes = []; gemNodes = []; doorNodes = [:]; heroNodes = [:]
         glowNodes = [:]; ringNodes = [:]; tagNodes = [:]
         build()
+        layoutRoot()
         accumulator = 0
     }
 
@@ -79,7 +98,11 @@ final class GameScene: SKScene {
     private var worldTint: Color { world.level.world == 2 ? FFColor.coldBackground : Color(hex: "#1A100C") }
 
     private func build() {
-        backgroundColor = UIColor(world.level.world == 2 ? Color(hex: "#0A1626") : Color(hex: "#181210"))
+        backgroundColor = UIColor(world.level.world == 2 ? Color(hex: "#070F1A") : Color(hex: "#100B09"))
+        let floor = SKSpriteNode(color: UIColor(world.level.world == 2 ? Color(hex: "#0A1626") : Color(hex: "#181210")), size: world.size)
+        floor.anchorPoint = .zero
+        floor.zPosition = -11
+        root.addChild(floor)
         let ts = world.ts
         // Faint tile grid, as in the gameplay screens.
         let grid = CGMutablePath()
@@ -243,13 +266,13 @@ final class GameScene: SKScene {
         for g in world.gates {
             let n = SKShapeNode(rect: CGRect(origin: .zero, size: g.rect.size), cornerRadius: 4)
             n.position = g.rect.origin
-            n.fillColor = UIColor(Color(hex: "#5A4A7A"))
-            n.strokeColor = UIColor(FFColor.voidOoze)
+            n.fillColor = UIColor(FFColor.gateFill)
+            n.strokeColor = UIColor(FFColor.gateBars)
             n.lineWidth = 2
             n.zPosition = 6
             var y: CGFloat = 8
             while y < g.rect.height - 4 {
-                let bar = SKSpriteNode(color: UIColor.white.withAlphaComponent(0.18), size: CGSize(width: g.rect.width - 8, height: 3))
+                let bar = SKSpriteNode(color: UIColor(FFColor.gateBars).withAlphaComponent(0.7), size: CGSize(width: g.rect.width - 8, height: 3))
                 bar.anchorPoint = .zero; bar.position = CGPoint(x: 4, y: y)
                 n.addChild(bar)
                 y += 12
@@ -330,14 +353,14 @@ final class GameScene: SKScene {
     private func buildHeroes() {
         for h in Hero.allCases {
             guard let b = world.heroes[h] else { continue }
-            let glow = SKShapeNode(circleOfRadius: 26)
+            let glow = SKShapeNode(circleOfRadius: 32)
             glow.fillColor = UIColor(h.color).withAlphaComponent(0.16)
             glow.strokeColor = .clear
             glow.zPosition = 9
             root.addChild(glow)
             glowNodes[h] = glow
 
-            let ring = SKShapeNode(ellipseOf: CGSize(width: 40, height: 46))
+            let ring = SKShapeNode(ellipseOf: CGSize(width: 50, height: 58))
             ring.strokeColor = UIColor(h.color).withAlphaComponent(0.55)
             ring.lineWidth = 2
             ring.fillColor = .clear
@@ -346,7 +369,7 @@ final class GameScene: SKScene {
             ringNodes[h] = ring
 
             let sprite = SKSpriteNode(imageNamed: h == .flare ? "flare" : "frost")
-            sprite.size = CGSize(width: 30, height: 36)
+            sprite.size = CGSize(width: 38, height: 46)   // ~1.4 tiles; the hitbox stays 22 x 28 (review G9)
             sprite.anchorPoint = CGPoint(x: 0.5, y: 0)
             sprite.zPosition = 10
             if let skin = session?.skin(for: h), skin.tint != .clear {
@@ -394,6 +417,7 @@ final class GameScene: SKScene {
         for (i, g) in world.gates.enumerated() where i < gateNodes.count {
             gateNodes[i].yScale = max(0.04, 1 - g.amount)
             gateNodes[i].alpha = 1 - g.amount * 0.5
+            (gateNodes[i] as? SKShapeNode)?.strokeColor = UIColor(g.open ? FFColor.gold : FFColor.gateBars)
         }
         for (i, p) in world.platforms.enumerated() where i < platformNodes.count { platformNodes[i].position = p.origin }
         for (i, b) in world.blocks.enumerated() where i < blockNodes.count { blockNodes[i].position = b.origin }
@@ -412,8 +436,8 @@ final class GameScene: SKScene {
             s.alpha = b.alive ? 1 : 0.25
             if b.onGround && (landSquash[h] ?? 0) <= 0 && b.vel.dy == 0 && abs(b.vel.dx) < 1 { s.yScale = 1 }
             if b.vel.dy > 200 { s.yScale = reduce ? 1 : 1.08 } else if b.vel.dy < -300 { s.yScale = reduce ? 1 : 1.05 } else if b.onGround { s.yScale = 1 }
-            glowNodes[h]?.position = CGPoint(x: b.pos.x, y: b.pos.y + 16)
-            ringNodes[h]?.position = CGPoint(x: b.pos.x, y: b.pos.y + 18)
+            glowNodes[h]?.position = CGPoint(x: b.pos.x, y: b.pos.y + 22)
+            ringNodes[h]?.position = CGPoint(x: b.pos.x, y: b.pos.y + 23)
             ringNodes[h]?.isHidden = !(solo ? h == active : !(b.remote))
             if let tag = tagNodes[h] {
                 if let emote = session?.bubble(for: h) {
@@ -424,10 +448,14 @@ final class GameScene: SKScene {
                     tag.text = "waiting"
                     tag.fontColor = UIColor(FFColor.gold)
                     tag.isHidden = false
+                } else if !solo && b.remote {
+                    tag.text = session?.partnerName ?? "Partner"
+                    tag.fontColor = UIColor(FFColor.snow)
+                    tag.isHidden = false
                 } else {
                     tag.isHidden = true
                 }
-                tag.position = CGPoint(x: b.pos.x, y: b.pos.y + 44)
+                tag.position = CGPoint(x: b.pos.x, y: b.pos.y + 52)
             }
             if let door = doorNodes[h] { door.glowWidth = b.atDoor ? 6 : 0 }
         }
@@ -480,6 +508,7 @@ final class GameScene: SKScene {
 
     /// Converts a point in the SpriteView (SwiftUI, origin top-left) to world coordinates.
     func worldPoint(fromViewPoint p: CGPoint) -> CGPoint {
-        view == nil ? .zero : convertPoint(fromView: p)
+        guard view != nil else { return .zero }
+        return root.convert(convertPoint(fromView: p), from: self)
     }
 }

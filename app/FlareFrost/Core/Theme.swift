@@ -1,7 +1,8 @@
 // Theme.swift
 // Flare & Frost — colours and fonts from brand/tokens.json.
 // Fredoka and Inter are Google Fonts (SIL OFL), bundled in Resources/Fonts and listed in UIAppFonts.
-// PostScript names come from the converted static instances (FredokaLight-*, Inter-*).
+// Static instances made from the full Google Fonts variable files (Fredoka wdth 100, Inter opsz 14).
+// Fredoka has no Latvian letters (ā, č, ē, ģ, ī, ķ, ļ, ņ, ū), so player names use Inter (FFFont.name).
 
 import SwiftUI
 
@@ -50,12 +51,15 @@ enum FFFont {
     static func display(_ size: CGFloat, weight: Font.Weight = .bold) -> Font {
         let name: String
         switch weight {
-        case .medium: name = "FredokaLight-Medium"
-        case .semibold: name = "FredokaLight-SemiBold"
-        default: name = "FredokaLight-Bold"
+        case .medium: name = "Fredoka-Medium"
+        case .semibold: name = "Fredoka-SemiBold"
+        default: name = "Fredoka-Bold"
         }
         return .custom(name, size: size, relativeTo: .title)
     }
+
+    /// Player names (Game Center): Inter, because Fredoka lacks Latin Extended-A (ā, ņ, ķ…).
+    static func name(_ size: CGFloat, weight: Font.Weight = .bold) -> Font { body(size, weight: weight) }
 
     /// Body text, settings and store text.
     static func body(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
@@ -113,6 +117,14 @@ extension FFColor {
     static let locked = Color(hex: "#161A2B")
     static let levelCard = Color(hex: "#12284A")
     static let levelCardEdge = Color(hex: "#1D3A66")
+    /// Gates are neutral steel (purple is ooze = danger), with a gold light when open.
+    static let gateFill = Color(hex: "#2A2F4A")
+    static let gateBars = Color(hex: "#8C91AE")
+}
+
+extension View {
+    /// One line that shrinks a little instead of truncating (designer review G6).
+    func oneLine(_ scale: CGFloat = 0.75) -> some View { lineLimit(1).minimumScaleFactor(scale) }
 }
 
 /// Fire/ice split background used by Home, Results and the online screens.
@@ -210,4 +222,23 @@ extension Hero {
 func formatTime(_ seconds: Double) -> String {
     let s = max(0, Int(seconds.rounded(.down)))
     return String(format: "%d:%02d", s / 60, s % 60)
+}
+
+/// A hero wearing a skin: tint, glow and a small overlay badge.
+struct SkinnedHero: View {
+    let skin: Skin
+    var height: CGFloat = 60
+    var body: some View {
+        HeroImage(hero: skin.hero, height: height)
+            .colorMultiply(skin.tint == .clear ? .white : skin.tint)
+            .shadow(color: skin.glow ? skin.tint.opacity(0.9) : .clear, radius: skin.glow ? height * 0.12 : 0)
+            .overlay(alignment: .top) {
+                if let o = skin.overlay {
+                    Image(systemName: o).font(.system(size: height * 0.24, weight: .bold))
+                        .foregroundStyle(FFColor.gold)
+                        .shadow(color: .black.opacity(0.5), radius: 2)
+                        .offset(y: -height * 0.08)
+                }
+            }
+    }
 }

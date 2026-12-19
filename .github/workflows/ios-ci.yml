@@ -97,6 +97,40 @@ jobs:
           ls "$RUNNER_TEMP/screenshots" | head -80 || true
           grep -qF "** TEST SUCCEEDED **" "$RUNNER_TEMP/xcodebuild-ui.log"
 
+      - name: iPhone SE pass (smallest screen) — levels and dense screens
+        if: always()
+        continue-on-error: true
+        working-directory: app
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ runner.temp }}/screenshots-se
+        run: |
+          SE=$(xcrun simctl list devices available | grep -oE "iPhone SE \([0-9a-z]+ generation\)" | sort -u | tail -1)
+          if [ -z "$SE" ]; then echo "No iPhone SE simulator on this image"; exit 0; fi
+          echo "Using $SE"
+          mkdir -p "$RUNNER_TEMP/screenshots-se"
+          xcodebuild test \
+            -project FlareFrost.xcodeproj -scheme FlareFrost -configuration Debug \
+            -destination "platform=iOS Simulator,name=$SE" \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            -only-testing:FlareFrostUITests/ScreensUITests/test30_AllLevels \
+            -only-testing:FlareFrostUITests/ScreensUITests/test03_Home \
+            -only-testing:FlareFrostUITests/ScreensUITests/test13_OnlineHub \
+            -only-testing:FlareFrostUITests/ScreensUITests/test16_Lobby \
+            -only-testing:FlareFrostUITests/ScreensUITests/test19_Paywall \
+            -only-testing:FlareFrostUITests/ScreensUITests/test25_Settings \
+            -parallel-testing-enabled NO \
+            CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-se.log" 2>&1 || true
+          ls "$RUNNER_TEMP/screenshots-se" | head -40 || true
+
+      - name: Keep iPhone SE screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-se
+          path: ${{ runner.temp }}/screenshots-se
+          retention-days: 14
+          if-no-files-found: ignore
+
       - name: Keep screenshots
         if: always()
         uses: actions/upload-artifact@v4

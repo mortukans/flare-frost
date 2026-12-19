@@ -5,7 +5,7 @@
  "world": 1,
  "worldName": "Ember Ruins",
  "name": "Lava Lift",
- "parSeconds": 70,
+ "parSeconds": 75,
  "tileSize": 32,
  "width": 26,
  "height": 12,
@@ -16,61 +16,61 @@
   "..........................",
   "..........................",
   "..........................",
-  "..........................",
-  "..........................",
-  "..........................",
-  "..........................",
-  "########LLLLLL###WWWWW####",
-  "########LLLLLL###WWWWW####"
+  "....................######",
+  "....................######",
+  "####...............#######",
+  "...................#######",
+  "#######LLLLL##WWWWW#######",
+  "#######LLLLL##WWWWW#######"
  ],
  "spawns": {
   "flare": {
-   "x": 1,
+   "x": 5,
    "y": 9
   },
   "frost": {
-   "x": 2,
+   "x": 6,
    "y": 9
   }
  },
  "doors": {
   "flare": {
-   "x": 22,
-   "y": 8
+   "x": 21,
+   "y": 4
   },
   "frost": {
-   "x": 24,
-   "y": 8
+   "x": 23,
+   "y": 4
   }
  },
  "gems": [
   {
    "hero": "flare",
-   "x": 11,
+   "x": 10,
    "y": 10
   },
   {
    "hero": "flare",
-   "x": 10,
+   "x": 8,
    "y": 6
   },
   {
    "hero": "frost",
-   "x": 19,
+   "x": 16,
    "y": 8
   },
   {
    "hero": "frost",
-   "x": 6,
-   "y": 7
+   "x": 2,
+   "y": 5
   }
  ],
  "objects": [
   {
    "id": "plate1",
    "type": "pressurePlate",
-   "x": 4,
-   "y": 9,
+   "x": 1,
+   "y": 7,
    "width": 2
   },
   {
@@ -78,11 +78,11 @@
    "type": "movingPlatform",
    "width": 2,
    "from": {
-    "x": 10,
+    "x": 8,
     "y": 11
    },
    "to": {
-    "x": 10,
+    "x": 8,
     "y": 9
    },
    "speed": 2,
@@ -92,8 +92,8 @@
   }
  ],
  "hints": [
-  "Flare stands on the plate. A platform rises out of the lava.",
+  "Flare climbs onto the ledge and stands on the plate. A platform rises out of the lava.",
   "Swap to Frost and hop across on the platform.",
-  "Flare is safe in lava. Then Frost freezes the water so Flare can cross."
+  "Flare is safe in lava. Frost freezes the water so Flare can reach the steps."
  ]
 }

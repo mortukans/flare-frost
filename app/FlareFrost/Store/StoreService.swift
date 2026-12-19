@@ -9,7 +9,7 @@ import StoreKit
 final class StoreService: ObservableObject {
     static let skinPack = "skins.knightqueen"
     static let levelPack = "levels.stormpeaks"
-    static let coinBundles: [(id: String, coins: Int)] = [("coins.small", 500), ("coins.medium", 1500), ("coins.large", 4000)]
+    static let coinBundles: [(id: String, coins: Int)] = [("coins.small", 500), ("coins.medium", 1200), ("coins.large", 3500)]
     static let allIds: [String] = [Products.proMonthly, Products.proYearly, skinPack, levelPack] + coinBundles.map { $0.id }
 
     @Published private(set) var products: [String: Product] = [:]
@@ -21,7 +21,7 @@ final class StoreService: ObservableObject {
 
     private var updates: Task<Void, Never>?
 
-    var isPro: Bool { subscribed || LaunchConfig.forcePro || SaveStore.shared.data.isProDebug }
+    var isPro: Bool { subscribed || LaunchConfig.forcePro || (LaunchConfig.isTestBuild && SaveStore.shared.data.isProDebug) }
 
     init(loadNow: Bool = true) {
         guard loadNow, !LaunchConfig.isUITest else { loaded = true; return }

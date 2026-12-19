@@ -64,6 +64,10 @@ final class ScreensUITests: XCTestCase {
     func test09_Pause() { Shot.save(open("pause", ["-level", "2-4"], wait: 2.5), "09_pause") }
     func test10_Stuck() { Shot.save(open("stuck", ["-level", "2-4"], wait: 2.5), "10_stuck_hint_or_skip") }
     func test11_Results() { Shot.save(open("results", ["-level", "2-4"], wait: 3), "11_results") }
+    func test11b_ResultsOnline() { Shot.save(open("resultsDuo", ["-level", "2-4"], wait: 3), "11b_results_online") }
+    func test14b_JoinError() { Shot.save(open("join", ["-joinError"]), "14b_join_room_not_found") }
+    func test03b_HomeLatvianName() { Shot.save(open("home", ["-level", "1-1"]), "03b_home_latvian_name") }
+
     func test12_WorldUnlocked() { Shot.save(open("unlocked"), "12_world_unlocked") }
     func test13_OnlineHub() { Shot.save(open("online"), "13_play_online_hub") }
     func test14_JoinCode() { Shot.save(open("join"), "14_join_with_code") }
@@ -79,6 +83,15 @@ final class ScreensUITests: XCTestCase {
     func test24_Profile() { Shot.save(open("profile"), "24_profile") }
     func test25_Settings() { Shot.save(open("settings"), "25_settings") }
     func test26_Layout() { Shot.save(open("layout"), "26_button_layout_editor") }
+
+    /// Tutorial pointer labels after a few seconds (step 1 highlighted).
+    func test02c_TutorialPointers() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uitest", "-fresh", "-screen", "tutorial"]
+        app.launch()
+        Thread.sleep(forTimeInterval: 4)
+        Shot.save(app, "02c_tutorial_after_3s")
+    }
 
     /// Every level once, as the designer asked for real level shots.
     func test30_AllLevels() {

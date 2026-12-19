@@ -1,6 +1,6 @@
 # Flare & Frost — build 1, real screens for design review
 
-Every image in `screens/` is a screenshot of the running app (iPhone simulator, landscape), taken by
+Every image in `screens/` (2622 × 1206, iPhone 17 Pro simulator) is a screenshot of the running app (iPhone simulator, landscape), taken by
 the UI tests on GitHub's Mac runner. Nothing here is a mockup. File names start with the screen number
 from your hand-off (`design/screens/NN-*.png`), so you can compare them side by side.
 
@@ -72,6 +72,11 @@ Colours: exactly `brand/tokens.json`. Heroes and app icon: your PNGs from `brand
 | 25 | 25_settings | Sound, music, haptics, layout, left-handed, reduced motion, less shake, assist mode, report a bug, request a feature, shake-to-report, restore; a test-build "Act as Pro" switch |
 | 26 | 26_button_layout_editor | Drag Jump and Power, size and move-area sliders |
 | — | L1-1 … L2-4 | Every level at spawn |
+
+## Known layout issues (fixed in build 2)
+
+- Home: the player chip wrapped "Player" onto two lines.
+- Results: the two heroes overlapped the Replay / Next buttons; they are now smaller and further out.
 
 ## Questions for you
 

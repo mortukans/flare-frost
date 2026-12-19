@@ -25,11 +25,11 @@
  ],
  "spawns": {
   "flare": {
-   "x": 4,
+   "x": 6,
    "y": 9
   },
   "frost": {
-   "x": 2,
+   "x": 5,
    "y": 9
   }
  },
@@ -62,14 +62,14 @@
   {
    "hero": "frost",
    "x": 7,
-   "y": 7
+   "y": 6
   }
  ],
  "objects": [
   {
    "id": "plate1",
    "type": "pressurePlate",
-   "x": 6,
+   "x": 7,
    "y": 9,
    "width": 2
   },

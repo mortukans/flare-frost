@@ -19,10 +19,11 @@ final class MatchService: NSObject, ObservableObject {
     }
 
     @Published private(set) var authenticated = false
-    @Published private(set) var playerName = "Player"
+    /// Game Center display name; "Player" when not signed in. The only source for the name on every screen.
+    @Published private(set) var playerName = LaunchConfig.isUITest ? "Mārtiņš Ķēniņš" : "Player"
     @Published private(set) var status: Status = .idle
     @Published private(set) var roomCode: String?
-    @Published private(set) var partnerName = "Partner"
+    @Published private(set) var partnerName = LaunchConfig.isUITest ? "Liga" : "Partner"
     @Published private(set) var isHost = false
     @Published var lobbyLevelId = "1-1"
     @Published var hostHero: Hero = .flare
@@ -172,15 +173,15 @@ final class MatchService: NSObject, ObservableObject {
         if isHost {
             hostReady = ready
             sendLobby()
-            startIfReady()
         } else {
             guestReady = ready
             try? transport?.send(.ready(ready))
         }
     }
 
-    private func startIfReady() {
-        guard isHost, bothReady, let t = transport else { return }
+    /// Host taps Start once the partner is ready.
+    func start() {
+        guard isHost, guestReady, let t = transport else { return }
         try? t.send(.startLevel(levelId: lobbyLevelId, hostHero: hostHero, seed: 0))
         onStart?(lobbyLevelId, hostHero, t, partnerName)
     }
@@ -193,7 +194,7 @@ final class MatchService: NSObject, ObservableObject {
         case .lobby(let levelId, let hero, let ready):
             if !isHost { lobbyLevelId = levelId; hostHero = hero; hostReady = ready }
         case .ready(let r):
-            if isHost { guestReady = r; startIfReady() }
+            if isHost { guestReady = r }
         case .startLevel(let levelId, let hero, _):
             if !isHost, let t = transport {
                 lobbyLevelId = levelId

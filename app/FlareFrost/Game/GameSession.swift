@@ -82,6 +82,9 @@ final class GameSession: ObservableObject {
     private var disconnectTimer: Timer?
     private var lastPublish = 0.0
     private var coachStart: CGPoint = .zero
+    private var coachDone: Set<CoachStep> = []
+    private var reliableSnapshotAccumulator = 0.0
+    private var lastSnapshotTime = -1.0
     private var padPrevious = (jump: false, power: false, swap: false, pause: false)
     private let store = SaveStore.shared
     var onExit: (() -> Void)?
@@ -107,6 +110,7 @@ final class GameSession: ObservableObject {
         scene.load(w)          // rebuild now that the scene can read the equipped skins
         configureWorld()
         if mode == .tutorial { coach = .move }
+        if LaunchConfig.screen == "stuck" { store.update { $0.failedTries[level.id] = AdRules.skipOfferAfterFailedTries } }
         if case .online(_, let h) = mode { activeHero = h }
         hookTransport()
         publish(force: true)
@@ -164,7 +168,7 @@ final class GameSession: ObservableObject {
             switch e {
             case .jumped(let h):
                 if s.haptics { HapticsPlayer.light() }
-                if coach == .jump && h == activeHero { advanceCoach() }
+                if h == activeHero { complete(.jump) }
             case .landed:
                 if s.haptics { HapticsPlayer.soft() }
             case .died(let h):
@@ -178,8 +182,8 @@ final class GameSession: ObservableObject {
                 scene.powerEffect(h, hit: hit)
                 if isOnline && h == localHero, let b = world.heroes[h] { send(.powerUsed(hero: h, x: Float(b.pos.x), y: Float(b.pos.y), tick: tick)) }
                 if hit && s.haptics { HapticsPlayer.medium() }
-                if hit && coach == .freeze && h == .frost { advanceCoach() }
-                if hit && coach == .melt && h == .flare { advanceCoach() }
+                if hit && h == .frost { complete(.freeze) }
+                if hit && h == .flare { complete(.melt) }
             case .plate, .lever, .gate:
                 if s.haptics { HapticsPlayer.click() }
             case .gem:
@@ -190,14 +194,18 @@ final class GameSession: ObservableObject {
                 finish(time: world.time)
             }
         }
-        if coach == .move, let b = world.heroes[activeHero], abs(b.pos.x - coachStart.x) > 48 { advanceCoach() }
-        if coach == .cross, let b = world.heroes[.flare], b.pos.x > 12.2 * world.ts { advanceCoach() }
+        if coach != nil, let b = world.heroes[activeHero], abs(b.pos.x - coachStart.x) > 48 { complete(.move) }
+        if coach != nil, world.isFrozen(10, 10) || coachDone.contains(.freeze), let b = world.heroes[.flare], b.pos.x > 13.2 * world.ts { complete(.cross) }
     }
 
-    private func advanceCoach() {
-        guard let c = coach else { return }
-        coach = CoachStep(rawValue: c.rawValue + 1)
+    /// Tutorial steps can be done in any order; the banner shows the first one not done yet.
+    private func complete(_ step: CoachStep) {
+        guard coach != nil, !coachDone.contains(step) else { return }
+        coachDone.insert(step)
+        coach = CoachStep.allCases.first { !coachDone.contains($0) }
     }
+
+    var isTutorial: Bool { mode == .tutorial }
 
     private func publish(force: Bool) {
         let now = world.time
@@ -225,7 +233,7 @@ final class GameSession: ObservableObject {
         activeHero = activeHero.other
         controls.moveX = 0
         if store.settings.haptics { HapticsPlayer.light() }
-        if coach == .swap && activeHero == .frost { advanceCoach() }
+        complete(.swap)
     }
 
     func pause() {
@@ -247,7 +255,8 @@ final class GameSession: ObservableObject {
         scene.load(w)
         bubbles = [:]
         phase = .playing
-        if mode == .tutorial { coach = .move; coachStart = w.heroes[activeHero]?.pos ?? .zero }
+        if mode == .tutorial { coachDone = []; coach = .move; coachStart = w.heroes[activeHero]?.pos ?? .zero }
+        lastSnapshotTime = -1
         if isOnline && sendToPartner { send(.restart) }
         publish(force: true)
     }
@@ -312,7 +321,10 @@ final class GameSession: ObservableObject {
             }
         }
         if mode == .tutorial { store.update { $0.tutorialDone = true } }
-        if isOnline { store.update { $0.onlineGames += 1; $0.onlineWins += 1 } }
+        if isOnline {
+            let partner = partnerName ?? "Partner"
+            store.update { $0.onlineGames += 1; $0.onlineWins += 1; $0.partners.insert(partner) }
+        }
         let flags = [true, allGems, !world.assist && time <= Double(level.parSeconds)]
         result = LevelResult(levelId: level.id, levelName: level.name, time: time, par: level.parSeconds,
                              gemsFlare: g.flare, gemsFrost: g.frost, gemsTotal: g.flareTotal + g.frostTotal,
@@ -371,9 +383,16 @@ final class GameSession: ObservableObject {
             send(.heroState(HeroState(hero: localHero, x: Float(b.pos.x), y: Float(b.pos.y), velocityX: Float(b.vel.dx), velocityY: Float(b.vel.dy),
                                       facingRight: b.facingRight, animation: b.onGround ? 1 : 0, tick: tick)))
         }
+        reliableSnapshotAccumulator += dt
         if isHost && snapshotAccumulator >= NetRates.snapshotInterval {
             snapshotAccumulator = 0
-            send(.worldSnapshot(world.snapshot()))
+            // Unreliable 15x/s (a lost one is replaced by the next); a reliable copy every 2 s fixes any drift.
+            if reliableSnapshotAccumulator >= NetRates.reliableSnapshotInterval {
+                reliableSnapshotAccumulator = 0
+                send(.worldSnapshotReliable(world.snapshot()))
+            } else {
+                send(.worldSnapshot(world.snapshot()))
+            }
         }
     }
 
@@ -382,8 +401,9 @@ final class GameSession: ObservableObject {
         switch m {
         case .heroState(let s):
             if s.hero == localHero.other { remoteTarget = s }
-        case .worldSnapshot(let s):
-            if !isHost { world.apply(s) }
+        case .worldSnapshot(let s), .worldSnapshotReliable(let s):
+            // Drop snapshots that arrive late or out of order.
+            if !isHost && s.time > lastSnapshotTime { lastSnapshotTime = s.time; world.apply(s) }
         case .powerUsed(let h, _, _, _):
             if isHost && h == localHero.other { _ = world.usePower(h); scene.powerEffect(h, hit: true) }
             else if !isHost { scene.powerEffect(h, hit: true) }

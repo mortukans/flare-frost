@@ -47,15 +47,14 @@ final class GameWorldTests: XCTestCase {
 
     func testFreezeMakesABridgeFlareCanCross() throws {
         let w = GameWorld(level: try level("1-1"))
-        // Frost walks to the edge (col 6) and freezes.
-        run(w, seconds: 0.55, [.frost: HeroInput(moveX: 1)])
+        // Frost spawns next to the pool (cols 8-12) and freezes it.
         run(w, seconds: 0.3)
         w.step(Physics.fixedStep, inputs: [.frost: HeroInput(powerPressed: true)])
-        XCTAssertTrue(w.isFrozen(9, 10), "the pool surface should be ice")
+        XCTAssertTrue(w.isFrozen(10, 10), "the pool surface should be ice")
         // Flare runs across the ice.
         run(w, seconds: 2.4, [.flare: HeroInput(moveX: 1)])
         XCTAssertTrue(w.heroes[.flare]!.alive, "Flare crossed on the bridge")
-        XCTAssertGreaterThan(w.heroes[.flare]!.pos.x, 12 * w.ts)
+        XCTAssertGreaterThan(w.heroes[.flare]!.pos.x, 13 * w.ts)
     }
 
     func testHeatPulseMeltsTheWholeIceWall() throws {
@@ -69,11 +68,31 @@ final class GameWorldTests: XCTestCase {
     func testPlateRaisesTheLift() throws {
         let w = GameWorld(level: try level("1-2"))
         let startY = w.platforms[0].origin.y
-        // Flare walks onto the plate (cols 4-5).
-        run(w, seconds: 0.55, [.flare: HeroInput(moveX: 1)])
+        // Flare stands on the plate on the left ledge.
+        let plate = w.plates[0].rect
+        w.heroes[.flare]!.pos = CGPoint(x: plate.midX, y: plate.minY)
         run(w, seconds: 1.5)
         XCTAssertTrue(w.plates[0].pressed, "Flare is on the plate")
         XCTAssertGreaterThan(w.platforms[0].origin.y, startY + 50, "lift rose")
+    }
+
+    /// Designer review round 1 (G1, G3, G8): nothing interactive under the controls, the HUD or the screen edge.
+    func testNothingInteractiveUnderTheControls() throws {
+        for id in ["1-1", "1-2", "1-3", "1-4", "1-5", "1-6", "1-7", "2-1", "2-2", "2-3", "2-4"] {
+            let l = try level(id)
+            func blocked(_ x: Int, _ y: Int) -> Bool {
+                (y >= l.height - 4 && x <= 4) || (y >= l.height - 4 && x >= l.width - 6) || y <= 1 || x == 0 || x == l.width - 1
+            }
+            for h in Hero.allCases {
+                let s = l.spawn(for: h)!, d = l.door(for: h)!
+                XCTAssertFalse(blocked(s.x, s.y), "\(id) \(h) spawn")
+                XCTAssertFalse(blocked(d.x, d.y) || blocked(d.x, d.y + 1), "\(id) \(h) door")
+            }
+            for g in l.gems { XCTAssertFalse(blocked(g.x, g.y), "\(id) gem \(g.x),\(g.y)") }
+            for o in l.objects where [.pressurePlate, .lever, .pushBlock].contains(o.type) {
+                for i in 0..<(o.width ?? 1) { XCTAssertFalse(blocked(o.x! + i, o.y!), "\(id) \(o.id)") }
+            }
+        }
     }
 
     func testJumpIsAboutThreeTilesHigh() throws {

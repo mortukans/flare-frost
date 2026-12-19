@@ -8,17 +8,18 @@ struct WorldInfo: Identifiable, Hashable {
     let number: Int
     let name: String
     let teaches: String
+    let short: String
     let warm: Color
     let accent: Color
     let isPro: Bool
     var id: Int { number }
 
     static let all: [WorldInfo] = [
-        WorldInfo(number: 1, name: "Ember Ruins", teaches: "Hazards, plates, levers and gems", warm: Color(hex: "#3A1708"), accent: FFColor.ember, isPro: false),
-        WorldInfo(number: 2, name: "Glacier Halls", teaches: "Freeze bridges and melting walls", warm: Color(hex: "#0C2A4A"), accent: FFColor.glacier, isPro: false),
-        WorldInfo(number: 3, name: "Steam Works", teaches: "Steam lifts, pipes and fans", warm: Color(hex: "#2E2416"), accent: Color(hex: "#D9A066"), isPro: false),
-        WorldInfo(number: 4, name: "Neon Depths", teaches: "Darkness, light beams and mirrors", warm: Color(hex: "#1B1236"), accent: FFColor.voidOoze, isPro: false),
-        WorldInfo(number: 5, name: "Storm Peaks", teaches: "Wind and falling platforms", warm: Color(hex: "#151B2E"), accent: FFColor.gold, isPro: true),
+        WorldInfo(number: 1, name: "Ember Ruins", teaches: "Hazards, plates, levers and gems", short: "basics", warm: Color(hex: "#3A1708"), accent: FFColor.ember, isPro: false),
+        WorldInfo(number: 2, name: "Glacier Halls", teaches: "Freeze bridges and melting walls", short: "freeze & melt", warm: Color(hex: "#0C2A4A"), accent: FFColor.glacier, isPro: false),
+        WorldInfo(number: 3, name: "Steam Works", teaches: "Steam lifts, pipes and fans", short: "steam & fans", warm: Color(hex: "#2E2416"), accent: Color(hex: "#D9A066"), isPro: false),
+        WorldInfo(number: 4, name: "Neon Depths", teaches: "Darkness, light beams and mirrors", short: "light & mirrors", warm: Color(hex: "#1B1236"), accent: FFColor.voidOoze, isPro: false),
+        WorldInfo(number: 5, name: "Storm Peaks", teaches: "Wind and falling platforms", short: "wind & storms", warm: Color(hex: "#151B2E"), accent: FFColor.gold, isPro: true),
     ]
 
     static func named(_ n: Int) -> WorldInfo { all.first { $0.number == n } ?? all[0] }
@@ -49,6 +50,17 @@ final class Catalog {
     }
 
     func level(_ id: String) -> Level? { byId[id] }
+
+    /// Stars needed to open each world, from Resources/config.json (Remote Config later; review T2).
+    private(set) lazy var starsToUnlock: [Int: Int] = {
+        struct Config: Decodable { let starsToUnlock: [String: Int] }
+        guard let url = Bundle.main.url(forResource: "config", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let c = try? JSONDecoder().decode(Config.self, from: data) else { return Progression.starsToUnlock }
+        var out: [Int: Int] = [:]
+        for (k, v) in c.starsToUnlock { if let n = Int(k) { out[n] = v } }
+        return out.isEmpty ? Progression.starsToUnlock : out
+    }()
     func levels(inWorld world: Int) -> [Level] { levels.filter { $0.world == world } }
 
     /// The level after this one, in the same world.
@@ -59,9 +71,10 @@ final class Catalog {
     }
 
     /// Daily challenge: one bundled level per calendar day (the plan downloads a new one; v1 rotates).
-    func dailyLevel(for date: Date = Date()) -> Level? {
-        guard !levels.isEmpty else { return nil }
+    func dailyLevel(for date: Date = Date(), from pool: [Level]? = nil) -> Level? {
+        let list = (pool?.isEmpty == false ? pool! : levels)
+        guard !list.isEmpty else { return nil }
         let day = Calendar(identifier: .gregorian).ordinality(of: .day, in: .era, for: date) ?? 0
-        return levels[day % levels.count]
+        return list[day % list.count]
     }
 }

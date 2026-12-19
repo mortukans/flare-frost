@@ -63,6 +63,8 @@ enum NetMessage: Codable, Sendable {
     /// Host only: full state of shared objects. Sent 15 times a second in this build (simpler than
     /// per-object events and small: one level has at most a few dozen objects).
     case worldSnapshot(WorldSnapshot)
+    /// The same snapshot sent reliably every 2 s (the plan's drift fix).
+    case worldSnapshotReliable(WorldSnapshot)
     /// Host only.
     case death(hero: Hero, tick: UInt32)
     case restart
@@ -77,6 +79,7 @@ enum NetMessage: Codable, Sendable {
 
     var delivery: Delivery {
         if case .heroState = self { return .unreliable }
+        if case .worldSnapshot = self { return .unreliable }
         return .reliable
     }
 }
@@ -103,6 +106,7 @@ struct WorldSnapshot: Codable, Sendable {
 enum NetRates {
     static let heroStatePerSecond = 30.0
     static let snapshotInterval: TimeInterval = 1.0 / 15.0
+    static let reliableSnapshotInterval: TimeInterval = 2
     static let disconnectWait: TimeInterval = 30
     /// Remote hero is drawn this far in the past and interpolated between received states.
     static let interpolationDelay: TimeInterval = 0.1

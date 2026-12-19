@@ -151,9 +151,10 @@ final class AppModel: ObservableObject {
                 session = s
                 stack = [.home, .worlds, .levels(level.world), .game]
             }
-        case "results":
+        case "results", "resultsDuo":
             if let level {
-                let s = GameSession(level: level, mode: .solo)
+                let duo = screen == "resultsDuo"
+                let s = GameSession(level: level, mode: duo ? .online(host: true, local: .flare) : .solo, partnerName: duo ? "Liga" : nil)
                 session = s
                 stack = [.home, .worlds, .levels(level.world), .game]
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { s.debugFinish() }
