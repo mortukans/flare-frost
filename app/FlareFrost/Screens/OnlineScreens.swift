@@ -29,7 +29,7 @@ struct OnlineHubView: View {
             }
             HStack(alignment: .top, spacing: 14) {
                 card(icon: "person.badge.plus", iconTint: FFColor.ember, iconBg: Color(hex: "#3A1A0C"),
-                     title: "Invite a friend", text: "Make a room and share its code, or invite through Game Center.") {
+                     title: "Invite a friend", text: "Share a room code or send a Game Center invite.") {
                     VStack(spacing: 8) {
                         Button("Game Center invite") { match.inviteFriend() }
                             .font(FFFont.body(14, weight: .semibold)).foregroundStyle(FFColor.emberText).oneLine()
@@ -49,7 +49,7 @@ struct OnlineHubView: View {
                     }
                 }
                 card(icon: "bolt", iconTint: FFColor.glacier, iconBg: Color(hex: "#0E2E52"), highlight: true,
-                     title: "Quick match", text: "Team up with a random player. Pings and emotes only.") {
+                     title: "Quick match", text: "Play with a random partner. Emotes only.") {
                     VStack(alignment: .leading, spacing: 8) {
                         Menu {
                             ForEach(unlockedWorlds, id: \.self) { w in

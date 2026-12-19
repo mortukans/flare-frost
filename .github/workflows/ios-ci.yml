@@ -105,7 +105,11 @@ jobs:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ runner.temp }}/screenshots-se
         run: |
           SE=$(xcrun simctl list devices available | grep -oE "iPhone SE \([0-9a-z]+ generation\)" | sort -u | tail -1)
-          if [ -z "$SE" ]; then echo "No iPhone SE simulator on this image"; exit 0; fi
+          if [ -z "$SE" ]; then
+            RT=$(xcrun simctl list runtimes available | grep -oE "com.apple.CoreSimulator.SimRuntime.iOS-[0-9-]+" | sort -V | tail -1)
+            xcrun simctl create "iPhone SE (3rd generation)" com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation "$RT" || { echo "Could not create an iPhone SE simulator"; exit 0; }
+            SE="iPhone SE (3rd generation)"
+          fi
           echo "Using $SE"
           mkdir -p "$RUNNER_TEMP/screenshots-se"
           xcodebuild test \
