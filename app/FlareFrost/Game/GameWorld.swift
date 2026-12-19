@@ -460,7 +460,8 @@ final class GameWorld {
         var stack: [(Int, Int)] = []
         for dc in -radius...radius { for dr in -radius...radius where tile(hc + dc, hr + dr) == .iceWall { stack.append((hc + dc, hr + dr)) } }
         var count = 0
-        while let (c, r) = stack.popLast(), count < 40 {
+        while count < 40, let next = stack.popLast() {
+            let (c, r) = next
             guard tile(c, r) == .iceWall else { continue }
             tiles[r][c] = .empty
             melted.insert(key(c, r))

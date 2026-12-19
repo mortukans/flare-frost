@@ -480,7 +480,6 @@ final class GameScene: SKScene {
 
     /// Converts a point in the SpriteView (SwiftUI, origin top-left) to world coordinates.
     func worldPoint(fromViewPoint p: CGPoint) -> CGPoint {
-        guard let view else { return .zero }
-        return convertPoint(fromView: p)
+        view == nil ? .zero : convertPoint(fromView: p)
     }
 }
