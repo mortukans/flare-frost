@@ -3,7 +3,7 @@ import XCTest
 /// Saves a real simulator screenshot (attachment + file in SCREENSHOT_DIR on CI).
 enum Shot {
     static func save(_ app: XCUIApplication, _ name: String) {
-        let png = app.screenshot().pngRepresentation
+        let png = XCUIScreen.main.screenshot().pngRepresentation
         let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
         attachment.name = name
         attachment.lifetime = .keepAlways
@@ -20,7 +20,8 @@ final class ScreensUITests: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = true
-        XCUIDevice.shared.orientation = .landscapeLeft
+        // The app supports landscape only; let it rotate itself (forcing the device orientation here
+        // produced rotated, cropped screenshots).
     }
 
     private func open(_ screen: String, _ extra: [String] = [], wait: Double = 1.6) -> XCUIApplication {
