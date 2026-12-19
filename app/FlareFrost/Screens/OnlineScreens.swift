@@ -96,7 +96,7 @@ struct OnlineHubView: View {
                 }
             }
             Text(title).font(FFFont.display(21)).foregroundStyle(FFColor.snow).oneLine()
-            Text(text).font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            Text(text).font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary).lineLimit(3).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             content()
         }
@@ -125,12 +125,12 @@ struct CodeBoxes: View {
                     if clean != v { code = clean }
                 }
                 .accessibilityIdentifier("online.code")
-            HStack(spacing: 8) {
+            HStack(spacing: 5) {
                 ForEach(0..<6, id: \.self) { i in
                     let chars = Array(code)
                     Text(i < chars.count ? String(chars[i]) : "")
                         .font(FFFont.display(24)).foregroundStyle(FFColor.snow)
-                        .frame(width: 32, height: 42)
+                        .frame(width: 28, height: 40)
                         .background(RoundedRectangle(cornerRadius: 12).fill(FFColor.midnight))
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(i < chars.count || (focused && i == chars.count) ? FFColor.voidOoze : FFColor.stoneEdge, lineWidth: 2.5))
                 }

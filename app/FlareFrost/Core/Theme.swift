@@ -85,6 +85,9 @@ struct FFButtonStyle: ButtonStyle {
         let pressed = configuration.isPressed
         configuration.label
             .font(FFFont.display(20))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 8)
             .foregroundStyle(textColor)
             .frame(maxWidth: .infinity, minHeight: height)
             .background(
