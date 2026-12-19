@@ -51,7 +51,7 @@ struct HomeView: View {
                             Text(String(match.playerName.prefix(1)).uppercased())
                                 .font(FFFont.display(20)).foregroundStyle(FFColor.warmBackground)
                                 .frame(width: 36, height: 36).background(Circle().fill(FFColor.ember))
-                            Text(match.playerName).font(FFFont.display(19, weight: .semibold)).foregroundStyle(FFColor.snow)
+                            Text(match.playerName).font(FFFont.display(19, weight: .semibold)).foregroundStyle(FFColor.snow).lineLimit(1).fixedSize()
                             Text("★ \(save.totalStars)").font(FFFont.display(17)).foregroundStyle(FFColor.gold)
                         }
                         .padding(.leading, 6).padding(.trailing, 16).frame(height: 48)
@@ -369,12 +369,12 @@ struct ResultsView: View {
         ZStack {
             SplitBackground()
             HStack {
-                HeroImage(hero: .flare, height: 120).padding(.leading, 40)
+                HeroImage(hero: .flare, height: 96).padding(.leading, 24)
                 Spacer()
-                HeroImage(hero: .frost, height: 120).padding(.trailing, 40)
+                HeroImage(hero: .frost, height: 92).padding(.trailing, 24)
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
-            .padding(.bottom, 30)
+            .padding(.bottom, 16)
             VStack(spacing: 14) {
                 Text("\(result.levelId) \(result.levelName.uppercased())\(result.partnerName.map { " · WITH \($0.uppercased())" } ?? "")")
                     .font(FFFont.body(15, weight: .semibold)).tracking(1.5).foregroundStyle(FFColor.textSecondary)
@@ -433,7 +433,7 @@ struct ResultsView: View {
                         .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.textSecondary).underline()
                 }
             }
-            .padding(.horizontal, 60)
+            .padding(.horizontal, 150)
         }
         .onAppear { shown = true }
     }
