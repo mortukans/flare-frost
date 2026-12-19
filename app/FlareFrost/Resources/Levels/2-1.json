@@ -1,0 +1,74 @@
+{
+ "format": "flare-frost-level",
+ "version": 1,
+ "id": "2-1",
+ "world": 2,
+ "worldName": "Glacier Halls",
+ "name": "Thin Ice",
+ "parSeconds": 60,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  "...............#..........",
+  "...............#..........",
+  "...............#..........",
+  "...............#..........",
+  "...............I..........",
+  "...............I..........",
+  "...............I..........",
+  "...............I..........",
+  "...............I..........",
+  "...............I..........",
+  "####WWWWWWWW######WWWW####",
+  "####WWWWWWWW######WWWW####"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 1,
+   "y": 9
+  },
+  "frost": {
+   "x": 2,
+   "y": 9
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 23,
+   "y": 8
+  },
+  "frost": {
+   "x": 24,
+   "y": 8
+  }
+ },
+ "gems": [
+  {
+   "hero": "frost",
+   "x": 7,
+   "y": 8
+  },
+  {
+   "hero": "frost",
+   "x": 19,
+   "y": 8
+  },
+  {
+   "hero": "flare",
+   "x": 13,
+   "y": 7
+  },
+  {
+   "hero": "flare",
+   "x": 22,
+   "y": 6
+  }
+ ],
+ "objects": [],
+ "hints": [
+  "Frost freezes the first lake for Flare.",
+  "Flare melts the tall ice wall.",
+  "Freeze the second lake too."
+ ]
+}

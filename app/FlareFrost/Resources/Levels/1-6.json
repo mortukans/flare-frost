@@ -1,0 +1,123 @@
+{
+ "format": "flare-frost-level",
+ "version": 1,
+ "id": "1-6",
+ "world": 1,
+ "worldName": "Ember Ruins",
+ "name": "Going Up",
+ "parSeconds": 90,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  ".................#########",
+  ".................#########",
+  ".................#########",
+  ".................#########",
+  "#########OO###############",
+  "#########OO###############"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 4,
+   "y": 9
+  },
+  "frost": {
+   "x": 2,
+   "y": 9
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 20,
+   "y": 4
+  },
+  "frost": {
+   "x": 22,
+   "y": 4
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 16,
+   "y": 3
+  },
+  {
+   "hero": "flare",
+   "x": 10,
+   "y": 7
+  },
+  {
+   "hero": "frost",
+   "x": 12,
+   "y": 3
+  },
+  {
+   "hero": "frost",
+   "x": 7,
+   "y": 7
+  }
+ ],
+ "objects": [
+  {
+   "id": "plate1",
+   "type": "pressurePlate",
+   "x": 6,
+   "y": 9,
+   "width": 2
+  },
+  {
+   "id": "lift1",
+   "type": "movingPlatform",
+   "width": 2,
+   "from": {
+    "x": 15,
+    "y": 9
+   },
+   "to": {
+    "x": 15,
+    "y": 6
+   },
+   "speed": 2,
+   "activeWhile": [
+    "plate1"
+   ]
+  },
+  {
+   "id": "plate2",
+   "type": "pressurePlate",
+   "x": 24,
+   "y": 5,
+   "width": 1
+  },
+  {
+   "id": "lift2",
+   "type": "movingPlatform",
+   "width": 2,
+   "from": {
+    "x": 12,
+    "y": 9
+   },
+   "to": {
+    "x": 12,
+    "y": 6
+   },
+   "speed": 2,
+   "activeWhile": [
+    "plate2"
+   ]
+  }
+ ],
+ "hints": [
+  "Frost holds the first plate. Flare rides the right lift to the top.",
+  "Before Flare steps on the top plate, park Frost on the left lift.",
+  "Flare on the top plate lifts Frost up. Jump across to the ledge."
+ ]
+}

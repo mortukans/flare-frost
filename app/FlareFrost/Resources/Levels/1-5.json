@@ -1,0 +1,108 @@
+{
+ "format": "flare-frost-level",
+ "version": 1,
+ "id": "1-5",
+ "world": 1,
+ "worldName": "Ember Ruins",
+ "name": "Two Lanes",
+ "parSeconds": 60,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  "............#.............",
+  "............#.............",
+  "............#.............",
+  "..........................",
+  "..........................",
+  "..........................",
+  "######################....",
+  "..........................",
+  "..........................",
+  "..........................",
+  "##########################",
+  "##########################"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 1,
+   "y": 9
+  },
+  "frost": {
+   "x": 1,
+   "y": 5
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 24,
+   "y": 8
+  },
+  "frost": {
+   "x": 19,
+   "y": 4
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 4,
+   "y": 8
+  },
+  {
+   "hero": "flare",
+   "x": 20,
+   "y": 8
+  },
+  {
+   "hero": "frost",
+   "x": 3,
+   "y": 4
+  },
+  {
+   "hero": "frost",
+   "x": 16,
+   "y": 4
+  }
+ ],
+ "objects": [
+  {
+   "id": "plateB",
+   "type": "pressurePlate",
+   "x": 5,
+   "y": 5,
+   "width": 2
+  },
+  {
+   "id": "gateA",
+   "type": "gate",
+   "x": 8,
+   "y": 7,
+   "height": 3,
+   "openWhen": [
+    "plateB"
+   ]
+  },
+  {
+   "id": "plateA",
+   "type": "pressurePlate",
+   "x": 16,
+   "y": 9,
+   "width": 2
+  },
+  {
+   "id": "gateB",
+   "type": "gate",
+   "x": 12,
+   "y": 3,
+   "height": 3,
+   "openWhen": [
+    "plateA"
+   ]
+  }
+ ],
+ "hints": [
+  "Frost stands on the plate upstairs. It opens Flare's gate.",
+  "Flare stands on the plate downstairs. It opens Frost's gate."
+ ]
+}

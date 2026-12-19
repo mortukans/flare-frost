@@ -1,0 +1,98 @@
+{
+ "format": "flare-frost-level",
+ "version": 1,
+ "id": "1-4",
+ "world": 1,
+ "worldName": "Ember Ruins",
+ "name": "Block Party",
+ "parSeconds": 75,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  "..............#...........",
+  "..............#...........",
+  "..............#...........",
+  "..............#...........",
+  "..............#...........",
+  ".....#........#...........",
+  ".....I........#...........",
+  ".....I....................",
+  ".....I....................",
+  ".....I....................",
+  "################WWWWW#####",
+  "################WWWWW#####"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 7,
+   "y": 9
+  },
+  "frost": {
+   "x": 9,
+   "y": 9
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 22,
+   "y": 8
+  },
+  "frost": {
+   "x": 24,
+   "y": 8
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 3,
+   "y": 6
+  },
+  {
+   "hero": "flare",
+   "x": 12,
+   "y": 7
+  },
+  {
+   "hero": "frost",
+   "x": 18,
+   "y": 8
+  },
+  {
+   "hero": "frost",
+   "x": 1,
+   "y": 7
+  }
+ ],
+ "objects": [
+  {
+   "id": "block1",
+   "type": "pushBlock",
+   "x": 2,
+   "y": 9
+  },
+  {
+   "id": "plate1",
+   "type": "pressurePlate",
+   "x": 11,
+   "y": 9,
+   "width": 2
+  },
+  {
+   "id": "gate1",
+   "type": "gate",
+   "x": 14,
+   "y": 7,
+   "height": 3,
+   "openWhen": [
+    "plate1"
+   ]
+  }
+ ],
+ "hints": [
+  "Flare melts the ice wall. The block behind it is the key.",
+  "Push the block onto the plate to keep the gate open.",
+  "Frost freezes the water for Flare."
+ ]
+}

@@ -1,0 +1,164 @@
+// AppModel.swift
+// Navigation (a simple stack of routes, landscape menus without a navigation bar) and the
+// long-lived services: progress, purchases, Game Center matches and the current game.
+
+import Foundation
+import SwiftUI
+
+enum Route: Equatable {
+    case home
+    case worlds
+    case levels(Int)
+    case game
+    case results(LevelResult)
+    case worldUnlocked(Int)
+    case onlineHub
+    case joinCode
+    case quickMatch(Int)
+    case lobby
+    case report
+    case paywall
+    case welcomePro
+    case skins
+    case packs
+    case daily
+    case profile
+    case settings
+    case layoutEditor
+}
+
+final class AppModel: ObservableObject {
+    @Published private(set) var stack: [Route] = [.home]
+    @Published var showSplash = true
+    @Published private(set) var session: GameSession?
+    @Published var consentPrompt = false
+    let save = SaveStore.shared
+    let store = StoreService()
+    let match = MatchService()
+
+    var top: Route { stack.last ?? .home }
+
+    init() {
+        match.onStart = { [weak self] levelId, hero, transport, partner in
+            guard let self, let level = Catalog.shared.level(levelId) else { return }
+            self.startGame(level: level, mode: .online(host: self.match.isHost, local: hero), transport: transport, partner: partner)
+        }
+        applyLaunchScreen()
+    }
+
+    // MARK: Navigation
+
+    func push(_ r: Route) { withAnimation(.easeOut(duration: 0.2)) { stack.append(r) } }
+    func pop() {
+        withAnimation(.easeOut(duration: 0.2)) {
+            if stack.count > 1 { stack.removeLast() }
+            if top == .game, session == nil { stack.removeLast() }
+        }
+    }
+    func popToHome() { withAnimation(.easeOut(duration: 0.2)) { stack = [.home] } }
+    func replaceTop(_ r: Route) { withAnimation(.easeOut(duration: 0.2)) { if stack.count > 1 { stack.removeLast() }; stack.append(r) } }
+
+    // MARK: Games
+
+    func play(_ level: Level, mode: GameSession.Mode = .solo) {
+        startGame(level: level, mode: mode, transport: nil, partner: nil)
+    }
+
+    func startGame(level: Level, mode: GameSession.Mode, transport: MatchTransport?, partner: String?) {
+        let s = GameSession(level: level, mode: mode, transport: transport, partnerName: partner)
+        s.onExit = { [weak self] in self?.endGame() }
+        session = s
+        if top == .game || isResults(top) {
+            // Replay / next level: swap the game in place.
+            while top == .game || isResults(top) { stack.removeLast() }
+        }
+        push(.game)
+    }
+
+    private func isResults(_ r: Route) -> Bool { if case .results = r { return true }; return false }
+
+    func showResults(_ r: LevelResult) {
+        replaceTop(.results(r))
+        // A newly opened world gets its own screen after the results.
+        let pro = store.isPro
+        for w in 2...4 where save.isWorldUnlocked(w, pro: pro) && !save.data.seenWorldUnlock.contains(w) {
+            save.update { $0.seenWorldUnlock.insert(w) }
+            push(.worldUnlocked(w))
+            break
+        }
+        // The plan shows the ad consent and tracking prompts after the tutorial. This build has no ads,
+        // so it only records that the moment has passed.
+        if !save.data.consentAsked { save.update { $0.consentAsked = true } }
+    }
+
+    func endGame() {
+        let wasOnline = session?.isOnline ?? false
+        session = nil
+        withAnimation(.easeOut(duration: 0.2)) {
+            while stack.count > 1 && (top == .game || isResults(top)) { stack.removeLast() }
+        }
+        if wasOnline { match.cancel() }
+    }
+
+    /// "Play again together": back to the lobby with the same partner.
+    func backToLobby() {
+        session = nil
+        match.hookLobby()
+        withAnimation(.easeOut(duration: 0.2)) {
+            while stack.count > 1 && (top == .game || isResults(top)) { stack.removeLast() }
+            if top != .lobby { stack.append(.lobby) }
+        }
+    }
+
+    // MARK: First launch and UI test entry points
+
+    func finishSplash() {
+        showSplash = false
+        if !save.data.tutorialDone && !LaunchConfig.isUITest, let first = Catalog.shared.level("1-1") {
+            play(first, mode: .tutorial)
+        }
+    }
+
+    private func applyLaunchScreen() {
+        if LaunchConfig.isUITest { showSplash = LaunchConfig.screen == "splash" }
+        guard let screen = LaunchConfig.screen else { return }
+        let level = Catalog.shared.level(LaunchConfig.levelId) ?? Catalog.shared.levels.first
+        switch screen {
+        case "home", "splash": break
+        case "worlds": stack = [.home, .worlds]
+        case "levels": stack = [.home, .worlds, .levels(level?.world ?? 2)]
+        case "unlocked": stack = [.home, .worldUnlocked(2)]
+        case "online": stack = [.home, .onlineHub]
+        case "join": stack = [.home, .onlineHub, .joinCode]
+        case "quick": stack = [.home, .onlineHub, .quickMatch(2)]
+        case "lobby": stack = [.home, .onlineHub, .lobby]
+        case "report": stack = [.home, .report]
+        case "paywall": stack = [.home, .paywall]
+        case "welcomePro": stack = [.home, .welcomePro]
+        case "skins": stack = [.home, .skins]
+        case "packs": stack = [.home, .packs]
+        case "daily": stack = [.home, .daily]
+        case "profile": stack = [.home, .profile]
+        case "settings": stack = [.home, .settings]
+        case "layout": stack = [.home, .settings, .layoutEditor]
+        case "tutorial":
+            if let l = Catalog.shared.level("1-1") { session = GameSession(level: l, mode: .tutorial); stack = [.home, .game] }
+        case "game", "pause", "stuck", "emotes", "disconnected", "duo":
+            if let level {
+                let duo = ["emotes", "disconnected", "duo"].contains(screen)
+                let s = GameSession(level: level, mode: duo ? .online(host: true, local: .flare) : .solo, partnerName: duo ? "Liga" : nil)
+                s.onExit = { [weak self] in self?.endGame() }
+                session = s
+                stack = [.home, .worlds, .levels(level.world), .game]
+            }
+        case "results":
+            if let level {
+                let s = GameSession(level: level, mode: .solo)
+                session = s
+                stack = [.home, .worlds, .levels(level.world), .game]
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { s.debugFinish() }
+            }
+        default: break
+        }
+    }
+}

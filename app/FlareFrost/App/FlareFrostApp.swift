@@ -1,0 +1,67 @@
+// FlareFrostApp.swift
+// Flare & Frost — a two-hero co-op puzzle platformer. Landscape, SwiftUI menus, SpriteKit gameplay.
+
+import SwiftUI
+
+@main
+struct FlareFrostApp: App {
+    @StateObject private var app = AppModel()
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environmentObject(app)
+                .environmentObject(app.save)
+                .environmentObject(app.store)
+                .environmentObject(app.match)
+                .preferredColorScheme(.dark)
+                .statusBarHidden()
+        }
+    }
+}
+
+struct RootView: View {
+    @EnvironmentObject var app: AppModel
+    @EnvironmentObject var save: SaveStore
+
+    var body: some View {
+        ZStack {
+            FFColor.midnight.ignoresSafeArea()
+            screen(app.top)
+                .id(app.stack.count)
+                .transition(.opacity)
+            if app.showSplash {
+                SplashView().transition(.opacity).zIndex(10)
+            }
+        }
+        .tint(FFColor.glacier)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .onAppear { app.match.authenticate() }
+    }
+
+    @ViewBuilder
+    private func screen(_ r: Route) -> some View {
+        switch r {
+        case .home: HomeView()
+        case .worlds: WorldMapView()
+        case .levels(let w): LevelSelectView(world: w)
+        case .game:
+            if let s = app.session { GameScreen(session: s) } else { HomeView() }
+        case .results(let r): ResultsView(result: r)
+        case .worldUnlocked(let w): WorldUnlockedView(world: w)
+        case .onlineHub: OnlineHubView()
+        case .joinCode: JoinCodeView()
+        case .quickMatch(let w): QuickMatchView(world: w)
+        case .lobby: LobbyView()
+        case .report: ReportPlayerView()
+        case .paywall: PaywallView()
+        case .welcomePro: WelcomeProView()
+        case .skins: ShopSkinsView()
+        case .packs: ShopPacksView()
+        case .daily: DailyView()
+        case .profile: ProfileView()
+        case .settings: SettingsView()
+        case .layoutEditor: LayoutEditorView()
+        }
+    }
+}

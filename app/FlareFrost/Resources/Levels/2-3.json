@@ -1,0 +1,98 @@
+{
+ "format": "flare-frost-level",
+ "version": 1,
+ "id": "2-3",
+ "world": 2,
+ "worldName": "Glacier Halls",
+ "name": "Bridge Builder",
+ "parSeconds": 75,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  "....................#..#..",
+  "....................#..#..",
+  "....................#..#..",
+  "....................#..#..",
+  "....................#..#..",
+  "....................#..#..",
+  "....................#..#..",
+  ".......................I..",
+  ".......................I..",
+  ".......................I..",
+  "########WWWWWW############",
+  "########WWWWWW############"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 1,
+   "y": 9
+  },
+  "frost": {
+   "x": 2,
+   "y": 9
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 21,
+   "y": 8
+  },
+  "frost": {
+   "x": 24,
+   "y": 8
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 11,
+   "y": 7
+  },
+  {
+   "hero": "flare",
+   "x": 22,
+   "y": 6
+  },
+  {
+   "hero": "frost",
+   "x": 10,
+   "y": 8
+  },
+  {
+   "hero": "frost",
+   "x": 16,
+   "y": 6
+  }
+ ],
+ "objects": [
+  {
+   "id": "block1",
+   "type": "pushBlock",
+   "x": 5,
+   "y": 9
+  },
+  {
+   "id": "plate1",
+   "type": "pressurePlate",
+   "x": 15,
+   "y": 9,
+   "width": 2
+  },
+  {
+   "id": "gate1",
+   "type": "gate",
+   "x": 20,
+   "y": 7,
+   "height": 3,
+   "openWhen": [
+    "plate1"
+   ]
+  }
+ ],
+ "hints": [
+  "Push the block to the edge of the water first.",
+  "Freeze the water, then push the block across onto the plate before the ice melts.",
+  "Flare melts the ice in front of Frost's door."
+ ]
+}

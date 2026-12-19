@@ -1,0 +1,123 @@
+{
+ "format": "flare-frost-level",
+ "version": 1,
+ "id": "1-7",
+ "world": 1,
+ "worldName": "Ember Ruins",
+ "name": "Ooze Ferry",
+ "parSeconds": 90,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  ".....#....................",
+  ".....#....................",
+  "#######OOOOOOOOOOOO#######",
+  "#######OOOOOOOOOOOO#######"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 3,
+   "y": 9
+  },
+  "frost": {
+   "x": 4,
+   "y": 9
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 24,
+   "y": 8
+  },
+  "frost": {
+   "x": 25,
+   "y": 8
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 0,
+   "y": 8
+  },
+  {
+   "hero": "flare",
+   "x": 21,
+   "y": 7
+  },
+  {
+   "hero": "frost",
+   "x": 5,
+   "y": 6
+  },
+  {
+   "hero": "frost",
+   "x": 20,
+   "y": 6
+  }
+ ],
+ "objects": [
+  {
+   "id": "plateL",
+   "type": "pressurePlate",
+   "x": 0,
+   "y": 9,
+   "width": 2
+  },
+  {
+   "id": "ferry1",
+   "type": "movingPlatform",
+   "width": 2,
+   "from": {
+    "x": 7,
+    "y": 9
+   },
+   "to": {
+    "x": 17,
+    "y": 9
+   },
+   "speed": 2.5,
+   "activeWhile": [
+    "plateL"
+   ]
+  },
+  {
+   "id": "plateR",
+   "type": "pressurePlate",
+   "x": 22,
+   "y": 9,
+   "width": 2
+  },
+  {
+   "id": "ferry2",
+   "type": "movingPlatform",
+   "width": 2,
+   "from": {
+    "x": 7,
+    "y": 7
+   },
+   "to": {
+    "x": 17,
+    "y": 7
+   },
+   "speed": 2.5,
+   "activeWhile": [
+    "plateR"
+   ]
+  }
+ ],
+ "hints": [
+  "Frost holds the left plate. Flare rides the low ferry across.",
+  "Before Flare steps on the right plate, put Frost on the high ferry (jump from the pillar).",
+  "Flare on the right plate carries Frost over."
+ ]
+}

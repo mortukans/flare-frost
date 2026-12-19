@@ -1,0 +1,479 @@
+// GameSession.swift
+// One play of one level: owns the simulation and the scene, turns controls into hero input,
+// handles deaths, restarts, the finish, the tutorial coach marks and the online sync.
+
+import Foundation
+import SwiftUI
+import SpriteKit
+import GameController
+
+/// Live control state written by the touch controls (not published: it changes every frame).
+final class ControlState {
+    var moveX: CGFloat = 0
+    var jumpHeld = false
+    var jumpQueued = false
+    var powerQueued = false
+}
+
+struct LevelResult: Equatable {
+    let levelId: String
+    let levelName: String
+    let time: Double
+    let par: Int
+    let gemsFlare: Int
+    let gemsFrost: Int
+    let gemsTotal: Int
+    let stars: Int
+    let starFlags: [Bool]       // finished, all gems, under par
+    let coins: Int
+    let newBest: Bool
+    let partnerName: String?
+    let nextLevelId: String?
+}
+
+enum CoachStep: Int, CaseIterable {
+    case move, jump, swap, freeze, cross, melt, doors
+    var text: String {
+        switch self {
+        case .move: return "Drag anywhere on the left side to move Flare."
+        case .jump: return "Tap Jump. Hold it to jump higher."
+        case .swap: return "Tap the portrait at the top right to swap to Frost."
+        case .freeze: return "Walk Frost to the water and tap Freeze."
+        case .cross: return "Swap back to Flare and cross before the ice melts."
+        case .melt: return "Walk Flare to the ice wall and tap Heat pulse."
+        case .doors: return "Bring each hero to their own door."
+        }
+    }
+}
+
+final class GameSession: ObservableObject {
+    enum Mode: Equatable {
+        case solo
+        case tutorial
+        case daily
+        case online(host: Bool, local: Hero)
+    }
+    enum Phase: Equatable { case playing, paused, dying, complete, stuck, partnerLost }
+
+    let level: Level
+    @Published private(set) var mode: Mode
+    @Published var phase: Phase = .playing
+    @Published private(set) var activeHero: Hero = .flare
+    @Published private(set) var clock: Double = 0
+    @Published private(set) var gems = (flare: 0, frost: 0, flareTotal: 0, frostTotal: 0)
+    @Published private(set) var cooldown: Double = 0
+    @Published private(set) var coach: CoachStep?
+    @Published private(set) var result: LevelResult?
+    @Published private(set) var bubbles: [Hero: String] = [:]
+    @Published var disconnectSeconds = 30
+    @Published private(set) var hintIndex = 0
+    @Published private(set) var connectionBars = 4
+    let partnerName: String?
+
+    private(set) var world: GameWorld
+    let scene: GameScene
+    let controls = ControlState()
+    private var transport: MatchTransport?
+    private var tick: UInt32 = 0
+    private var sendAccumulator = 0.0
+    private var snapshotAccumulator = 0.0
+    private var remoteTarget: HeroState?
+    private var lastRemoteAt = Date()
+    private var disconnectTimer: Timer?
+    private var lastPublish = 0.0
+    private var coachStart: CGPoint = .zero
+    private var padPrevious = (jump: false, power: false, swap: false, pause: false)
+    private let store = SaveStore.shared
+    var onExit: (() -> Void)?
+
+    var isSolo: Bool { if case .online = mode { return false }; return true }
+    var isOnline: Bool { !isSolo }
+    var isHost: Bool { if case .online(let host, _) = mode { return host }; return true }
+    var localHero: Hero { if case .online(_, let h) = mode { return h }; return activeHero }
+    var isSimulating: Bool { phase == .playing || phase == .dying || (isOnline && phase != .complete && phase != .partnerLost) }
+    var reducedMotion: Bool { store.settings.reducedMotion }
+    var lessShake: Bool { store.settings.lessShake }
+    var failedTries: Int { store.data.failedTries[level.id] ?? 0 }
+
+    init(level: Level, mode: Mode, transport: MatchTransport? = nil, partnerName: String? = nil) {
+        self.level = level
+        self.mode = mode
+        self.transport = transport
+        self.partnerName = partnerName
+        let w = GameWorld(level: level)
+        world = w
+        scene = GameScene(world: w)
+        scene.session = self
+        scene.load(w)          // rebuild now that the scene can read the equipped skins
+        configureWorld()
+        if mode == .tutorial { coach = .move }
+        if case .online(_, let h) = mode { activeHero = h }
+        hookTransport()
+        publish(force: true)
+    }
+
+    func skin(for hero: Hero) -> Skin { store.equippedSkin(for: hero) }
+    func bubble(for hero: Hero) -> String? { bubbles[hero] }
+
+    private func configureWorld() {
+        world.assist = store.settings.assistMode
+        if case .online(let host, let local) = mode {
+            world.authority = host
+            world.setRemote(local.other, remote: true)
+        }
+        if let b = world.heroes[activeHero] { coachStart = b.pos }
+    }
+
+    // MARK: Fixed step (called by the scene, 60 Hz)
+
+    func fixedStep(_ dt: Double) {
+        readController()
+        var inputs: [Hero: HeroInput] = [:]
+        let controlled = isOnline ? localHero : activeHero
+        if phase == .playing {
+            var input = HeroInput()
+            input.moveX = controls.moveX
+            input.jumpHeld = controls.jumpHeld
+            input.jumpPressed = controls.jumpQueued
+            input.powerPressed = controls.powerQueued
+            inputs[controlled] = input
+        }
+        controls.jumpQueued = false
+        controls.powerQueued = false
+
+        if isOnline, let t = remoteTarget, let b = world.heroes[localHero.other] {
+            // Smooth the partner toward their latest reported state (about 100 ms of easing).
+            let k: CGFloat = 0.35
+            b.pos.x += (CGFloat(t.x) - b.pos.x) * k
+            b.pos.y += (CGFloat(t.y) - b.pos.y) * k
+            b.vel = CGVector(dx: CGFloat(t.velocityX), dy: CGFloat(t.velocityY))
+            b.facingRight = t.facingRight
+            b.onGround = t.animation & 1 == 1
+        }
+
+        world.step(dt, inputs: inputs)
+        tick &+= 1
+        handle(world.events)
+        if isOnline { sendNet(dt) }
+        publish(force: false)
+    }
+
+    private func handle(_ events: [GameEvent]) {
+        let s = store.settings
+        for e in events {
+            switch e {
+            case .jumped(let h):
+                if s.haptics { HapticsPlayer.light() }
+                if coach == .jump && h == activeHero { advanceCoach() }
+            case .landed:
+                if s.haptics { HapticsPlayer.soft() }
+            case .died(let h):
+                scene.deathEffect(h)
+                if s.haptics { HapticsPlayer.death() }
+                if isOnline {
+                    if h == localHero { send(.death(hero: h, tick: tick)) }
+                }
+                die()
+            case .power(let h, let hit):
+                scene.powerEffect(h, hit: hit)
+                if isOnline && h == localHero, let b = world.heroes[h] { send(.powerUsed(hero: h, x: Float(b.pos.x), y: Float(b.pos.y), tick: tick)) }
+                if hit && s.haptics { HapticsPlayer.medium() }
+                if hit && coach == .freeze && h == .frost { advanceCoach() }
+                if hit && coach == .melt && h == .flare { advanceCoach() }
+            case .plate, .lever, .gate:
+                if s.haptics { HapticsPlayer.click() }
+            case .gem:
+                if s.haptics { HapticsPlayer.light() }
+            case .atDoor(_, let at):
+                if at && s.haptics { HapticsPlayer.door() }
+            case .completed:
+                finish(time: world.time)
+            }
+        }
+        if coach == .move, let b = world.heroes[activeHero], abs(b.pos.x - coachStart.x) > 48 { advanceCoach() }
+        if coach == .cross, let b = world.heroes[.flare], b.pos.x > 12.2 * world.ts { advanceCoach() }
+    }
+
+    private func advanceCoach() {
+        guard let c = coach else { return }
+        coach = CoachStep(rawValue: c.rawValue + 1)
+    }
+
+    private func publish(force: Bool) {
+        let now = world.time
+        guard force || now - lastPublish > 0.1 else { return }
+        lastPublish = now
+        clock = world.time
+        let g = world.gemsCollected
+        gems = (g.flare, g.frost, g.flareTotal, g.frostTotal)
+        if let b = world.heroes[isOnline ? localHero : activeHero] {
+            let total = activeHeroCooldownTotal(isOnline ? localHero : activeHero)
+            cooldown = total > 0 ? b.cooldown / total : 0
+        }
+        if isOnline {
+            let gap = Date().timeIntervalSince(lastRemoteAt)
+            connectionBars = gap < 0.15 ? 4 : gap < 0.4 ? 3 : gap < 1 ? 2 : 1
+        }
+    }
+
+    private func activeHeroCooldownTotal(_ h: Hero) -> Double { h == .frost ? Powers.freezeCooldown : Powers.heatPulseCooldown }
+
+    // MARK: Player actions
+
+    func swap() {
+        guard isSolo, phase == .playing else { return }
+        activeHero = activeHero.other
+        controls.moveX = 0
+        if store.settings.haptics { HapticsPlayer.light() }
+        if coach == .swap && activeHero == .frost { advanceCoach() }
+    }
+
+    func pause() {
+        guard phase == .playing else { return }
+        phase = .paused
+        if isOnline { send(.paused(true)) }
+    }
+
+    func resume() {
+        guard phase == .paused || phase == .stuck else { return }
+        phase = .playing
+        if isOnline { send(.paused(false)) }
+    }
+
+    func restart(sendToPartner: Bool = true) {
+        let w = GameWorld(level: level)
+        world = w
+        configureWorld()
+        scene.load(w)
+        bubbles = [:]
+        phase = .playing
+        if mode == .tutorial { coach = .move; coachStart = w.heroes[activeHero]?.pos ?? .zero }
+        if isOnline && sendToPartner { send(.restart) }
+        publish(force: true)
+    }
+
+    func useHint() -> String? {
+        guard let hints = level.hints, !hints.isEmpty else { return nil }
+        let h = hints[min(hintIndex, hints.count - 1)]
+        hintIndex = min(hintIndex + 1, hints.count - 1)
+        return h
+    }
+
+    func skipLevel() {
+        // Build 1: skipping is free (the plan puts it behind a rewarded ad).
+        store.update { $0.records[level.id, default: LevelRecord()].completed = true }
+        result = LevelResult(levelId: level.id, levelName: level.name, time: 0, par: level.parSeconds, gemsFlare: 0, gemsFrost: 0,
+                             gemsTotal: level.gems.count, stars: 0, starFlags: [false, false, false], coins: 0, newBest: false,
+                             partnerName: nil, nextLevelId: Catalog.shared.next(after: level.id)?.id)
+        phase = .complete
+    }
+
+    func sendEmote(_ e: Emote) {
+        show(bubble: EmoteText.text(e), for: localHero)
+        send(.emote(e))
+    }
+
+    func ping(atWorld p: CGPoint) {
+        scene.pingMarker(at: p)
+        send(.ping(x: Float(p.x), y: Float(p.y)))
+    }
+
+    private func show(bubble text: String, for hero: Hero) {
+        bubbles[hero] = text
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+            if self?.bubbles[hero] == text { self?.bubbles[hero] = nil }
+        }
+    }
+
+    // MARK: Death and finish
+
+    private func die() {
+        guard phase == .playing else { return }
+        phase = .dying
+        store.noteDeath(level: level.id)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Physics.deathRestartDelay) { [weak self] in
+            guard let self, self.phase == .dying else { return }
+            self.restart(sendToPartner: false)
+            if self.isSolo && self.failedTries >= AdRules.skipOfferAfterFailedTries && self.mode != .tutorial {
+                self.phase = .stuck
+            }
+        }
+    }
+
+    private func finish(time: Double) {
+        guard phase != .complete else { return }
+        let g = world.gemsCollected
+        let allGems = g.flare == g.flareTotal && g.frost == g.frostTotal
+        let saved = store.finish(level: level, time: time, allGems: allGems, assist: world.assist)
+        if mode == .daily {
+            let key = DailyKey.today
+            store.update { d in
+                if d.dailyBest[key].map({ time < $0 }) ?? true { d.dailyBest[key] = time }
+            }
+        }
+        if mode == .tutorial { store.update { $0.tutorialDone = true } }
+        if isOnline { store.update { $0.onlineGames += 1; $0.onlineWins += 1 } }
+        let flags = [true, allGems, !world.assist && time <= Double(level.parSeconds)]
+        result = LevelResult(levelId: level.id, levelName: level.name, time: time, par: level.parSeconds,
+                             gemsFlare: g.flare, gemsFrost: g.frost, gemsTotal: g.flareTotal + g.frostTotal,
+                             stars: saved.stars, starFlags: flags, coins: saved.coins, newBest: saved.newBest,
+                             partnerName: partnerName, nextLevelId: Catalog.shared.next(after: level.id)?.id)
+        phase = .complete
+        coach = nil
+        if isOnline && isHost { send(.levelComplete(timeSeconds: time, gems: g.flare + g.frost)) }
+        if store.settings.haptics { HapticsPlayer.success() }
+    }
+
+    /// Test hook: finish the level now (UI tests use it for the results screen).
+    func debugFinish() {
+        finish(time: Double(level.parSeconds) * 0.8)
+    }
+
+    // MARK: Game controller
+
+    private var padMoving = false
+
+    private func readController() {
+        guard let pad = GCController.current?.extendedGamepad else { return }
+        let x = CGFloat(pad.leftThumbstick.xAxis.value)
+        let d = CGFloat(pad.dpad.xAxis.value)
+        let move: CGFloat = abs(x) > 0.2 ? x : (abs(d) > 0.2 ? d : 0)
+        if move != 0 { controls.moveX = move; padMoving = true } else if padMoving { controls.moveX = 0; padMoving = false }
+        let jump = pad.buttonA.isPressed
+        if jump && !padPrevious.jump { controls.jumpQueued = true; controls.jumpHeld = true }
+        if !jump && padPrevious.jump { controls.jumpHeld = false }
+        let power = pad.buttonX.isPressed || pad.buttonB.isPressed
+        if power && !padPrevious.power { controls.powerQueued = true }
+        let swapBtn = pad.buttonY.isPressed || pad.rightShoulder.isPressed
+        if swapBtn && !padPrevious.swap { swap() }
+        let pauseBtn = pad.buttonMenu.isPressed
+        if pauseBtn && !padPrevious.pause { pause() }
+        padPrevious = (jump, power, swapBtn, pauseBtn)
+    }
+
+    // MARK: Online
+
+    private func hookTransport() {
+        transport?.onMessage = { [weak self] m in self?.receive(m) }
+        transport?.onDisconnect = { [weak self] in self?.partnerLost() }
+    }
+
+    private func send(_ m: NetMessage) {
+        guard let transport else { return }
+        try? transport.send(m)
+    }
+
+    private func sendNet(_ dt: Double) {
+        sendAccumulator += dt
+        snapshotAccumulator += dt
+        if sendAccumulator >= 1 / NetRates.heroStatePerSecond, let b = world.heroes[localHero] {
+            sendAccumulator = 0
+            send(.heroState(HeroState(hero: localHero, x: Float(b.pos.x), y: Float(b.pos.y), velocityX: Float(b.vel.dx), velocityY: Float(b.vel.dy),
+                                      facingRight: b.facingRight, animation: b.onGround ? 1 : 0, tick: tick)))
+        }
+        if isHost && snapshotAccumulator >= NetRates.snapshotInterval {
+            snapshotAccumulator = 0
+            send(.worldSnapshot(world.snapshot()))
+        }
+    }
+
+    private func receive(_ m: NetMessage) {
+        lastRemoteAt = Date()
+        switch m {
+        case .heroState(let s):
+            if s.hero == localHero.other { remoteTarget = s }
+        case .worldSnapshot(let s):
+            if !isHost { world.apply(s) }
+        case .powerUsed(let h, _, _, _):
+            if isHost && h == localHero.other { _ = world.usePower(h); scene.powerEffect(h, hit: true) }
+            else if !isHost { scene.powerEffect(h, hit: true) }
+        case .death(let h, _):
+            scene.deathEffect(h)
+            die()
+        case .restart:
+            restart(sendToPartner: false)
+        case .levelComplete(let t, _):
+            if !isHost { finish(time: t) }
+        case .emote(let e):
+            show(bubble: EmoteText.text(e), for: localHero.other)
+            if store.settings.haptics { HapticsPlayer.light() }
+        case .ping(let x, let y):
+            scene.pingMarker(at: CGPoint(x: CGFloat(x), y: CGFloat(y)))
+        case .leave:
+            partnerLost()
+        case .paused, .hello, .startLevel, .worldEvent, .lobby, .ready:
+            break
+        }
+    }
+
+    private func partnerLost() {
+        guard isOnline, phase != .complete, phase != .partnerLost else { return }
+        phase = .partnerLost
+        disconnectSeconds = Int(NetRates.disconnectWait)
+        disconnectTimer?.invalidate()
+        disconnectTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] t in
+            guard let self else { t.invalidate(); return }
+            if self.phase != .partnerLost { t.invalidate(); return }
+            self.disconnectSeconds -= 1
+            if self.disconnectSeconds <= 0 { t.invalidate() }
+        }
+    }
+
+    /// After a partner leaves: keep playing from the same point, alone, with swap.
+    func continueSolo() {
+        disconnectTimer?.invalidate()
+        transport?.disconnect()
+        transport = nil
+        let local = localHero
+        mode = .solo
+        world.authority = true
+        world.setRemote(local.other, remote: false)
+        activeHero = local
+        phase = .playing
+    }
+
+    func leave() {
+        disconnectTimer?.invalidate()
+        if isOnline { send(.leave) }
+        transport?.disconnect()
+        transport = nil
+        onExit?()
+    }
+}
+
+enum DailyKey {
+    static var today: String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: Date())
+    }
+}
+
+enum EmoteText {
+    static func text(_ e: Emote) -> String {
+        switch e {
+        case .nice: return "Nice!"
+        case .wait: return "Wait"
+        case .yourTurn: return "Your turn"
+        case .oops: return "Oops"
+        case .go: return "Go!"
+        case .thanks: return "Thanks"
+        case .gg: return "GG"
+        case .hurry: return "Hurry!"
+        }
+    }
+    static func symbol(_ e: Emote) -> String {
+        switch e {
+        case .nice: return "hand.thumbsup.fill"
+        case .wait: return "hand.raised.fill"
+        case .yourTurn: return "arrow.right.circle.fill"
+        case .oops: return "exclamationmark.bubble.fill"
+        case .go: return "flag.checkered"
+        case .thanks: return "heart.fill"
+        case .gg: return "star.fill"
+        case .hurry: return "timer"
+        }
+    }
+}

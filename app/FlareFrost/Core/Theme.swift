@@ -1,0 +1,213 @@
+// Theme.swift
+// Flare & Frost — colours and fonts from brand/tokens.json.
+// Fredoka and Inter are Google Fonts (SIL OFL), bundled in Resources/Fonts and listed in UIAppFonts.
+// PostScript names come from the converted static instances (FredokaLight-*, Inter-*).
+
+import SwiftUI
+
+extension Color {
+    /// Creates a colour from a hex string such as "#FF6A2B".
+    init(hex: String) {
+        let cleaned = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+        var value: UInt64 = 0
+        Scanner(string: cleaned).scanHexInt64(&value)
+        self.init(
+            .sRGB,
+            red: Double((value >> 16) & 0xFF) / 255,
+            green: Double((value >> 8) & 0xFF) / 255,
+            blue: Double(value & 0xFF) / 255,
+            opacity: 1
+        )
+    }
+}
+
+enum FFColor {
+    static let ember = Color(hex: "#FF6A2B")
+    static let emberButton = Color(hex: "#D94E14")
+    static let emberShadow = Color(hex: "#8F2E08")
+    static let emberText = Color(hex: "#FF8A3D")
+    static let gold = Color(hex: "#FFB23F")
+    static let goldShadow = Color(hex: "#B36B00")
+    static let glacier = Color(hex: "#3FA9F5")
+    static let glacierButton = Color(hex: "#1677C9")
+    static let glacierShadow = Color(hex: "#0C4A80")
+    static let frost = Color(hex: "#8FD8FF")
+    static let iceWhite = Color(hex: "#E6F7FF")
+    static let midnight = Color(hex: "#0B0D1A")
+    static let stone = Color(hex: "#1C2036")
+    static let stoneLight = Color(hex: "#2A2F4A")
+    static let stoneEdge = Color(hex: "#3B4266")
+    static let voidOoze = Color(hex: "#9B5CFF")
+    static let snow = Color(hex: "#F4F1EA")
+    static let textSecondary = Color(hex: "#A9ADC6")
+    static let success = Color(hex: "#5BE39A")
+    static let warmBackground = Color(hex: "#2B1206")
+    static let coldBackground = Color(hex: "#071C30")
+}
+
+enum FFFont {
+    /// Titles, buttons and numbers.
+    static func display(_ size: CGFloat, weight: Font.Weight = .bold) -> Font {
+        let name: String
+        switch weight {
+        case .medium: name = "FredokaLight-Medium"
+        case .semibold: name = "FredokaLight-SemiBold"
+        default: name = "FredokaLight-Bold"
+        }
+        return .custom(name, size: size, relativeTo: .title)
+    }
+
+    /// Body text, settings and store text.
+    static func body(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        let name: String
+        switch weight {
+        case .medium: name = "Inter-Medium"
+        case .semibold: name = "Inter-SemiBold"
+        case .bold, .heavy, .black: name = "Inter-Bold"
+        default: name = "Inter-Regular"
+        }
+        return .custom(name, size: size, relativeTo: .body)
+    }
+}
+
+/// The chunky game button: flat fill with a solid darker edge underneath.
+struct FFButtonStyle: ButtonStyle {
+    var fill: Color = FFColor.emberButton
+    var edge: Color = FFColor.emberShadow
+    var textColor: Color = .white
+    var height: CGFloat = 56
+
+    func makeBody(configuration: Configuration) -> some View {
+        let pressed = configuration.isPressed
+        configuration.label
+            .font(FFFont.display(20))
+            .foregroundStyle(textColor)
+            .frame(maxWidth: .infinity, minHeight: height)
+            .background(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(fill)
+                    .shadow(color: edge, radius: 0, x: 0, y: pressed ? 0 : 5)
+            )
+            .offset(y: pressed ? 5 : 0)
+            .animation(.easeOut(duration: 0.08), value: pressed)
+            .sensoryFeedback(.impact(weight: .light), trigger: pressed)
+    }
+}
+
+extension ButtonStyle where Self == FFButtonStyle {
+    static var ffPrimary: FFButtonStyle { FFButtonStyle() }
+    static var ffOnline: FFButtonStyle {
+        FFButtonStyle(fill: FFColor.glacierButton, edge: FFColor.glacierShadow)
+    }
+    static var ffPro: FFButtonStyle {
+        FFButtonStyle(fill: FFColor.gold, edge: FFColor.goldShadow, textColor: FFColor.warmBackground)
+    }
+}
+
+
+// MARK: - Shared pieces used by many screens
+
+extension FFColor {
+    static let cardDark = Color(hex: "#151827")
+    static let cardWarm = Color(hex: "#1A0F0A")
+    static let locked = Color(hex: "#161A2B")
+    static let levelCard = Color(hex: "#12284A")
+    static let levelCardEdge = Color(hex: "#1D3A66")
+}
+
+/// Fire/ice split background used by Home, Results and the online screens.
+struct SplitBackground: View {
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                FFColor.coldBackground
+                Path { p in
+                    let w = geo.size.width, h = geo.size.height
+                    p.move(to: .zero)
+                    p.addLine(to: CGPoint(x: w * 0.54, y: 0))
+                    p.addLine(to: CGPoint(x: w * 0.40, y: h))
+                    p.addLine(to: CGPoint(x: 0, y: h))
+                    p.closeSubpath()
+                }
+                .fill(FFColor.warmBackground)
+                RadialGradient(colors: [FFColor.ember.opacity(0.22), .clear], center: UnitPoint(x: 0.25, y: 0.55), startRadius: 10, endRadius: geo.size.width * 0.35)
+                RadialGradient(colors: [FFColor.glacier.opacity(0.16), .clear], center: UnitPoint(x: 0.78, y: 0.5), startRadius: 10, endRadius: geo.size.width * 0.35)
+            }
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// Dark rounded chip (coins, player, timer).
+struct Chip<Content: View>: View {
+    var fill: Color = Color.black.opacity(0.35)
+    @ViewBuilder var content: Content
+    var body: some View {
+        HStack(spacing: 8) { content }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(Capsule().fill(fill))
+    }
+}
+
+/// Square icon button with a dark fill (back, settings, pause).
+struct IconButton: View {
+    let systemName: String
+    var label: String
+    var size: CGFloat = 44
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: size * 0.42, weight: .bold))
+                .foregroundStyle(FFColor.snow)
+                .frame(width: size, height: size)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.black.opacity(0.35)))
+        }
+        .accessibilityLabel(label)
+    }
+}
+
+struct ScreenTitle: View {
+    let text: String
+    var body: some View {
+        Text(text).font(FFFont.display(28)).foregroundStyle(FFColor.snow)
+    }
+}
+
+/// "Flare & Frost" wordmark in the two hero colours.
+struct Wordmark: View {
+    var size: CGFloat = 40
+    var body: some View {
+        (Text("Flare").foregroundColor(FFColor.emberText) + Text(" & ").foregroundColor(FFColor.snow) + Text("Frost").foregroundColor(FFColor.frost))
+            .font(FFFont.display(size))
+            .accessibilityLabel("Flare and Frost")
+    }
+}
+
+/// Hero portrait from the asset catalog.
+struct HeroImage: View {
+    let hero: Hero
+    var height: CGFloat = 120
+    var body: some View {
+        Image(hero == .flare ? "flare" : "frost")
+            .resizable()
+            .interpolation(.high)
+            .scaledToFit()
+            .frame(height: height)
+            .accessibilityHidden(true)
+    }
+}
+
+extension Hero {
+    var displayName: String { self == .flare ? "Flare" : "Frost" }
+    var color: Color { self == .flare ? FFColor.ember : FFColor.glacier }
+    var textColor: Color { self == .flare ? FFColor.emberText : FFColor.frost }
+    var powerName: String { self == .flare ? "Heat pulse" : "Freeze" }
+    var powerSymbol: String { self == .flare ? "flame.fill" : "snowflake" }
+}
+
+func formatTime(_ seconds: Double) -> String {
+    let s = max(0, Int(seconds.rounded(.down)))
+    return String(format: "%d:%02d", s / 60, s % 60)
+}

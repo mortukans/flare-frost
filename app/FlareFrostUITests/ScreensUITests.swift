@@ -1,0 +1,111 @@
+import XCTest
+
+/// Saves a real simulator screenshot (attachment + file in SCREENSHOT_DIR on CI).
+enum Shot {
+    static func save(_ app: XCUIApplication, _ name: String) {
+        let png = app.screenshot().pngRepresentation
+        let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        XCTContext.runActivity(named: "shot \(name)") { $0.add(attachment) }
+        guard let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"], !dir.isEmpty else { return }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+    }
+}
+
+/// One screenshot per screen, named by the number in the designer's hand-off (design/screens/NN-*.png).
+/// Launch arguments are documented in FlareFrost/Core/LaunchConfig.swift.
+final class ScreensUITests: XCTestCase {
+
+    override func setUp() {
+        continueAfterFailure = true
+        XCUIDevice.shared.orientation = .landscapeLeft
+    }
+
+    private func open(_ screen: String, _ extra: [String] = [], wait: Double = 1.6) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uitest", "-demo", "-screen", screen] + extra
+        app.launch()
+        Thread.sleep(forTimeInterval: wait)
+        return app
+    }
+
+    func test01_Splash() { Shot.save(open("splash", wait: 1.2), "01_splash") }
+
+    func test02_Tutorial() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uitest", "-fresh", "-screen", "tutorial"]
+        app.launch()
+        Thread.sleep(forTimeInterval: 2)
+        Shot.save(app, "02_tutorial_step1_move")
+        let swap = app.buttons["game.swap"]
+        if swap.waitForExistence(timeout: 5) { swap.tap() }
+        Thread.sleep(forTimeInterval: 0.8)
+        Shot.save(app, "02b_tutorial_swapped_to_frost")
+    }
+
+    func test03_Home() { Shot.save(open("home"), "03_home") }
+    func test04_Worlds() { Shot.save(open("worlds"), "04_world_map") }
+    func test05_Levels() { Shot.save(open("levels", ["-level", "2-4"]), "05_level_select") }
+
+    func test06_GameplaySolo() {
+        let app = open("game", ["-level", "2-4"], wait: 2.5)
+        Shot.save(app, "06_gameplay_solo")
+        let power = app.otherElements["game.power"].exists ? app.otherElements["game.power"] : app.buttons["game.power"]
+        if power.exists { power.tap() }
+        Thread.sleep(forTimeInterval: 0.25)
+        Shot.save(app, "06b_gameplay_power")
+    }
+
+    func test07_GameplayDuo() { Shot.save(open("duo", ["-level", "2-4"], wait: 2.5), "07_gameplay_online_duo") }
+    func test08_Emotes() { Shot.save(open("emotes", ["-level", "2-4"], wait: 2.5), "08_emote_picker") }
+    func test09_Pause() { Shot.save(open("pause", ["-level", "2-4"], wait: 2.5), "09_pause") }
+    func test10_Stuck() { Shot.save(open("stuck", ["-level", "2-4"], wait: 2.5), "10_stuck_hint_or_skip") }
+    func test11_Results() { Shot.save(open("results", ["-level", "2-4"], wait: 3), "11_results") }
+    func test12_WorldUnlocked() { Shot.save(open("unlocked"), "12_world_unlocked") }
+    func test13_OnlineHub() { Shot.save(open("online"), "13_play_online_hub") }
+    func test14_JoinCode() { Shot.save(open("join"), "14_join_with_code") }
+    func test15_QuickMatch() { Shot.save(open("quick", wait: 2.5), "15_quick_match_search") }
+    func test16_Lobby() { Shot.save(open("lobby"), "16_room_lobby") }
+    func test17_Disconnected() { Shot.save(open("disconnected", ["-level", "2-4"], wait: 3), "17_partner_disconnected") }
+    func test18_Report() { Shot.save(open("report"), "18_report_player") }
+    func test19_Paywall() { Shot.save(open("paywall"), "19_pro_paywall") }
+    func test20_WelcomePro() { Shot.save(open("welcomePro", ["-pro"]), "20_welcome_to_pro") }
+    func test21_Skins() { Shot.save(open("skins"), "21_shop_skins") }
+    func test22_Packs() { Shot.save(open("packs"), "22_shop_packs_and_coins") }
+    func test23_Daily() { Shot.save(open("daily"), "23_daily_challenge") }
+    func test24_Profile() { Shot.save(open("profile"), "24_profile") }
+    func test25_Settings() { Shot.save(open("settings"), "25_settings") }
+    func test26_Layout() { Shot.save(open("layout"), "26_button_layout_editor") }
+
+    /// Every level once, as the designer asked for real level shots.
+    func test30_AllLevels() {
+        for id in ["1-1", "1-2", "1-3", "1-4", "1-5", "1-6", "1-7", "2-1", "2-2", "2-3", "2-4"] {
+            let app = open("game", ["-level", id], wait: 2.2)
+            Shot.save(app, "L\(id)_level")
+            app.terminate()
+        }
+    }
+
+    /// Real play: from Home into the first level and back via pause.
+    func test40_JourneyHomeToLevelAndBack() {
+        let app = open("home")
+        let play = app.buttons["home.play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 10))
+        play.tap()
+        let w1 = app.buttons["world.1"]
+        XCTAssertTrue(w1.waitForExistence(timeout: 5))
+        w1.tap()
+        let l1 = app.buttons["level.1-1"]
+        XCTAssertTrue(l1.waitForExistence(timeout: 5))
+        l1.tap()
+        let pause = app.buttons["game.pause"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 5))
+        pause.tap()
+        let quit = app.buttons["pause.quit"]
+        XCTAssertTrue(quit.waitForExistence(timeout: 5))
+        quit.tap()
+        XCTAssertTrue(app.buttons["level.1-2"].waitForExistence(timeout: 5), "back on level select")
+    }
+}

@@ -1,0 +1,91 @@
+{
+ "format": "flare-frost-level",
+ "version": 1,
+ "id": "2-2",
+ "world": 2,
+ "worldName": "Glacier Halls",
+ "name": "Melt Down",
+ "parSeconds": 90,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  "......................#...",
+  "......................#...",
+  "......................#...",
+  "..........................",
+  "..........................",
+  "..........................",
+  "##########III###WWWWW#####",
+  "#########.....############",
+  "#########.....############",
+  "#########.#...############",
+  "###########LL#############",
+  "###########LL#############"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 1,
+   "y": 5
+  },
+  "frost": {
+   "x": 3,
+   "y": 5
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 23,
+   "y": 4
+  },
+  "frost": {
+   "x": 25,
+   "y": 4
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 12,
+   "y": 8
+  },
+  {
+   "hero": "flare",
+   "x": 18,
+   "y": 3
+  },
+  {
+   "hero": "frost",
+   "x": 18,
+   "y": 4
+  },
+  {
+   "hero": "frost",
+   "x": 5,
+   "y": 3
+  }
+ ],
+ "objects": [
+  {
+   "id": "lever1",
+   "type": "lever",
+   "x": 13,
+   "y": 9
+  },
+  {
+   "id": "gate1",
+   "type": "gate",
+   "x": 22,
+   "y": 3,
+   "height": 3,
+   "openWhen": [
+    "lever1"
+   ]
+  }
+ ],
+ "hints": [
+  "Flare melts the ice floor and drops into the cellar.",
+  "Wade through the lava to the lever, then climb out from the stone step.",
+  "Frost freezes the pool so Flare can reach the doors."
+ ]
+}

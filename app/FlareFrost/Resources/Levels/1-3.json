@@ -1,0 +1,90 @@
+{
+ "format": "flare-frost-level",
+ "version": 1,
+ "id": "1-3",
+ "world": 1,
+ "worldName": "Ember Ruins",
+ "name": "Lever Up",
+ "parSeconds": 60,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  ".....................#....",
+  ".....................#....",
+  ".....................#....",
+  ".....................#....",
+  ".....................#....",
+  ".....................#....",
+  ".....................#....",
+  "..........................",
+  "..........................",
+  "..........................",
+  "##LLLLL########WWWWW######",
+  "##LLLLL########WWWWW######"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 9,
+   "y": 9
+  },
+  "frost": {
+   "x": 11,
+   "y": 9
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 23,
+   "y": 8
+  },
+  "frost": {
+   "x": 24,
+   "y": 8
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 4,
+   "y": 8
+  },
+  {
+   "hero": "flare",
+   "x": 4,
+   "y": 11
+  },
+  {
+   "hero": "frost",
+   "x": 17,
+   "y": 8
+  },
+  {
+   "hero": "frost",
+   "x": 13,
+   "y": 7
+  }
+ ],
+ "objects": [
+  {
+   "id": "lever1",
+   "type": "lever",
+   "x": 0,
+   "y": 9
+  },
+  {
+   "id": "gate1",
+   "type": "gate",
+   "x": 21,
+   "y": 7,
+   "height": 3,
+   "openWhen": [
+    "lever1"
+   ]
+  }
+ ],
+ "hints": [
+  "The lever behind the lava opens the gate. Only Flare can wade through lava.",
+  "Frost freezes the water so Flare can reach the doors."
+ ]
+}
