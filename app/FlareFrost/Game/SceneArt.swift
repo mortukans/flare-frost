@@ -40,6 +40,38 @@ enum SceneArt {
         }
     }
 
+    /// Soft radial glow with a fuller centre (R3-7, R3-6): 100 % in the middle, 45 % at half radius, 0 at the edge.
+    static var soft: SKTexture {
+        texture("soft", size: CGSize(width: 128, height: 128)) { ctx, s in
+            let colors = [UIColor.white.cgColor, UIColor.white.withAlphaComponent(0.45).cgColor, UIColor.white.withAlphaComponent(0).cgColor]
+            let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: [0, 0.5, 1])!
+            ctx.drawRadialGradient(g, startCenter: CGPoint(x: s.width / 2, y: s.height / 2), startRadius: 0,
+                                   endCenter: CGPoint(x: s.width / 2, y: s.height / 2), endRadius: s.width / 2, options: [])
+        }
+    }
+
+    /// A soft (not additive) glow sprite in a colour, for the hero aura and floor light.
+    static func softSprite(_ color: UIColor, size: CGSize, alpha: CGFloat, additive: Bool = true) -> SKSpriteNode {
+        let n = SKSpriteNode(texture: soft, size: size)
+        n.color = color
+        n.colorBlendFactor = 1
+        n.blendMode = additive ? .add : .alpha
+        n.alpha = alpha
+        return n
+    }
+
+    /// Bricks continuing below the level floor on tall screens (iPad, R3-2), darkening with depth.
+    static func brickBand(cols: Int, rows: Int, ts: CGFloat, warm: Bool) -> SKTexture {
+        let size = CGSize(width: CGFloat(cols) * ts, height: CGFloat(rows) * ts)
+        return texture("band-\(cols)x\(rows)-\(Int(ts))-\(warm)", size: size) { ctx, s in
+            let tile = brick(ts: ts, topEdge: false, warm: warm).cgImage()
+            for r in 0..<rows { for c in 0..<cols {
+                ctx.draw(tile, in: CGRect(x: CGFloat(c) * ts, y: CGFloat(r) * ts, width: ts, height: ts))
+            } }
+            linear(ctx, [cg("#05040C", 0.15), cg("#05040C", 0.85)], from: .zero, to: CGPoint(x: 0, y: s.height))
+        }
+    }
+
     /// An additive glow sprite in a colour.
     static func glowSprite(_ color: UIColor, size: CGSize, alpha: CGFloat) -> SKSpriteNode {
         let n = SKSpriteNode(texture: glow, size: size)
@@ -203,8 +235,11 @@ enum SceneArt {
     /// Cave backdrop behind the level: dark gradient, far arches and hanging icicles.
     static func cave(size: CGSize, warm: Bool) -> SKTexture {
         texture("cave-\(Int(size.width))x\(Int(size.height))-\(warm)", size: size) { ctx, s in
-            let top = warm ? ["#1A0F14", "#120D1E", "#0A0A1A"] : ["#0E1A38", "#0A1430", "#070C20"]
-            linear(ctx, top.map { cg($0) }, from: .zero, to: CGPoint(x: 0, y: s.height))
+            // R3-6: warm on the left to cold on the right (#3A1A20 -> #10264A), darker towards the top
+            // and the floor so the level reads in front of it.
+            let sideColors = warm ? ["#3A1A20", "#22182E", "#10264A"] : ["#2A1A2E", "#16203E", "#10264A"]
+            linear(ctx, sideColors.map { cg($0) }, from: .zero, to: CGPoint(x: s.width, y: 0))
+            linear(ctx, [cg("#05040C", 0.45), cg("#05040C", 0), cg("#05040C", 0.35)], from: .zero, to: CGPoint(x: 0, y: s.height))
             // Far arches.
             ctx.setFillColor(cg("#000000", 0.18))
             let w = s.width / 5
@@ -236,19 +271,22 @@ enum SceneArt {
         e.particleColor = warm ? UIColor(Color(hex: "#FFB24A")) : UIColor(Color(hex: "#EAF8FF"))
         e.particleColorBlendFactor = 1
         e.particleBlendMode = .add
-        e.particleBirthRate = warm ? 5 : 6
-        e.particleLifetime = warm ? 5 : 7
-        e.particleLifetimeRange = 2
-        e.particleSize = CGSize(width: 7, height: 7)
+        // R3-6: 20-30 on screen, spread over the whole level so they are visible everywhere.
+        e.particleBirthRate = 5
+        e.particleLifetime = 5.5
+        e.particleLifetimeRange = 1.5
+        e.particleSize = CGSize(width: 10, height: 10)
         e.particleScaleRange = 0.5
-        e.particleAlpha = 0.8
-        e.particleAlphaSpeed = -0.15
-        e.particlePositionRange = CGVector(dx: width, dy: 0)
-        e.particleSpeed = warm ? 28 : 22
-        e.particleSpeedRange = 10
+        e.particleAlpha = 0.95
+        e.particleAlphaRange = 0.2
+        e.particleAlphaSequence = SKKeyframeSequence(keyframeValues: [0, 0.95, 0.95, 0], times: [0, 0.15, 0.7, 1])
+        e.particlePositionRange = CGVector(dx: width, dy: height)
+        e.particleSpeed = warm ? 22 : 18
+        e.particleSpeedRange = 8
         e.emissionAngle = warm ? .pi / 2 : -.pi / 2
-        e.emissionAngleRange = 0.4
-        e.position = CGPoint(x: width / 2, y: warm ? 0 : height)
+        e.emissionAngleRange = 0.5
+        e.position = CGPoint(x: width / 2, y: height / 2)
+        e.advanceSimulationTime(6)
         e.zPosition = 12
         return e
     }

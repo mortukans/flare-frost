@@ -20,24 +20,30 @@ struct DailyView: View {
         let hoursLeft = max(1, Int(Calendar.current.startOfDay(for: Date()).addingTimeInterval(86_400).timeIntervalSinceNow / 3600))
         VStack(alignment: .leading, spacing: 14) {
             ScreenHeader(title: "Daily challenge") {
-                Text(Date().formatted(.dateTime.weekday(.wide).day().month(.wide))).font(FFFont.body(15)).foregroundStyle(FFColor.textSecondary)
+                // R3-1: short date on small phones ("Sun 20 Dec").
+                Text(FFLayout.isSmall ? Date().formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+                                      : Date().formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                    .font(FFFont.body(15)).foregroundStyle(FFColor.textSecondary).lineLimit(1).fixedSize()
             }
-            HStack(spacing: 16) {
-                VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: FFLayout.isSmall ? 12 : 16) {
+                VStack(alignment: .leading, spacing: FFLayout.isSmall ? 8 : 10) {
                     Text("TODAY'S LEVEL").font(FFFont.body(12, weight: .bold)).tracking(1.5).foregroundStyle(FFColor.gold)
                     Text(level?.name ?? "").font(FFFont.display(32)).foregroundStyle(FFColor.snow).lineLimit(2).minimumScaleFactor(0.8)
                     Text("\(level?.worldName ?? "") · par \(formatTime(Double(level?.parSeconds ?? 0)))").font(FFFont.body(15)).foregroundStyle(FFColor.textSecondary)
-                    HStack(spacing: 10) {
-                        Chip(fill: FFColor.stoneLight) {
-                            Image(systemName: "timer").foregroundStyle(FFColor.gold)
-                            Text(best.map { "Your best \(formatTime($0))" } ?? "Not played yet").font(FFFont.body(14, weight: .semibold)).foregroundStyle(FFColor.snow).fixedSize()
-                        }
-                        Chip(fill: FFColor.stoneLight) {
-                            Image(systemName: "hourglass").foregroundStyle(FFColor.frost)
-                            Text("Ends in \(hoursLeft) h").font(FFFont.body(14, weight: .semibold)).foregroundStyle(FFColor.snow).fixedSize()
-                        }
+                    let bestChip = Chip(fill: FFColor.stoneLight) {
+                        Image(systemName: "timer").foregroundStyle(FFColor.gold)
+                        Text(best.map { "Your best \(formatTime($0))" } ?? "Not played yet").font(FFFont.body(14, weight: .semibold)).foregroundStyle(FFColor.snow).fixedSize()
                     }
-                    Spacer()
+                    let endsChip = Chip(fill: FFColor.stoneLight) {
+                        Image(systemName: "hourglass").foregroundStyle(FFColor.frost)
+                        Text("Ends in \(hoursLeft) h").font(FFFont.body(14, weight: .semibold)).foregroundStyle(FFColor.snow).fixedSize()
+                    }
+                    // R3-1: the chips stack when the card is too narrow (iPhone SE).
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) { bestChip; endsChip }
+                        VStack(alignment: .leading, spacing: 6) { bestChip; endsChip }
+                    }
+                    Spacer(minLength: 8)
                     HStack(spacing: 12) {
                         Button("Play solo") { if let level { app.play(level, mode: .daily) } }
                             .buttonStyle(.ffPrimary)
@@ -46,18 +52,25 @@ struct DailyView: View {
                             .buttonStyle(.ffOnline)
                     }
                 }
-                .padding(18)
+                .padding(FFLayout.isSmall ? 14 : 18)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background(RoundedRectangle(cornerRadius: 22).fill(FFColor.stone))
                 VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Text("Leaderboard").font(FFFont.display(20)).foregroundStyle(FFColor.snow)
-                        Spacer()
-                        HStack(spacing: 0) {
-                            tab("Solo", !duo) { duo = false }
-                            tab("Duo", duo) { duo = true }
+                    let toggle = HStack(spacing: 0) {
+                        tab("Solo", !duo) { duo = false }
+                        tab("Duo", duo) { duo = true }
+                    }
+                    .padding(3).background(Capsule().fill(FFColor.midnight))
+                    ViewThatFits(in: .horizontal) {
+                        HStack {
+                            Text("Leaderboard").font(FFFont.display(20)).foregroundStyle(FFColor.snow).fixedSize()
+                            Spacer(minLength: 8)
+                            toggle
                         }
-                        .padding(3).background(Capsule().fill(FFColor.midnight))
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Leaderboard").font(FFFont.display(20)).foregroundStyle(FFColor.snow)
+                            toggle
+                        }
                     }
                     if let best {
                         row(rank: 1, name: match.playerName, time: best, me: true)
@@ -66,8 +79,8 @@ struct DailyView: View {
                         .font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary).fixedSize(horizontal: false, vertical: true)
                     Spacer()
                 }
-                .padding(18)
-                .frame(width: 360)
+                .padding(FFLayout.isSmall ? 14 : 18)
+                .frame(width: FFLayout.isSmall ? 220 : 360)
                 .frame(maxHeight: .infinity, alignment: .topLeading)
                 .background(RoundedRectangle(cornerRadius: 22).fill(FFColor.stone))
             }
@@ -306,6 +319,7 @@ struct LayoutEditorView: View {
     @EnvironmentObject var app: AppModel
     @EnvironmentObject var save: SaveStore
     @State private var layout = ControlLayout.standard
+    @State private var showHint = true
     /// Level 1-1 drawn exactly as in play (same scale and offsets, under the HUD), dimmed, with no
     /// hero tags, so a button lands against the level where it will in a game (review S26, R2-8).
     @State private var scene: GameScene? = Catalog.shared.level("1-1").map {
@@ -340,11 +354,22 @@ struct LayoutEditorView: View {
                 draggable(title: "Jump", center: g.jump, size: g.jumpSize, geometry: g, w: w, h: h, minY: frame.rect.minY, isJump: true)
                 toolbar
                     .position(x: w / 2, y: frame.rect.minY + 34)
+                if FFLayout.isSmall && showHint {
+                    Text("Drag the buttons").font(FFFont.display(22)).foregroundStyle(FFColor.snow)
+                        .padding(.horizontal, 18).padding(.vertical, 10)
+                        .background(Capsule().fill(Color.black.opacity(0.75)))
+                        .position(x: w / 2, y: frame.rect.midY)
+                        .transition(.opacity)
+                        .allowsHitTesting(false)
+                }
             }
             .frame(width: w, height: h)
             .ignoresSafeArea()
         }
-        .onAppear { layout = save.settings.layout }
+        .onAppear {
+            layout = save.settings.layout
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { withAnimation { showHint = false } }
+        }
     }
 
     /// The gameplay HUD, dimmed, so the whole screen is in the picture.
@@ -372,18 +397,23 @@ struct LayoutEditorView: View {
         .accessibilityHidden(true)
     }
 
+    /// R3-9: on iPhone SE the title moves out of the toolbar (shown over the level for 3 s) and the
+    /// sliders are shorter, so the toolbar fits the screen.
     private var toolbar: some View {
-        HStack(spacing: 12) {
-            Text("Drag the buttons").font(FFFont.display(18)).foregroundStyle(FFColor.snow).oneLine()
+        let small = FFLayout.isSmall
+        return HStack(spacing: small ? 8 : 12) {
+            if !small {
+                Text("Drag the buttons").font(FFFont.display(18)).foregroundStyle(FFColor.snow).oneLine()
+            }
             Text("Size").font(FFFont.body(13, weight: .semibold)).foregroundStyle(FFColor.textSecondary).fixedSize()
-            Slider(value: $layout.scale, in: 0.8...1.3).tint(FFColor.gold).frame(width: 110)
-            Text("Move area").font(FFFont.body(13, weight: .semibold)).foregroundStyle(FFColor.textSecondary).fixedSize()
-            Slider(value: $layout.moveAreaWidth, in: 0.35...0.6).tint(FFColor.glacier).frame(width: 90)
-            Button("Reset") { layout = .standard }.buttonStyle(FFButtonStyle(fill: FFColor.stoneLight, edge: FFColor.stone, height: 40)).frame(width: 84)
-            Button("Done") { save.update { $0.settings.layout = layout }; app.pop() }.buttonStyle(FFButtonStyle(height: 40)).frame(width: 84)
+            Slider(value: $layout.scale, in: 0.8...1.3).tint(FFColor.gold).frame(width: small ? 80 : 110)
+            Text(small ? "Move" : "Move area").font(FFFont.body(13, weight: .semibold)).foregroundStyle(FFColor.textSecondary).fixedSize()
+            Slider(value: $layout.moveAreaWidth, in: 0.35...0.6).tint(FFColor.glacier).frame(width: small ? 70 : 90)
+            Button("Reset") { layout = .standard }.buttonStyle(FFButtonStyle(fill: FFColor.stoneLight, edge: FFColor.stone, height: 40)).frame(width: small ? 74 : 84)
+            Button("Done") { save.update { $0.settings.layout = layout }; app.pop() }.buttonStyle(FFButtonStyle(height: 40)).frame(width: small ? 74 : 84)
                 .accessibilityIdentifier("layout.done")
         }
-        .padding(.horizontal, 14).padding(.vertical, 8)
+        .padding(.horizontal, small ? 10 : 14).padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.black.opacity(0.85)))
         .fixedSize()
     }

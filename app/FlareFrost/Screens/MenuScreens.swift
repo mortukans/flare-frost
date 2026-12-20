@@ -51,11 +51,13 @@ struct HomeView: View {
                 Spacer()
                 // Heroes stay left of the buttons on every phone (review R2-4).
                 HStack(alignment: .bottom, spacing: small ? 4 : 8) {
-                    heroOnPedestal(.flare, height: small ? 108 : 142)
-                    heroOnPedestal(.frost, height: small ? 100 : 132)
+                    // iPad: x1.25 on top of the x1.3 UI scale (about x1.6, R3-2).
+                    let pad: CGFloat = UIDevice.current.userInterfaceIdiom == .pad ? 1.25 : 1
+                    heroOnPedestal(.flare, height: (small ? 108 : 142) * pad)
+                    heroOnPedestal(.frost, height: (small ? 100 : 132) * pad)
                     Spacer()
                 }
-                .padding(.leading, small ? 84 : 112)
+                .padding(.leading, small ? 84 : 132)   // R3-10: 20 pt right of the Awards button
                 LinearGradient(colors: [Color(hex: "#2A2648"), Color(hex: "#15132A")], startPoint: .top, endPoint: .bottom)
                     .frame(height: small ? 34 : 44)
                     .overlay(alignment: .top) {
@@ -129,9 +131,11 @@ struct HomeView: View {
     }
 
     private func heroOnPedestal(_ hero: Hero, height: CGFloat) -> some View {
-        VStack(spacing: -height * 0.06) {
+        // R3-10: the hero's feet rest on the pedestal's top surface (its centre line), not above it.
+        let w = height * 0.95
+        return VStack(spacing: -(w * 0.15 + (hero == .frost ? height * 0.034 : 0))) {
             HeroArt(hero: hero, height: height, bob: true)
-            Pedestal(hero: hero, width: height * 0.95)
+            Pedestal(hero: hero, width: w)
         }
     }
 
@@ -287,11 +291,12 @@ struct WorldMapView: View {
                 GeometryReader { geo in
                     let pts = points(in: geo.size)
                     let d = medallionSize(geo.size)
+                    let lw = labelWidth(geo.size)
                     ZStack {
                         pathView(pts)
                         ForEach(Array(WorldInfo.all.enumerated()), id: \.offset) { i, w in
-                            medallion(w, size: d, selected: w.number == sel)
-                                .position(pts[i])
+                            medallion(w, size: d, labelWidth: lw, selected: w.number == sel)
+                                .position(x: pts[i].x, y: pts[i].y + Self.labelH / 2)
                         }
                     }
                 }
@@ -307,18 +312,29 @@ struct WorldMapView: View {
         return 1
     }
 
-    private func medallionSize(_ s: CGSize) -> CGFloat { min(s.width / 6.2, s.height * 0.5, 120) }
+    /// Label block under a medallion: name + two short lines (R3-3).
+    private static let labelH: CGFloat = 66
 
-    /// Medallion centres along a gentle wave across the screen.
+    private func medallionSize(_ s: CGSize) -> CGFloat { max(56, min(s.width / 6.4, 112, (s.height - Self.labelH) / 1.75)) }
+
+    /// R3-3: medallions staggered low, high, low, high, mid along a winding path, as in the board.
+    /// The top keeps room for the heroes standing on the current world, the bottom for the labels.
     private func points(in s: CGSize) -> [CGPoint] {
         let n = WorldInfo.all.count
         let d = medallionSize(s)
-        let ys: [CGFloat] = [0.58, 0.46, 0.60, 0.44, 0.54]
+        let top = d * 0.86, bottom = s.height - d / 2 - Self.labelH
+        let range = max(0, bottom - top)
+        let ys: [CGFloat] = [0.85, 0.15, 0.7, 0.0, 0.45]
         return (0..<n).map { i in
             let x = d / 2 + 6 + (s.width - d - 12) * CGFloat(i) / CGFloat(n - 1)
-            // Room above for the heroes standing on the current world, and below for the labels.
-            return CGPoint(x: x, y: max(d * 0.95, min(s.height - d / 2 - 40, s.height * ys[i % ys.count])))
+            return CGPoint(x: x, y: top + range * ys[i % ys.count])
         }
+    }
+
+    /// Room for one label: the space between two medallion centres minus 8 pt.
+    private func labelWidth(_ s: CGSize) -> CGFloat {
+        let d = medallionSize(s)
+        return (s.width - d - 12) / CGFloat(WorldInfo.all.count - 1) - 8
     }
 
     /// Solid gold path between opened worlds, dotted beyond.
@@ -340,7 +356,7 @@ struct WorldMapView: View {
         .accessibilityHidden(true)
     }
 
-    private func medallion(_ w: WorldInfo, size d: CGFloat, selected: Bool) -> some View {
+    private func medallion(_ w: WorldInfo, size d: CGFloat, labelWidth lw: CGFloat, selected: Bool) -> some View {
         let levels = Catalog.shared.levels(inWorld: w.number)
         let unlocked = save.isWorldUnlocked(w.number, pro: store.isPro)
         let here = w.number == currentWorld
@@ -361,11 +377,21 @@ struct WorldMapView: View {
                 ZStack {
                     Circle().fill(RadialGradient(colors: colors, center: UnitPoint(x: 0.4, y: 0.3), startRadius: 2, endRadius: d * 0.7))
                     Circle().strokeBorder(unlocked || w.isPro ? PColor.trimGold : FFColor.stoneEdge, lineWidth: unlocked ? 5 : 4)
-                    Image(systemName: unlocked ? icon(w.number) : "lock")
-                        .font(.system(size: d * (unlocked ? 0.36 : 0.26), weight: .semibold))
-                        .foregroundStyle(.white.opacity(unlocked ? 0.95 : 0.55))
+                    // R3-3: locked worlds keep their own icon, dimmed, with a small lock badge.
+                    Image(systemName: icon(w.number))
+                        .font(.system(size: d * 0.36, weight: .semibold))
+                        .foregroundStyle(.white.opacity(unlocked ? 0.95 : 0.4))
                 }
                 .frame(width: d, height: d)
+                .overlay(alignment: .bottomTrailing) {
+                    if !unlocked {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: d * 0.13, weight: .bold)).foregroundStyle(FFColor.snow)
+                            .frame(width: d * 0.3, height: d * 0.3)
+                            .background(Circle().fill(FFColor.stone).overlay(Circle().strokeBorder(FFColor.stoneEdge, lineWidth: 2)))
+                            .offset(x: -d * 0.02, y: -d * 0.02)
+                    }
+                }
                 .shadow(color: selected ? (w.number == 1 ? FFColor.ember : FFColor.glacier).opacity(0.7) : .black.opacity(0.4), radius: selected ? 18 : 8)
                 .overlay(alignment: .topTrailing) {
                     if w.isPro {
@@ -383,11 +409,12 @@ struct WorldMapView: View {
                         .offset(y: -d * 0.36)
                     }
                 }
-                Text(w.name).font(FFFont.display(min(20, d * 0.2))).goldTitle([FFColor.snow, FFColor.snow.opacity(unlocked ? 1 : 0.6)]).oneLine()
-                    .frame(width: d * 1.5)
+                Text(w.name).font(FFFont.display(min(20, d * 0.2))).goldTitle([FFColor.snow, FFColor.snow.opacity(unlocked ? 1 : 0.6)]).oneLine(0.6)
+                    .frame(width: lw)
                 Text(subtitle(w, levels: levels, unlocked: unlocked, here: here))
-                    .font(FFFont.body(min(15, d * 0.14))).foregroundStyle(w.isPro ? PColor.sunGold : (unlocked ? PColor.trimGold : FFColor.textSecondary))
-                    .oneLine(0.7).frame(width: d * 1.6)
+                    .font(FFFont.body(min(14, d * 0.13))).foregroundStyle(w.isPro ? PColor.sunGold : (unlocked ? PColor.trimGold : FFColor.textSecondary))
+                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+                    .frame(width: lw)
             }
         }
         .buttonStyle(.plain)
@@ -396,10 +423,10 @@ struct WorldMapView: View {
     }
 
     private func subtitle(_ w: WorldInfo, levels: [Level], unlocked: Bool, here: Bool) -> String {
-        if levels.isEmpty { return w.isPro ? "Pro · coming soon" : "Coming soon" }
+        if levels.isEmpty { return w.isPro ? "Pro\ncoming soon" : "Coming soon" }
         if !unlocked { return w.isPro ? "Pro world" : "Need \(Catalog.shared.starsToUnlock[w.number] ?? 0) stars" }
         let s = "★ \(save.stars(inWorld: w.number)) / \(save.maxStars(inWorld: w.number))"
-        return here ? s + " · You are here" : s
+        return here ? s + "\nYou are here" : s
     }
 
     /// World name, what it teaches, the stars bar with the chest, and Enter.
@@ -443,8 +470,8 @@ struct WorldMapView: View {
         switch n {
         case 1: return "flame"
         case 2: return "snowflake"
-        case 3: return "sun.max"
-        case 4: return "lightbulb"
+        case 3: return "gearshape.2"
+        case 4: return "eye"
         default: return "bolt"
         }
     }
@@ -557,13 +584,18 @@ struct LevelSelectView: View {
                 }
                 FitHeight {
                     VStack(spacing: 14) {
+                        // R3-4: the row runs the full screen width (content inset = side margin) and is not
+                        // clipped, so tiles peek at the edges and the "Play next" glow fades out softly.
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 16) {
                                 ForEach(levels, id: \.id) { l in tile(l, next: l.id == nextId) }
                                 if levels.count < Progression.levelsPerWorld { comingSoonTile }
                             }
-                            .padding(.vertical, 12).padding(.horizontal, 4)
+                            .padding(.vertical, 24).padding(.horizontal, FFLayout.side)
                         }
+                        .scrollClipDisabled()
+                        .padding(.horizontal, -FFLayout.side)
+                        .padding(.vertical, -12)
                         Spacer(minLength: 0)
                         starsPanel(levels: levels)
                     }

@@ -267,4 +267,29 @@ enum FFLayout {
     static var isSmall: Bool { let b = UIScreen.main.bounds; return max(b.width, b.height) < 700 }
     /// Side margin of list screens. Phones with a notch already get the safe-area inset on top of this.
     static var side: CGFloat { isSmall ? 24 : 56 }
+    /// R3-2: one UI scale factor for menus, HUD and buttons on iPad.
+    static var uiScale: CGFloat { UIDevice.current.userInterfaceIdiom == .pad ? 1.3 : 1 }
+}
+
+/// Lays the content out at screen size / `FFLayout.uiScale` and scales it up to fill the screen, so a
+/// phone layout reads at the right size on iPad (R3-2). No effect on phones.
+struct PadScaled: ViewModifier {
+    var scale: CGFloat = FFLayout.uiScale
+    func body(content: Content) -> some View {
+        if scale == 1 {
+            content
+        } else {
+            GeometryReader { geo in
+                content
+                    .frame(width: geo.size.width / scale, height: geo.size.height / scale)
+                    .scaleEffect(scale)
+                    .frame(width: geo.size.width, height: geo.size.height)
+            }
+            .ignoresSafeArea()
+        }
+    }
+}
+
+extension View {
+    func padScaled() -> some View { modifier(PadScaled()) }
 }

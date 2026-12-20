@@ -26,7 +26,7 @@ final class GameScene: SKScene {
     private var floorLights: [Hero: SKSpriteNode] = [:]
     private var heroNodes: [Hero: SKSpriteNode] = [:]
     private var glowNodes: [Hero: SKSpriteNode] = [:]
-    private var ringNodes: [Hero: SKShapeNode] = [:]
+    private var ringNodes: [Hero: SKSpriteNode] = [:]
     private var tagNodes: [Hero: SKLabelNode] = [:]
     private var landSquash: [Hero: Double] = [:]
 
@@ -125,6 +125,15 @@ final class GameScene: SKScene {
             root.addChild(SceneArt.ambient(warm: warm, width: world.size.width, height: world.size.height))
         }
 
+        // R3-2: on tall screens the level leaves a band under the floor; continue the bricks into it
+        // (and past the sides) so the floor does not end in the cave backdrop.
+        let band = SKSpriteNode(texture: SceneArt.brickBand(cols: world.cols + 24, rows: 12, ts: ts, warm: warm),
+                                size: CGSize(width: CGFloat(world.cols + 24) * ts, height: 12 * ts))
+        band.anchorPoint = CGPoint(x: 0, y: 1)
+        band.position = CGPoint(x: -12 * ts, y: 0)
+        band.zPosition = 0
+        root.addChild(band)
+
         buildTiles()
         buildObjects()
         buildDoors()
@@ -185,7 +194,7 @@ final class GameScene: SKScene {
         // Lava lights its surroundings: a large additive glow above the surface (premium P4).
         if t == .lava || t == .ooze {
             let g = SceneArt.glowSprite(t == .lava ? UIColor(Color(hex: "#FF5A14")) : UIColor(Color(hex: "#9B5CFF")),
-                                        size: CGSize(width: rect.width + ts * 2, height: ts * 3.2), alpha: t == .lava ? 0.55 : 0.35)
+                                        size: CGSize(width: rect.width + ts * 4, height: ts * 6), alpha: t == .lava ? 0.6 : 0.4)   // R3-6: ~3 tiles
             g.position = CGPoint(x: rect.midX, y: rect.maxY)
             g.zPosition = 2
             root.addChild(g)
@@ -208,7 +217,7 @@ final class GameScene: SKScene {
             root.addChild(wave)
             // Caustic lines inside the water.
             let caustic = SKShapeNode(path: path)
-            caustic.strokeColor = UIColor.white.withAlphaComponent(0.22); caustic.lineWidth = 2; caustic.zPosition = 4
+            caustic.strokeColor = UIColor.white.withAlphaComponent(0.25); caustic.lineWidth = 2.5; caustic.zPosition = 4   // R3-6
             caustic.position = CGPoint(x: 0, y: -ts * 0.45)
             root.addChild(caustic)
             caustic.run(.repeatForever(.sequence([.moveBy(x: -5, y: 0, duration: 1.1), .moveBy(x: 5, y: 0, duration: 1.1)])))
@@ -377,15 +386,14 @@ final class GameScene: SKScene {
             if !(session?.reducedMotion ?? false) {
                 glow.run(.repeatForever(.sequence([.fadeAlpha(to: 0.28, duration: 1.2), .fadeAlpha(to: 0.45, duration: 1.2)])))
             }
-            let floor = SceneArt.glowSprite(UIColor(h.color), size: CGSize(width: 70, height: 18), alpha: 0.6)
+            // R3-6: coloured floor light, 2 tiles wide at 50 %.
+            let floor = SceneArt.softSprite(UIColor(h.color), size: CGSize(width: world.ts * 2, height: world.ts * 0.6), alpha: 0.5)
             floor.zPosition = 9
             root.addChild(floor)
             floorLights[h] = floor
 
-            let ring = SKShapeNode(ellipseOf: CGSize(width: 50, height: 58))
-            ring.strokeColor = UIColor(h.color).withAlphaComponent(0.55)
-            ring.lineWidth = 2
-            ring.fillColor = .clear
+            // R3-7: the active hero is marked by a soft radial glow, not a hard outline.
+            let ring = SceneArt.softSprite(UIColor(h.color), size: CGSize(width: 70, height: 78), alpha: 0.45)
             ring.zPosition = 9
             root.addChild(ring)
             ringNodes[h] = ring
@@ -463,7 +471,7 @@ final class GameScene: SKScene {
             if b.vel.dy > 200 { s.yScale = reduce ? 1 : 1.08 } else if b.vel.dy < -300 { s.yScale = reduce ? 1 : 1.05 } else if b.onGround { s.yScale = 1 }
             glowNodes[h]?.position = CGPoint(x: b.pos.x, y: b.pos.y + 22)
             floorLights[h]?.position = CGPoint(x: b.pos.x, y: b.pos.y + (b.onGround ? 1 : -8))
-            floorLights[h]?.alpha = b.onGround ? 0.6 : 0.25
+            floorLights[h]?.alpha = b.onGround ? 0.5 : 0.2
             ringNodes[h]?.position = CGPoint(x: b.pos.x, y: b.pos.y + 23)
             ringNodes[h]?.isHidden = !(solo ? h == active : !(b.remote))
             if let tag = tagNodes[h] {

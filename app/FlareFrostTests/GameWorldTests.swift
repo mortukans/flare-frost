@@ -99,19 +99,20 @@ final class GameWorldTests: XCTestCase {
     /// Designer review round 2 (R2-1): the real Jump and Power frames, on real screen sizes, never cover a
     /// spawn, door, gem, plate, lever or block. Landscape sizes and safe areas in points.
     func testControlsNeverCoverAnythingInteractiveOnAnyDevice() throws {
-        let devices: [(String, CGSize, UIEdgeInsets)] = [
-            ("iPhone SE", CGSize(width: 667, height: 375), .zero),
-            ("iPhone 17 Pro", CGSize(width: 874, height: 402), UIEdgeInsets(top: 0, left: 62, bottom: 20, right: 62)),
-            ("iPhone 17 Pro Max", CGSize(width: 956, height: 440), UIEdgeInsets(top: 0, left: 62, bottom: 20, right: 62)),
-            ("iPad 11-inch", CGSize(width: 1180, height: 820), UIEdgeInsets(top: 0, left: 0, bottom: 20, right: 0)),
-            ("iPad Pro 13-inch", CGSize(width: 1376, height: 1032), UIEdgeInsets(top: 0, left: 0, bottom: 20, right: 0)),
+        // Last value: the UI scale (iPad HUD and buttons x1.3, R3-2).
+        let devices: [(String, CGSize, UIEdgeInsets, CGFloat)] = [
+            ("iPhone SE", CGSize(width: 667, height: 375), .zero, 1),
+            ("iPhone 17 Pro", CGSize(width: 874, height: 402), UIEdgeInsets(top: 0, left: 62, bottom: 20, right: 62), 1),
+            ("iPhone 17 Pro Max", CGSize(width: 956, height: 440), UIEdgeInsets(top: 0, left: 62, bottom: 20, right: 62), 1),
+            ("iPad 11-inch", CGSize(width: 1180, height: 820), UIEdgeInsets(top: 0, left: 0, bottom: 20, right: 0), 1.3),
+            ("iPad Pro 13-inch", CGSize(width: 1376, height: 1032), UIEdgeInsets(top: 0, left: 0, bottom: 20, right: 0), 1.3),
         ]
-        for (name, screen, safe) in devices {
+        for (name, screen, safe, k) in devices {
             for leftHanded in [false, true] {
-                let frame = LevelFrame.make(screen: screen, fit: LevelFrame.insets(safe: safe), cols: 26, rows: 12)
-                let g = ControlGeometry.make(screen: screen, level: frame, layout: .standard, leftHanded: leftHanded)
+                let frame = LevelFrame.make(screen: screen, fit: LevelFrame.insets(safe: safe, hudScale: k), cols: 26, rows: 12)
+                let g = ControlGeometry.make(screen: screen, level: frame, layout: .standard, leftHanded: leftHanded, uiScale: k)
                 XCTAssertGreaterThanOrEqual(g.powerSize, 56, "\(name): Power too small to tap")
-                XCTAssertTrue(CGRect(origin: .zero, size: screen).contains(g.jumpRect.insetBy(dx: 1, dy: 1)), "\(name): Jump off screen")
+                XCTAssertTrue(CGRect(origin: .zero, size: screen).insetBy(dx: 15, dy: 0).contains(g.jumpRect), "\(name): Jump closer than 16 pt to the screen edge (R3-13)")
                 XCTAssertGreaterThanOrEqual(hypot(g.jump.x - g.power.x, g.jump.y - g.power.y), (g.jumpSize + g.powerSize) / 2, "\(name): buttons overlap")
                 for id in ["1-1", "1-2", "1-3", "1-4", "1-5", "1-6", "1-7", "2-1", "2-2", "2-3", "2-4"] {
                     let l = try level(id)
@@ -125,13 +126,19 @@ final class GameWorldTests: XCTestCase {
                     for o in l.objects where [.pressurePlate, .lever, .pushBlock].contains(o.type) {
                         things.append((o.id, frame.tileRect(o.x!, o.y!, width: o.width ?? 1)))
                     }
+                    // R3-11: water, lava and ooze in the bottom rows, plus one tile past each end of a pool.
+                    for (y, row) in l.tiles.enumerated() where y >= l.height - 4 {
+                        for (x, c) in row.enumerated() where "WLO".contains(c) {
+                            things.append(("\(c) at \(x),\(y)", frame.tileRect(x - 1, y, width: 3)))
+                        }
+                    }
                     for (what, r) in things {
                         let hit = ControlGeometry.circle(center: g.jump, diameter: g.jumpSize, intersects: r)
                             || ControlGeometry.circle(center: g.power, diameter: g.powerSize, intersects: r)
                         XCTAssertFalse(hit, "\(name)\(leftHanded ? " left-handed" : ""): a control covers \(id) \(what)")
                     }
                 }
-                print("R2-1 \(name)\(leftHanded ? " (left-handed)" : ""): tile \(Int(frame.tile)) pt, Jump \(Int(g.jumpSize)) pt, Power \(Int(g.powerSize)) pt, 11 levels clear")
+                print("R2-1 \(name)\(leftHanded ? " (left-handed)" : ""): tile \(Int(frame.tile)) pt, Jump \(Int(g.jumpSize)) pt, Power \(Int(g.powerSize)) pt, 11 levels clear (hazards included)")
             }
         }
     }

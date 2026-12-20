@@ -25,7 +25,7 @@ concurrency:
 jobs:
   test:
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
 
@@ -70,7 +70,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/dd" \
             -only-testing:FlareFrostTests -parallel-testing-enabled NO \
             CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || true
-          grep -E "error:|Test Case .* failed|XCTAssert|Executed [0-9]+ tests|[*][*] (TEST|BUILD)" "$RUNNER_TEMP/xcodebuild.log" | sort -u | head -200 || true
+          grep -E "error:|Test Case .* failed|XCTAssert|Executed [0-9]+ tests|R2-1 |[*][*] (TEST|BUILD)" "$RUNNER_TEMP/xcodebuild.log" | sort -u | head -200 || true
           grep -qF "** TEST SUCCEEDED **" "$RUNNER_TEMP/xcodebuild.log"
 
       - name: Clean status bar for store screenshots
@@ -94,7 +94,7 @@ jobs:
             -only-testing:FlareFrostUITests -parallel-testing-enabled NO \
             -skip-testing:FlareFrostUITests/ScreensUITests/test50_PlayLevelForRecording \
             CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-ui.log" 2>&1 || true
-          grep -E "error:|Test Case .* (failed|passed)|Executed [0-9]+ tests|[*][*] (TEST|BUILD)" "$RUNNER_TEMP/xcodebuild-ui.log" | sort -u | head -150 || true
+          grep -E "error:|Test Case .* (failed|passed)|Executed [0-9]+ tests|R3-1 edges|[*][*] (TEST|BUILD)" "$RUNNER_TEMP/xcodebuild-ui.log" | sort -u | head -150 || true
           ls "$RUNNER_TEMP/screenshots" | head -80 || true
           grep -qF "** TEST SUCCEEDED **" "$RUNNER_TEMP/xcodebuild-ui.log"
 
@@ -151,7 +151,7 @@ jobs:
             -skip-testing:FlareFrostUITests/ScreensUITests/test50_PlayLevelForRecording \
             -parallel-testing-enabled NO \
             CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-se.log" 2>&1 || true
-          grep -E "error:|Test Case .* failed|Executed [0-9]+ tests" "$RUNNER_TEMP/xcodebuild-se.log" | sort -u | head -60 || true
+          grep -E "error:|Test Case .* failed|Executed [0-9]+ tests|R3-1 edges" "$RUNNER_TEMP/xcodebuild-se.log" | sort -u | head -60 || true
           ls "$RUNNER_TEMP/screenshots-se" | head -80 || true
 
       - name: Largest iPhone and an iPad — Home and one level
@@ -160,8 +160,11 @@ jobs:
         working-directory: app
         run: |
           MAX=$(xcrun simctl list devices available | grep -oE "iPhone 1[6-9] Pro Max" | sort -u | sort -V | tail -1)
-          PAD=$(xcrun simctl list devices available | grep -E "^ +iPad" | head -1 | sed -E 's/^ +(.*) \([0-9A-F-]{36}\).*/\1/')
-          for DEV in "$MAX" "$PAD"; do
+          PADS=$(xcrun simctl list devices available | grep -E "^ +iPad" | sed -E 's/^ +(.*) \([0-9A-F-]{36}\).*/\1/' | sort -u)
+          PAD11=$(echo "$PADS" | grep "11-inch" | tail -1)
+          PAD13=$(echo "$PADS" | grep "13-inch" | tail -1)
+          [ -z "$PAD11" ] && PAD11=$(echo "$PADS" | head -1)
+          for DEV in "$MAX" "$PAD11" "$PAD13"; do
             [ -z "$DEV" ] && continue
             TAG=$(echo "$DEV" | tr -c 'A-Za-z0-9' '-' )
             OUT="$RUNNER_TEMP/screenshots-devices/$TAG"
@@ -172,11 +175,17 @@ jobs:
               -destination "platform=iOS Simulator,name=$DEV" \
               -derivedDataPath "$RUNNER_TEMP/dd" \
               -only-testing:FlareFrostUITests/ScreensUITests/test03_Home \
+              -only-testing:FlareFrostUITests/ScreensUITests/test04_Worlds \
+              -only-testing:FlareFrostUITests/ScreensUITests/test05_Levels \
               -only-testing:FlareFrostUITests/ScreensUITests/test06_GameplaySolo \
+              -only-testing:FlareFrostUITests/ScreensUITests/test09_Pause \
+              -only-testing:FlareFrostUITests/ScreensUITests/test11_Results \
+              -only-testing:FlareFrostUITests/ScreensUITests/test21_Skins \
+              -only-testing:FlareFrostUITests/ScreensUITests/test23_Daily \
               -only-testing:FlareFrostUITests/ScreensUITests/test31_LevelOne \
               -parallel-testing-enabled NO \
               CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-$TAG.log" 2>&1 || true
-            grep -E "error:|Test Case .* failed|Executed [0-9]+ tests" "$RUNNER_TEMP/xcodebuild-$TAG.log" | sort -u | head -30 || true
+            grep -E "error:|Test Case .* failed|Executed [0-9]+ tests|R3-1 edges" "$RUNNER_TEMP/xcodebuild-$TAG.log" | sort -u | head -40 || true
             ls "$OUT" || true
           done
 

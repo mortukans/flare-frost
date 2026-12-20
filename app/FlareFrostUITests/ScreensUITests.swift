@@ -4,6 +4,7 @@ import XCTest
 enum Shot {
     static func save(_ app: XCUIApplication, _ name: String) {
         checkHeaderOnScreen(app, name)
+        checkAllEdges(app, name)
         let png = XCUIScreen.main.screenshot().pngRepresentation
         let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
         attachment.name = name
@@ -31,14 +32,45 @@ extension Shot {
     }
 }
 
+extension Shot {
+    /// Designer review R3-1: every button and text must sit fully inside the screen on all four edges,
+    /// at least 2 pt in. Things inside a scroll view are skipped (they may scroll off on purpose), as
+    /// are full-screen tap catchers. Prints one line per screen so the CI log shows the result.
+    static func checkAllEdges(_ app: XCUIApplication, _ name: String) {
+        guard let root = try? app.snapshot() else { return }
+        let win = app.windows.firstMatch.frame
+        guard win.width > 0 else { return }
+        let inside = win.insetBy(dx: 2, dy: 2)
+        var checked = 0, bad: [String] = []
+        func walk(_ e: XCUIElementSnapshot, inScroll: Bool) {
+            let scroll = inScroll || e.elementType == .scrollView
+            let f = e.frame
+            if !scroll, e.elementType == .button || e.elementType == .staticText,
+               f.width > 1, f.height > 1, f.width < win.width * 0.9, f.height < win.height * 0.9 {
+                checked += 1
+                if !inside.contains(f) {
+                    let label = e.identifier.isEmpty ? e.label : e.identifier
+                    bad.append("'\(label.prefix(30))' \(Int(f.minX)),\(Int(f.minY)) \(Int(f.width))x\(Int(f.height))")
+                }
+            }
+            for c in e.children { walk(c, inScroll: scroll) }
+        }
+        walk(root, inScroll: false)
+        print("R3-1 edges \(name): \(checked) elements, \(bad.isEmpty ? "all inside" : "\(bad.count) outside")")
+        for b in bad { XCTFail("\(name): \(b) is outside the screen (\(Int(win.width))x\(Int(win.height)))") }
+    }
+}
+
 /// One screenshot per screen, named by the number in the designer's hand-off (design/screens/NN-*.png).
 /// Launch arguments are documented in FlareFrost/Core/LaunchConfig.swift.
 final class ScreensUITests: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = true
-        // The app supports landscape only; let it rotate itself (forcing the device orientation here
-        // produced rotated, cropped screenshots).
+        // The app supports landscape only; on iPhone let it rotate itself (forcing the device orientation
+        // produced rotated, cropped screenshots). The iPad simulator stays in portrait and pillarboxes a
+        // landscape-only app, so turn the iPad to landscape (R3-2).
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
     }
 
     private func open(_ screen: String, _ extra: [String] = [], wait: Double = 1.6) -> XCUIApplication {

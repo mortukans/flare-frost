@@ -13,8 +13,9 @@ struct LevelFrame: Equatable {
     var rows: Int
 
     /// Clear space around the level: the HUD on top, the safe area at the sides and bottom.
-    static func insets(safe: UIEdgeInsets) -> UIEdgeInsets {
-        UIEdgeInsets(top: 62 + safe.top, left: max(safe.left, 8), bottom: max(safe.bottom, 4), right: max(safe.right, 8))
+    /// `hudScale` is the iPad UI scale (R3-2): the HUD row is that much taller.
+    static func insets(safe: UIEdgeInsets, hudScale: CGFloat = FFLayout.uiScale) -> UIEdgeInsets {
+        UIEdgeInsets(top: 62 * hudScale + safe.top, left: max(safe.left, 8), bottom: max(safe.bottom, 4), right: max(safe.right, 8))
     }
 
     /// `screen` is the full screen size (safe area included), `fit` the insets from `insets(safe:)`.
@@ -53,7 +54,7 @@ struct ControlGeometry: Equatable {
     /// With the standard layout the buttons are fitted inside the button zone (extended to the screen
     /// edge), so they never cover a door, gem or plate on any device. A layout the player dragged in
     /// the editor is used as placed.
-    static func make(screen: CGSize, level: LevelFrame, layout: ControlLayout, leftHanded: Bool) -> ControlGeometry {
+    static func make(screen: CGSize, level: LevelFrame, layout: ControlLayout, leftHanded: Bool, uiScale: CGFloat = FFLayout.uiScale) -> ControlGeometry {
         let zoneTop = level.rect.minY + CGFloat(level.rows - zoneRows) * level.tile
         let rightZone = CGRect(x: level.rect.minX + CGFloat(level.cols - rightZoneCols) * level.tile, y: zoneTop, width: 0, height: 0)
         let leftW = level.rect.minX + CGFloat(leftZoneCols) * level.tile
@@ -75,15 +76,17 @@ struct ControlGeometry: Equatable {
         }
 
         // Jump in the corner, Power up and to the left of it. Offsets at size 1, then scaled to fit.
-        let pad: CGFloat = 6
+        // R3-13: Jump's outer edge stays 16 pt from the side, clear of the rounded screen corner.
+        // The pads are fixed points; only the buttons and their spacing scale.
+        let padX: CGFloat = 16, padY: CGFloat = 8
         let j = baseJump, p = basePower
         let gap = (j + p) / 2 + 6
-        let jumpC = CGPoint(x: -(pad + j / 2), y: -(pad + j / 2))
+        let jumpC = CGPoint(x: -j / 2, y: -j / 2)
         let powerC = CGPoint(x: jumpC.x - gap * 0.92, y: jumpC.y - gap * 0.36)
         let needW = -(powerC.x - p / 2)
         let needH = max(-(jumpC.y - j / 2), -(powerC.y - p / 2))
-        let u = max(0.5, min(layout.scale, zoneW / needW, zoneH / needH))
-        let corner = CGPoint(x: screen.width, y: screen.height)
+        let u = max(0.5, min(layout.scale * uiScale, (zoneW - padX) / needW, (zoneH - padY) / needH))
+        let corner = CGPoint(x: screen.width - padX, y: screen.height - padY)
         return ControlGeometry(
             jump: mirror(CGPoint(x: corner.x + jumpC.x * u, y: corner.y + jumpC.y * u)), jumpSize: j * u,
             power: mirror(CGPoint(x: corner.x + powerC.x * u, y: corner.y + powerC.y * u)), powerSize: p * u,

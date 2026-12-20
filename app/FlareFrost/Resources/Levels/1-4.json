@@ -20,8 +20,8 @@
   "........I.............####",
   "........I............#####",
   "........I............#####",
-  "################WWWWW#####",
-  "################WWWWW#####"
+  "################WWW#######",
+  "################WWW#######"
  ],
  "spawns": {
   "flare": {
@@ -56,7 +56,7 @@
   },
   {
    "hero": "frost",
-   "x": 18,
+   "x": 17,
    "y": 8
   },
   {
@@ -93,6 +93,6 @@
  "hints": [
   "Flare melts the ice wall. The block behind it is the key.",
   "Push the block onto the plate to keep the gate open.",
-  "Frost freezes the water for Flare, then climb the steps."
+  "Frost can freeze the water for Flare, then climb the steps."
  ]
 }

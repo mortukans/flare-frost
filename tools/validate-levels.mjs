@@ -36,6 +36,11 @@ for (const f of readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
   for (const o of l.objects) {
     if (['pressurePlate', 'lever', 'pushBlock'].includes(o.type)) for (let i = 0; i < (o.width ?? 1); i++) check(o.id, o.x + i, o.y);
   }
+  // Designer review round 3 (R3-11): no water, lava or ooze under or next to the button zones in the
+  // bottom 4 rows, so Jump and Power never hide the edge a hero has to clear (left zone = left-handed).
+  for (let y = l.height - 4; y < l.height; y++) for (let x = 0; x < l.width; x++) {
+    if ('WLO'.includes(t(x, y)) && (x <= 5 || x >= l.width - 7)) err(id, `${t(x, y)} at ${x},${y} is under or next to a control zone`);
+  }
   // Designer review round 2 (R2-6): heroes start apart and with room around them. Spawns on one row are
   // at least 2 tiles apart; no push block or gate in the tiles next to a spawn; no hazard that kills that
   // hero in the tiles next to it or under its neighbours (water and ooze for Flare, lava and ooze for Frost).

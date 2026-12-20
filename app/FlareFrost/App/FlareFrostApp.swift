@@ -27,11 +27,17 @@ struct RootView: View {
     var body: some View {
         ZStack {
             FFColor.midnight.ignoresSafeArea()
-            screen(app.top)
+            Group {
+                // The game and the button editor scale only their HUD, so the level stays sharp.
+                switch app.top {
+                case .game, .layoutEditor: screen(app.top)
+                default: screen(app.top).padScaled()
+                }
+            }
                 .id(app.stack.count)
                 .transition(.opacity)
             if app.showSplash {
-                SplashView().transition(.opacity).zIndex(10)
+                SplashView().padScaled().transition(.opacity).zIndex(10)
             }
         }
         .tint(FFColor.glacier)

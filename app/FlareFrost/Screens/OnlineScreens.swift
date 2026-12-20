@@ -211,23 +211,29 @@ struct QuickMatchView: View {
                     Text(WorldInfo.named(world).name).font(FFFont.body(14, weight: .semibold)).foregroundStyle(FFColor.snow).oneLine()
                 }
             }
-            FitHeight { VStack(spacing: 12) {
-            Spacer(minLength: 0)
-            ZStack {
-                Circle().stroke(FFColor.stoneEdge, lineWidth: 6).frame(width: 130, height: 130)
-                Circle().trim(from: 0, to: 0.3).stroke(FFColor.glacier, style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                    .frame(width: 130, height: 130).rotationEffect(.degrees(spin ? 360 : 0))
-                HStack(spacing: -8) { HeroImage(hero: .flare, height: 54); HeroImage(hero: .frost, height: 50) }
+            // R3-5: the search block scales to the space left; Cancel is pinned above the bottom edge.
+            let ring: CGFloat = FFLayout.isSmall ? 96 : 120
+            FitHeight { VStack(spacing: FFLayout.isSmall ? 8 : 12) {
+                ZStack {
+                    Circle().stroke(FFColor.stoneEdge, lineWidth: 6).frame(width: ring, height: ring)
+                    Circle().trim(from: 0, to: 0.3).stroke(FFColor.glacier, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                        .frame(width: ring, height: ring).rotationEffect(.degrees(spin ? 360 : 0))
+                    HStack(spacing: -8) { HeroImage(hero: .flare, height: ring * 0.42); HeroImage(hero: .frost, height: ring * 0.39) }
+                }
+                Text("Finding a partner…").font(FFFont.display(FFLayout.isSmall ? 24 : 28)).foregroundStyle(FFColor.snow)
+                Text("Searching for \(formatTime(Double(elapsed))) · players are paired by the worlds they have unlocked")
+                    .font(FFFont.body(15)).foregroundStyle(FFColor.textSecondary).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                if case .failed(let msg) = match.status {
+                    Text(msg).font(FFFont.body(15)).foregroundStyle(FFColor.ember)
+                }
+                if !FFLayout.isSmall {
+                    Text("Tip: hold anywhere in a level to ping a spot for your partner.")
+                        .font(FFFont.body(14)).foregroundStyle(FFColor.gold).multilineTextAlignment(.center)
+                }
             }
-            Text("Finding a partner…").font(FFFont.display(28)).foregroundStyle(FFColor.snow)
-            Text("Searching for \(formatTime(Double(elapsed))) · players are paired by the worlds they have unlocked")
-                .font(FFFont.body(15)).foregroundStyle(FFColor.textSecondary).multilineTextAlignment(.center)
-            if case .failed(let msg) = match.status {
-                Text(msg).font(FFFont.body(15)).foregroundStyle(FFColor.ember)
-            }
-            Text("Tip: hold anywhere in a level to ping a spot for your partner.")
-                .font(FFFont.body(14)).foregroundStyle(FFColor.gold).multilineTextAlignment(.center)
-            Spacer(minLength: 8)
+            .frame(maxWidth: .infinity) }
+            .frame(maxHeight: .infinity)
             HStack(spacing: 14) {
                 if elapsed >= 45 {
                     Button("Play solo while waiting") {
@@ -240,7 +246,7 @@ struct QuickMatchView: View {
                     .accessibilityIdentifier("quick.cancel")
             }
             .frame(maxWidth: 520)
-            } }
+            .padding(.bottom, 5)   // with the 16 pt screen padding: 16 pt clear below the 3D edge
         }
         .padding(.horizontal, FFLayout.side)
         .padding(.vertical, 16)

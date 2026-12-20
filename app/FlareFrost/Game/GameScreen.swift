@@ -29,15 +29,16 @@ struct GameScreen: View {
                 if session.phase == .playing || session.phase == .dying {
                     TouchControls(session: session, geometry: controls, layout: save.settings.layout, leftHanded: save.settings.leftHanded)
                 }
-                hud
+                let k = FFLayout.uiScale
+                hud.padScaled()
                 if let coach = session.coach, session.phase == .playing {
-                    CoachBanner(step: coach, hero: session.activeHero)
+                    CoachBanner(step: coach, hero: session.activeHero).padScaled()
                     CoachPointers(session: session, step: coach, geometry: controls,
-                                  swapCenter: CGPoint(x: geo.size.width + geo.safeAreaInsets.leading - 20 - 28,
-                                                      y: geo.safeAreaInsets.top + 8 + 28))
+                                  swapCenter: CGPoint(x: geo.size.width + geo.safeAreaInsets.leading - (20 + 28) * k,
+                                                      y: geo.safeAreaInsets.top + (8 + 28) * k))
                 }
-                if let hintText { hintBanner(hintText) }
-                overlays
+                if let hintText { hintBanner(hintText).padScaled() }
+                overlays.padScaled()
             }
         }
         .statusBarHidden()
@@ -83,7 +84,10 @@ struct GameScreen: View {
                     .accessibilityIdentifier("game.pause")
                 // Glass HUD (premium P4): level · time · gems, with thin dividers.
                 Chip {
-                    Text("\(session.level.id) \(session.level.name)").font(FFFont.display(17)).foregroundStyle(FFColor.snow).oneLine()
+                    // R3-12: online on iPhone SE the chat button and partner chip need the room; the
+                    // level name is in Pause.
+                    Text(FFLayout.isSmall && session.isOnline ? session.level.id : "\(session.level.id) \(session.level.name)")
+                        .font(FFFont.display(17)).foregroundStyle(FFColor.snow).oneLine()
                     if !session.isTutorial {
                         divider
                         Image(systemName: "clock").font(.system(size: 14, weight: .semibold)).foregroundStyle(PColor.trimGoldLight)
@@ -395,21 +399,25 @@ struct PauseOverlay: View {
     var body: some View {
         ZStack {
             Color.black.opacity(0.72).ignoresSafeArea()
-            FitHeight { HStack(alignment: .center, spacing: 40) {
+            FitHeight { HStack(alignment: .center, spacing: FFLayout.isSmall ? 20 : 40) {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("\(session.level.id) \(session.level.name.uppercased()) · \(formatTime(session.clock))")
                         .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.textSecondary)
-                    Text("Paused").font(FFFont.display(56)).foregroundStyle(FFColor.snow)
-                    HStack(spacing: 10) {
-                        Chip(fill: FFColor.stone) {
-                            Image(systemName: "star").foregroundStyle(FFColor.gold)
-                            let best = save.record(session.level.id).stars
-                            Text(best == 0 ? "No stars yet" : "Best: \(best) \(best == 1 ? "star" : "stars")")
-                                .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.snow).fixedSize()
-                        }
-                        Chip(fill: FFColor.stone) {
-                            Text("Par \(formatTime(Double(session.level.parSeconds)))").font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.snow).fixedSize()
-                        }
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    Text("Paused").font(FFFont.display(FFLayout.isSmall ? 44 : 56)).foregroundStyle(FFColor.snow)
+                    let best = save.record(session.level.id).stars
+                    let starChip = Chip(fill: FFColor.stone) {
+                        Image(systemName: "star").foregroundStyle(FFColor.gold)
+                        Text(best == 0 ? "No stars yet" : "Best: \(best) \(best == 1 ? "star" : "stars")")
+                            .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.snow).fixedSize()
+                    }
+                    let parChip = Chip(fill: FFColor.stone) {
+                        Text("Par \(formatTime(Double(session.level.parSeconds)))").font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.snow).fixedSize()
+                    }
+                    // R3-1: stack the chips when the column is narrow.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) { starChip; parChip }
+                        VStack(alignment: .leading, spacing: 6) { starChip; parChip }
                     }
                     if session.isOnline {
                         Text("In an online game, pausing shows your partner a \"Paused\" banner but does not stop the timer.")
@@ -427,7 +435,7 @@ struct PauseOverlay: View {
                     MenuRow(icon: "rectangle.portrait.and.arrow.right", title: session.isOnline ? "Leave game" : "Quit to level select", action: onQuit)
                         .accessibilityIdentifier("pause.quit")
                 }
-                .frame(width: 330)
+                .frame(width: FFLayout.isSmall ? 280 : 330)
             }
             .frame(maxHeight: .infinity)
             }
@@ -473,34 +481,61 @@ struct CoachPointers: View {
     let swapCenter: CGPoint
 
     var body: some View {
-        ZStack {
-            // Each label sits just above (or below) its control with an arrow pointing at it (R2-5).
-            pointer("Drag here to move", active: step == .move, arrowDown: true)
-                .position(x: geometry.stickRest.x, y: geometry.stickRest.y - geometry.stickSize / 2 - 24)
-            pointer("Tap to jump", active: step == .jump, arrowDown: true)
-                .position(x: min(geometry.jump.x, geometry.power.x + geometry.powerSize + 30), y: geometry.jump.y - geometry.jumpSize / 2 - 24)
-            pointer("Power: \(session.activeHero.powerName)", active: step == .freeze || step == .melt, arrowDown: true)
-                .position(x: geometry.power.x, y: geometry.power.y - geometry.powerSize / 2 - 24)
-            pointer("Swap", active: step == .swap || step == .cross, arrowDown: false)
-                .position(x: swapCenter.x, y: swapCenter.y + 28 + 30)
+        GeometryReader { geo in
+            let W = geo.size.width
+            let jumpText = "Tap to jump", moveText = "Drag here to move"
+            let powerText = "Power: \(session.activeHero.powerName)"
+            // R3-8: labels stay 8 pt inside the screen and 6 pt apart. Power's label sits to the left of
+            // Power (arrow pointing right), Jump's label above Jump.
+            let jumpW = Self.width(jumpText), moveW = Self.width(moveText), powerW = Self.width(powerText) + 12
+            let jumpY = geometry.jump.y - geometry.jumpSize / 2 - 24
+            let jumpX = min(W - 8 - jumpW / 2, geometry.jump.x)
+            let powerRight = geometry.power.x - geometry.powerSize / 2 - 6
+            let powerX = max(8 + powerW / 2, powerRight - powerW / 2)
+            ZStack {
+                pointer(moveText, active: step == .move, arrow: .down)
+                    .position(x: max(8 + moveW / 2, min(W - 8 - moveW / 2, geometry.stickRest.x)),
+                              y: geometry.stickRest.y - geometry.stickSize / 2 - 24)
+                pointer(jumpText, active: step == .jump, arrow: .down)
+                    .position(x: jumpX, y: jumpY)
+                pointer(powerText, active: step == .freeze || step == .melt, arrow: geometry.power.x < geometry.jump.x ? .right : .left)
+                    .position(x: geometry.power.x < geometry.jump.x ? powerX : min(W - 8 - powerW / 2, geometry.power.x + geometry.powerSize / 2 + 6 + powerW / 2),
+                              y: geometry.power.y)
+                pointer("Swap", active: step == .swap || step == .cross, arrow: .up)
+                    .position(x: swapCenter.x, y: swapCenter.y + 28 + 30)
+            }
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
     }
 
-    private func pointer(_ text: String, active: Bool, arrowDown: Bool) -> some View {
+    enum Arrow { case up, down, left, right }
+
+    /// Approximate label width (13 pt bold Inter) so labels can be kept on screen before layout.
+    static func width(_ text: String) -> CGFloat { CGFloat(text.count) * 7.4 + 22 }
+
+    private func pointer(_ text: String, active: Bool, arrow dir: Arrow) -> some View {
         let fill = active ? FFColor.gold : Color.black.opacity(0.7)
-        let arrow = Image(systemName: arrowDown ? "arrowtriangle.down.fill" : "arrowtriangle.up.fill")
-            .font(.system(size: 12)).foregroundStyle(fill)
-        return VStack(spacing: -2) {
-            if !arrowDown { arrow }
-            Text(text)
-                .font(FFFont.body(13, weight: .bold))
-                .foregroundStyle(active ? FFColor.midnight : FFColor.snow)
-                .padding(.horizontal, 10).padding(.vertical, 5)
-                .background(Capsule().fill(fill))
-                .fixedSize()
-            if arrowDown { arrow }
+        let name: String = switch dir {
+        case .up: "arrowtriangle.up.fill"
+        case .down: "arrowtriangle.down.fill"
+        case .left: "arrowtriangle.left.fill"
+        case .right: "arrowtriangle.right.fill"
+        }
+        let arrow = Image(systemName: name).font(.system(size: 12)).foregroundStyle(fill)
+        let label = Text(text)
+            .font(FFFont.body(13, weight: .bold))
+            .foregroundStyle(active ? FFColor.midnight : FFColor.snow)
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .background(Capsule().fill(fill))
+            .fixedSize()
+        return Group {
+            switch dir {
+            case .up: VStack(spacing: -2) { arrow; label }
+            case .down: VStack(spacing: -2) { label; arrow }
+            case .left: HStack(spacing: -2) { arrow; label }
+            case .right: HStack(spacing: -2) { label; arrow }
+            }
         }
         .scaleEffect(active ? 1.06 : 1)
     }

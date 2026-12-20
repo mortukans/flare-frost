@@ -373,7 +373,14 @@ struct ShopPacksView: View {
                         HStack(spacing: 10) {
                             Button("Buy \(store.price(StoreService.levelPack) ?? "€2.99")") { Task { _ = await store.buy(StoreService.levelPack) } }
                                 .buttonStyle(FFButtonStyle(height: 48))
-                            Button("Free with Pro") { app.push(.paywall) }
+                            // R3-12: two lines on iPhone SE instead of "Free wit…".
+                            Button { app.push(.paywall) } label: {
+                                if FFLayout.isSmall {
+                                    Text("Free with\nPro").font(FFFont.display(16)).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(1)
+                                } else {
+                                    Text("Free with Pro")
+                                }
+                            }
                                 .buttonStyle(FFButtonStyle(fill: FFColor.gold, edge: FFColor.goldShadow, textColor: FFColor.warmBackground, height: 48))
                         }
                     }
