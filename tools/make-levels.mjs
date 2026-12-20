@@ -17,7 +17,7 @@ const levels = [
     ...rep('...............I..........', 4),
     '########WWWWW#############', '########WWWWW#############',
   ], {
-    spawns: { flare: { x: 5, y: 9 }, frost: { x: 6, y: 9 } },
+    spawns: { flare: { x: 5, y: 9 }, frost: { x: 7, y: 9 } },
     doors: { flare: { x: 17, y: 8 }, frost: { x: 19, y: 8 } },
     gems: [{ hero: 'frost', x: 10, y: 8 }, { hero: 'flare', x: 13, y: 7 }],
     objects: [],
@@ -28,9 +28,9 @@ const levels = [
     ...rep('....................######', 2),
     '####...............#######',
     '...................#######',
-    '#######LLLLL##WWWWW#######', '#######LLLLL##WWWWW#######',
+    '########LLLL##WWWWW#######', '########LLLL##WWWWW#######',
   ], {
-    spawns: { flare: { x: 5, y: 9 }, frost: { x: 6, y: 9 } },
+    spawns: { flare: { x: 7, y: 9 }, frost: { x: 5, y: 9 } },
     doors: { flare: { x: 21, y: 4 }, frost: { x: 23, y: 4 } },
     gems: [{ hero: 'flare', x: 10, y: 10 }, { hero: 'flare', x: 8, y: 6 }, { hero: 'frost', x: 16, y: 8 }, { hero: 'frost', x: 2, y: 5 }],
     objects: [
@@ -46,7 +46,7 @@ const levels = [
     ...rep('....................######', 2),
     '######LLLLL###WWWWW#######', '######LLLLL###WWWWW#######',
   ], {
-    spawns: { flare: { x: 12, y: 9 }, frost: { x: 13, y: 9 } },
+    spawns: { flare: { x: 11, y: 9 }, frost: { x: 13, y: 9 } },
     doors: { flare: { x: 23, y: 4 }, frost: { x: 24, y: 4 } },
     gems: [{ hero: 'flare', x: 8, y: 8 }, { hero: 'flare', x: 8, y: 11 }, { hero: 'frost', x: 16, y: 8 }, { hero: 'frost', x: 12, y: 6 }],
     objects: [
@@ -63,12 +63,12 @@ const levels = [
     ...rep('........I............#####', 2),
     '################WWWWW#####', '################WWWWW#####',
   ], {
-    spawns: { flare: { x: 10, y: 9 }, frost: { x: 11, y: 9 } },
+    spawns: { flare: { x: 10, y: 9 }, frost: { x: 12, y: 9 } },
     doors: { flare: { x: 23, y: 4 }, frost: { x: 24, y: 4 } },
     gems: [{ hero: 'flare', x: 6, y: 6 }, { hero: 'flare', x: 13, y: 7 }, { hero: 'frost', x: 18, y: 8 }, { hero: 'frost', x: 5, y: 7 }],
     objects: [
       { id: 'block1', type: 'pushBlock', x: 6, y: 9 },
-      { id: 'plate1', type: 'pressurePlate', x: 12, y: 9, width: 2 },
+      { id: 'plate1', type: 'pressurePlate', x: 13, y: 9, width: 2 },
       { id: 'gate1', type: 'gate', x: 15, y: 7, height: 3, openWhen: ['plate1'] },
     ],
     hints: ['Flare melts the ice wall. The block behind it is the key.', 'Push the block onto the plate to keep the gate open.', 'Frost freezes the water for Flare, then climb the steps.'],
@@ -94,13 +94,13 @@ const levels = [
   base('1-6', 1, W1, 'Going Up', 90, [
     ...rep(D, 6),
     ...rep('.................#########', 4),
-    '#########OO###############', '#########OO###############',
+    '##########OO##############', '##########OO##############',
   ], {
-    spawns: { flare: { x: 6, y: 9 }, frost: { x: 5, y: 9 } },
+    spawns: { flare: { x: 7, y: 9 }, frost: { x: 5, y: 9 } },
     doors: { flare: { x: 20, y: 4 }, frost: { x: 22, y: 4 } },
     gems: [{ hero: 'flare', x: 16, y: 3 }, { hero: 'flare', x: 10, y: 7 }, { hero: 'frost', x: 12, y: 3 }, { hero: 'frost', x: 7, y: 6 }],
     objects: [
-      { id: 'plate1', type: 'pressurePlate', x: 7, y: 9, width: 2 },
+      { id: 'plate1', type: 'pressurePlate', x: 8, y: 9, width: 2 },
       { id: 'lift1', type: 'movingPlatform', width: 2, from: { x: 15, y: 9 }, to: { x: 15, y: 6 }, speed: 2.0, activeWhile: ['plate1'] },
       { id: 'plate2', type: 'pressurePlate', x: 24, y: 5, width: 1 },
       { id: 'lift2', type: 'movingPlatform', width: 2, from: { x: 12, y: 9 }, to: { x: 12, y: 6 }, speed: 2.0, activeWhile: ['plate2'] },
@@ -111,7 +111,7 @@ const levels = [
     ...rep(D, 6),
     ...rep('.....................####.', 2),
     ...rep('......#.............#####.', 2),
-    '########OOOOOOOOO#########', '########OOOOOOOOO#########',
+    '#########OOOOOOOO#########', '#########OOOOOOOO#########',
   ], {
     spawns: { flare: { x: 7, y: 9 }, frost: { x: 5, y: 9 } },
     doors: { flare: { x: 22, y: 4 }, frost: { x: 23, y: 4 } },
@@ -129,9 +129,9 @@ const levels = [
     ...rep('...............I..........', 2),
     ...rep('...............I.......###', 2),
     ...rep('...............I......####', 2),
-    '#######WWWWWW####WWWWW####', '#######WWWWWW####WWWWW####',
+    '########WWWWW####WWWWW####', '########WWWWW####WWWWW####',
   ], {
-    spawns: { flare: { x: 5, y: 9 }, frost: { x: 6, y: 9 } },
+    spawns: { flare: { x: 5, y: 9 }, frost: { x: 7, y: 9 } },
     doors: { flare: { x: 23, y: 4 }, frost: { x: 24, y: 4 } },
     gems: [{ hero: 'frost', x: 9, y: 8 }, { hero: 'frost', x: 19, y: 8 }, { hero: 'flare', x: 14, y: 7 }, { hero: 'flare', x: 20, y: 7 }],
     objects: [],
@@ -161,17 +161,17 @@ const levels = [
     '..................#..####.',
     '.....................####.',
     ...rep('....................#####.', 2),
-    '#########WWWWW############', '#########WWWWW############',
+    '##########WWWW############', '##########WWWW############',
   ], {
-    spawns: { flare: { x: 5, y: 9 }, frost: { x: 6, y: 9 } },
+    spawns: { flare: { x: 5, y: 9 }, frost: { x: 7, y: 9 } },
     doors: { flare: { x: 19, y: 8 }, frost: { x: 23, y: 4 } },
     gems: [{ hero: 'flare', x: 11, y: 7 }, { hero: 'flare', x: 19, y: 5 }, { hero: 'frost', x: 12, y: 8 }, { hero: 'frost', x: 16, y: 6 }],
     objects: [
-      { id: 'block1', type: 'pushBlock', x: 7, y: 9 },
+      { id: 'block1', type: 'pushBlock', x: 9, y: 9 },
       { id: 'plate1', type: 'pressurePlate', x: 15, y: 9, width: 2 },
       { id: 'gate1', type: 'gate', x: 18, y: 7, height: 3, openWhen: ['plate1'] },
     ],
-    hints: ['Push the block to the edge of the water first.', 'Freeze the water, then push the block across onto the plate before the ice melts.', "Climb the step and let Flare melt the ice in front of Frost's door."],
+    hints: ['The block waits at the edge of the water.', 'Freeze the water, then push the block across onto the plate before the ice melts.', "Climb the step and let Flare melt the ice in front of Frost's door."],
   }),
 ];
 for (const l of levels) writeFileSync(`app/FlareFrost/Resources/Levels/${l.id}.json`, JSON.stringify(l, null, 1) + '\n');

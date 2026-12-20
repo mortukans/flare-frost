@@ -33,9 +33,10 @@ struct LevelResult: Equatable {
 
 enum CoachStep: Int, CaseIterable {
     case move, jump, swap, freeze, cross, melt, doors
-    var text: String {
+    /// The move step names the hero being played, so it is right after a swap (R2-5).
+    func text(for hero: Hero) -> String {
         switch self {
-        case .move: return "Drag anywhere on the left side to move Flare."
+        case .move: return "Drag anywhere on the left side to move \(hero.displayName)."
         case .jump: return "Tap Jump. Hold it to jump higher."
         case .swap: return "Tap the portrait at the top right to swap to Frost."
         case .freeze: return "Walk Frost to the water and tap Freeze."

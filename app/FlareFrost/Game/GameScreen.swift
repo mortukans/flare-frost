@@ -25,13 +25,16 @@ struct GameScreen: View {
                     .accessibilityIdentifier("game.scene")
                     .gesture(pingGesture(in: geo.size))
 
+                let controls = controlGeometry(geo)
                 if session.phase == .playing || session.phase == .dying {
-                    TouchControls(session: session, layout: save.settings.layout, leftHanded: save.settings.leftHanded)
+                    TouchControls(session: session, geometry: controls, layout: save.settings.layout, leftHanded: save.settings.leftHanded)
                 }
                 hud
                 if let coach = session.coach, session.phase == .playing {
-                    CoachBanner(step: coach)
-                    CoachPointers(session: session, step: coach, layout: save.settings.layout, leftHanded: save.settings.leftHanded)
+                    CoachBanner(step: coach, hero: session.activeHero)
+                    CoachPointers(session: session, step: coach, geometry: controls,
+                                  swapCenter: CGPoint(x: geo.size.width + geo.safeAreaInsets.leading - 20 - 28,
+                                                      y: geo.safeAreaInsets.top + 8 + 28))
                 }
                 if let hintText { hintBanner(hintText) }
                 overlays
@@ -51,8 +54,24 @@ struct GameScreen: View {
 
     /// The level is drawn below the HUD and inside the horizontal safe area (Dynamic Island, rounded corners).
     private func fit(_ geo: GeometryProxy) {
+        session.scene.fitInsets = LevelFrame.insets(safe: Self.safe(geo))
+    }
+
+    static func safe(_ geo: GeometryProxy) -> UIEdgeInsets {
         let i = geo.safeAreaInsets
-        session.scene.fitInsets = UIEdgeInsets(top: 62 + i.top, left: max(i.leading, 8), bottom: max(i.bottom, 4), right: max(i.trailing, 8))
+        return UIEdgeInsets(top: i.top, left: i.leading, bottom: i.bottom, right: i.trailing)
+    }
+
+    static func screenSize(_ geo: GeometryProxy) -> CGSize {
+        let i = geo.safeAreaInsets
+        return CGSize(width: geo.size.width + i.leading + i.trailing, height: geo.size.height + i.top + i.bottom)
+    }
+
+    /// Jump and Power fitted to the level's button zone on this screen (R2-1).
+    private func controlGeometry(_ geo: GeometryProxy) -> ControlGeometry {
+        let screen = Self.screenSize(geo)
+        let frame = LevelFrame.make(screen: screen, fit: LevelFrame.insets(safe: Self.safe(geo)), cols: session.level.width, rows: session.level.height)
+        return ControlGeometry.make(screen: screen, level: frame, layout: save.settings.layout, leftHanded: save.settings.leftHanded)
     }
 
     // MARK: HUD
@@ -197,6 +216,7 @@ struct ConnectionBars: View {
 
 struct TouchControls: View {
     @ObservedObject var session: GameSession
+    let geometry: ControlGeometry
     let layout: ControlLayout
     let leftHanded: Bool
     @State private var stickOrigin: CGPoint?
@@ -209,35 +229,35 @@ struct TouchControls: View {
             let w = geo.size.width, h = geo.size.height
             let moveW = w * layout.moveAreaWidth
             ZStack(alignment: .topLeading) {
-                moveArea(width: moveW, height: h)
+                moveArea(width: moveW, height: h, offsetX: leftHanded ? w - moveW : 0)
                     .position(x: leftHanded ? w - moveW / 2 : moveW / 2, y: h / 2)
                 powerButton
-                    .position(point(layout.power, w, h))
+                    .position(geometry.power)
                 jumpButton
-                    .position(point(layout.jump, w, h))
+                    .position(geometry.jump)
             }
         }
         .ignoresSafeArea()
     }
 
-    private func point(_ p: CGPoint, _ w: CGFloat, _ h: CGFloat) -> CGPoint {
-        CGPoint(x: (leftHanded ? 1 - p.x : p.x) * w, y: p.y * h)
-    }
-
-    /// Floating stick: invisible until the left thumb touches. A faint hint ring shows only in the first
-    /// 3 seconds of a World 1 level (designer review G2).
-    private func moveArea(width: CGFloat, height: CGFloat) -> some View {
-        let rest = CGPoint(x: leftHanded ? width - 120 : 120, y: height - 90)
-        let hint = stickOrigin == nil && session.level.world == 1 && session.clock < 3
+    /// Floating stick: invisible until the left thumb touches. The ring shows at its rest point in the
+    /// first 3 seconds of a World 1 level, and for as long as the tutorial's move step is active (R2-5).
+    private func moveArea(width: CGFloat, height: CGFloat, offsetX: CGFloat) -> some View {
+        let rest = CGPoint(x: geometry.stickRest.x - offsetX, y: geometry.stickRest.y)
+        let tutorialMove = session.isTutorial && session.coach == .move
+        let hint = stickOrigin == nil && (tutorialMove || (session.level.world == 1 && session.clock < 3))
+        let ring = geometry.stickSize
         return ZStack {
             Color.white.opacity(0.001)
             if let origin = stickOrigin {
-                Circle().stroke(Color.white.opacity(0.3), lineWidth: 3).frame(width: 104 * layout.scale, height: 104 * layout.scale)
+                Circle().stroke(Color.white.opacity(0.3), lineWidth: 3).frame(width: ring, height: ring)
                     .position(origin)
-                Circle().fill(Color.white.opacity(0.4)).frame(width: 46 * layout.scale, height: 46 * layout.scale)
+                Circle().fill(Color.white.opacity(0.4)).frame(width: ring * 0.44, height: ring * 0.44)
                     .position(knob(origin: origin))
             } else if hint {
-                Circle().stroke(Color.white.opacity(0.12), lineWidth: 2).frame(width: 104 * layout.scale, height: 104 * layout.scale)
+                Circle().stroke(Color.white.opacity(tutorialMove ? 0.45 : 0.3), lineWidth: 3).frame(width: ring, height: ring)
+                    .position(rest)
+                Circle().fill(Color.white.opacity(tutorialMove ? 0.3 : 0.2)).frame(width: ring * 0.44, height: ring * 0.44)
                     .position(rest)
             }
         }
@@ -269,50 +289,60 @@ struct TouchControls: View {
         return CGPoint(x: origin.x + dx, y: origin.y)
     }
 
+    /// Ring and fill at 45 % so the level shows through; the label and icon at 85 % so they stay
+    /// readable on a dark level (R2-9).
     private var jumpButton: some View {
-        let size = 96 * layout.scale
-        return Text("Jump")
-            .font(FFFont.display(20))
-            .foregroundStyle(FFColor.snow)
-            .frame(width: size, height: size)
-            .background(Circle().fill(Color.black.opacity(jumpDown ? 0.6 : 0.4)))
-            .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 4))
-            .scaleEffect(jumpDown ? 0.94 : 1)
-            .opacity(jumpDown ? 0.8 : 0.45)
-            .contentShape(Circle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { _ in
-                        if !jumpDown { jumpDown = true; session.controls.jumpQueued = true; session.controls.jumpHeld = true }
-                    }
-                    .onEnded { _ in jumpDown = false; session.controls.jumpHeld = false }
-            )
-            .accessibilityLabel("Jump")
-            .accessibilityIdentifier("game.jump")
-            .accessibilityAddTraits(.isButton)
+        let size = geometry.jumpSize
+        let dim = jumpDown ? 0.8 : 0.45
+        return ZStack {
+            Circle().fill(Color.black.opacity(jumpDown ? 0.6 : 0.4)).opacity(dim)
+            Circle().stroke(Color.white.opacity(0.35), lineWidth: 4).opacity(dim)
+            Text("Jump")
+                .font(FFFont.display(20 * min(1, size / ControlGeometry.baseJump)))
+                .foregroundStyle(FFColor.snow)
+                .opacity(0.85)
+        }
+        .frame(width: size, height: size)
+        .scaleEffect(jumpDown ? 0.94 : 1)
+        .contentShape(Circle())
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    if !jumpDown { jumpDown = true; session.controls.jumpQueued = true; session.controls.jumpHeld = true }
+                }
+                .onEnded { _ in jumpDown = false; session.controls.jumpHeld = false }
+        )
+        .accessibilityElement()
+        .accessibilityLabel("Jump")
+        .accessibilityIdentifier("game.jump")
+        .accessibilityAddTraits(.isButton)
     }
 
     private var powerButton: some View {
-        let size = 76 * layout.scale
+        let size = geometry.powerSize
         let hero = session.isOnline ? session.localHero : session.activeHero
-        return Image(systemName: hero.powerSymbol)
-            .font(.system(size: 28 * layout.scale, weight: .bold))
-            .foregroundStyle(hero == .flare ? FFColor.gold : FFColor.frost)
-            .frame(width: size, height: size)
-            .background(Circle().fill(hero == .flare ? FFColor.warmBackground : FFColor.coldBackground).opacity(powerDown ? 1 : 0.85))
-            .overlay(Circle().stroke(hero.color, lineWidth: 4))
-            .overlay(Circle().trim(from: 0, to: session.cooldown).stroke(Color.white.opacity(0.85), style: StrokeStyle(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(-90)))
-            .scaleEffect(powerDown ? 0.94 : 1)
-            .opacity(powerDown ? 0.85 : 0.45)
-            .contentShape(Circle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { _ in if !powerDown { powerDown = true; session.controls.powerQueued = true } }
-                    .onEnded { _ in powerDown = false }
-            )
-            .accessibilityLabel(hero.powerName)
-            .accessibilityIdentifier("game.power")
-            .accessibilityAddTraits(.isButton)
+        let dim = powerDown ? 0.85 : 0.45
+        return ZStack {
+            Circle().fill(hero == .flare ? FFColor.warmBackground : FFColor.coldBackground).opacity(powerDown ? 1 : 0.85).opacity(dim)
+            Circle().stroke(hero.color, lineWidth: 4).opacity(dim)
+            Circle().trim(from: 0, to: session.cooldown).stroke(Color.white.opacity(0.85), style: StrokeStyle(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(-90))
+            Image(systemName: hero.powerSymbol)
+                .font(.system(size: size * 0.37, weight: .bold))
+                .foregroundStyle(hero == .flare ? FFColor.gold : FFColor.frost)
+                .opacity(0.85)
+        }
+        .frame(width: size, height: size)
+        .scaleEffect(powerDown ? 0.94 : 1)
+        .contentShape(Circle())
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in if !powerDown { powerDown = true; session.controls.powerQueued = true } }
+                .onEnded { _ in powerDown = false }
+        )
+        .accessibilityElement()
+        .accessibilityLabel(hero.powerName)
+        .accessibilityIdentifier("game.power")
+        .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -320,6 +350,7 @@ struct TouchControls: View {
 
 struct CoachBanner: View {
     let step: CoachStep
+    let hero: Hero
     var body: some View {
         VStack {
             HStack(spacing: 12) {
@@ -328,7 +359,7 @@ struct CoachBanner: View {
                     .foregroundStyle(FFColor.midnight)
                     .padding(.horizontal, 10).padding(.vertical, 4)
                     .background(Capsule().fill(FFColor.gold))
-                Text(step.text).font(FFFont.body(16, weight: .semibold)).foregroundStyle(FFColor.snow)
+                Text(step.text(for: hero)).font(FFFont.body(16, weight: .semibold)).foregroundStyle(FFColor.snow)
             }
             .padding(.horizontal, 18).padding(.vertical, 12)
             .background(Capsule().fill(Color.black.opacity(0.75)))
@@ -354,7 +385,7 @@ struct PauseOverlay: View {
     var body: some View {
         ZStack {
             Color.black.opacity(0.72).ignoresSafeArea()
-            HStack(alignment: .center, spacing: 40) {
+            FitHeight { HStack(alignment: .center, spacing: 40) {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("\(session.level.id) \(session.level.name.uppercased()) · \(formatTime(session.clock))")
                         .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.textSecondary)
@@ -388,7 +419,11 @@ struct PauseOverlay: View {
                 }
                 .frame(width: 330)
             }
-            .padding(.horizontal, 56)
+            .frame(maxHeight: .infinity)
+            }
+            .padding(.horizontal, FFLayout.side)
+            .padding(.top, 72)   // below the HUD, clear of the swap portrait (R2-14)
+            .padding(.bottom, 12)
         }
     }
 }
@@ -423,35 +458,41 @@ struct MenuRow: View {
 struct CoachPointers: View {
     @ObservedObject var session: GameSession
     let step: CoachStep
-    let layout: ControlLayout
-    let leftHanded: Bool
+    let geometry: ControlGeometry
+    /// Centre and size of the swap portrait in the HUD.
+    let swapCenter: CGPoint
 
     var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width, h = geo.size.height
-            ZStack {
-                pointer("Drag here to move", active: step == .move)
-                    .position(x: leftHanded ? w - 150 : 150, y: h - 150)
-                pointer("Tap to jump", active: step == .jump)
-                    .position(x: (leftHanded ? 1 - layout.jump.x : layout.jump.x) * w, y: layout.jump.y * h - 70 * layout.scale)
-                pointer("Power: \(session.activeHero.powerName)", active: step == .freeze || step == .melt)
-                    .position(x: (leftHanded ? 1 - layout.power.x : layout.power.x) * w - 30, y: layout.power.y * h - 60 * layout.scale)
-                pointer("Swap", active: step == .swap || step == .cross)
-                    .position(x: w - 70, y: 96)
-            }
+        ZStack {
+            // Each label sits just above (or below) its control with an arrow pointing at it (R2-5).
+            pointer("Drag here to move", active: step == .move, arrowDown: true)
+                .position(x: geometry.stickRest.x, y: geometry.stickRest.y - geometry.stickSize / 2 - 24)
+            pointer("Tap to jump", active: step == .jump, arrowDown: true)
+                .position(x: min(geometry.jump.x, geometry.power.x + geometry.powerSize + 30), y: geometry.jump.y - geometry.jumpSize / 2 - 24)
+            pointer("Power: \(session.activeHero.powerName)", active: step == .freeze || step == .melt, arrowDown: true)
+                .position(x: geometry.power.x, y: geometry.power.y - geometry.powerSize / 2 - 24)
+            pointer("Swap", active: step == .swap || step == .cross, arrowDown: false)
+                .position(x: swapCenter.x, y: swapCenter.y + 28 + 30)
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
     }
 
-    private func pointer(_ text: String, active: Bool) -> some View {
-        Text(text)
-            .font(FFFont.body(13, weight: .bold))
-            .foregroundStyle(active ? FFColor.midnight : FFColor.snow)
-            .padding(.horizontal, 10).padding(.vertical, 5)
-            .background(Capsule().fill(active ? FFColor.gold : Color.black.opacity(0.6)))
-            .fixedSize()
-            .scaleEffect(active ? 1.06 : 1)
+    private func pointer(_ text: String, active: Bool, arrowDown: Bool) -> some View {
+        let fill = active ? FFColor.gold : Color.black.opacity(0.7)
+        let arrow = Image(systemName: arrowDown ? "arrowtriangle.down.fill" : "arrowtriangle.up.fill")
+            .font(.system(size: 12)).foregroundStyle(fill)
+        return VStack(spacing: -2) {
+            if !arrowDown { arrow }
+            Text(text)
+                .font(FFFont.body(13, weight: .bold))
+                .foregroundStyle(active ? FFColor.midnight : FFColor.snow)
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(Capsule().fill(fill))
+                .fixedSize()
+            if arrowDown { arrow }
+        }
+        .scaleEffect(active ? 1.06 : 1)
     }
 }
 

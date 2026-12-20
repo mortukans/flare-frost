@@ -186,7 +186,8 @@ struct IconButton: View {
 struct ScreenTitle: View {
     let text: String
     var body: some View {
-        Text(text).font(FFFont.display(28)).foregroundStyle(FFColor.snow)
+        Text(text).font(FFFont.display(28)).foregroundStyle(FFColor.snow).oneLine(0.8)
+            .accessibilityIdentifier("screen.title")
     }
 }
 
@@ -233,7 +234,11 @@ struct SkinnedHero: View {
     var height: CGFloat = 60
     var body: some View {
         HeroImage(hero: skin.hero, height: height)
+            .grayscale(skin.recolor ? 1 : 0)
+            .brightness(skin.recolor ? 0.28 : 0)   // light core (#FFE7A3) after the multiply below
             .colorMultiply(skin.tint == .clear ? .white : skin.tint)
+            .shadow(color: skin.outline ? Color.white.opacity(0.55) : .clear, radius: skin.outline ? 1.2 : 0)
+            .shadow(color: skin.outline ? Color.white.opacity(0.35) : .clear, radius: skin.outline ? 2.5 : 0)
             .shadow(color: skin.glow ? skin.tint.opacity(0.9) : .clear, radius: skin.glow ? height * 0.12 : 0)
             .overlay(alignment: .top) {
                 if let o = skin.overlay {
@@ -244,4 +249,51 @@ struct SkinnedHero: View {
                 }
             }
     }
+}
+
+// MARK: - Never taller than the screen (designer review R2-2)
+
+/// Shows the content as laid out when it fits the height it is given. When it does not (iPhone SE,
+/// large text), it is scaled down as a whole instead of pushing the header out of the safe area.
+struct FitHeight<Content: View>: View {
+    var alignment: Alignment = .center
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            content
+            ScaledDown(alignment: alignment) { content }
+        }
+    }
+
+    private struct ScaledDown<C: View>: View {
+        let alignment: Alignment
+        @ViewBuilder var content: C
+        @State private var natural: CGSize = .zero
+
+        var body: some View {
+            GeometryReader { geo in
+                let s = natural.height > 0 ? min(1, geo.size.height / natural.height) : 1
+                content
+                    .frame(width: geo.size.width / s)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .background(GeometryReader { g in Color.clear.preference(key: NaturalSize.self, value: g.size) })
+                    .scaleEffect(s, anchor: .top)
+                    .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+            }
+            .onPreferenceChange(NaturalSize.self) { natural = $0 }
+        }
+    }
+}
+
+private struct NaturalSize: PreferenceKey {
+    static var defaultValue: CGSize = .zero
+    static func reduce(value: inout CGSize, nextValue: () -> CGSize) { value = nextValue() }
+}
+
+/// Screen-size switches for the shortest phones (iPhone SE: 667 x 375 in landscape, no safe-area margins).
+enum FFLayout {
+    static var isSmall: Bool { let b = UIScreen.main.bounds; return max(b.width, b.height) < 700 }
+    /// Side margin of list screens. Phones with a notch already get the safe-area inset on top of this.
+    static var side: CGFloat { isSmall ? 24 : 56 }
 }

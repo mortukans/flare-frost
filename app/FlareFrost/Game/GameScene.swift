@@ -31,6 +31,8 @@ final class GameScene: SKScene {
     /// Space (in view points) kept clear around the level: the HUD on top, safe-area insets at the sides.
     /// The level is scaled to fit inside what is left (designer review G3, G8).
     var fitInsets: UIEdgeInsets = .zero { didSet { if fitInsets != oldValue { layoutRoot() } } }
+    /// Off in the button layout editor, where there is no player to label (review R2-8).
+    var showsTags = true
 
     init(world: GameWorld) {
         self.world = world
@@ -99,15 +101,21 @@ final class GameScene: SKScene {
 
     private func build() {
         backgroundColor = UIColor(world.level.world == 2 ? Color(hex: "#070F1A") : Color(hex: "#100B09"))
-        let floor = SKSpriteNode(color: UIColor(world.level.world == 2 ? Color(hex: "#0A1626") : Color(hex: "#181210")), size: world.size)
+        let ts = world.ts
+        // The floor colour and the faint grid run on past the level edges, under the safe-area bars
+        // and the HUD, so the level is not boxed in (review R2-12). Nothing interactive is out there.
+        let m = ts * 12
+        let floor = SKSpriteNode(color: UIColor(world.level.world == 2 ? Color(hex: "#0A1626") : Color(hex: "#181210")),
+                                 size: CGSize(width: world.size.width + 2 * m, height: world.size.height + 2 * m))
         floor.anchorPoint = .zero
+        floor.position = CGPoint(x: -m, y: -m)
         floor.zPosition = -11
         root.addChild(floor)
-        let ts = world.ts
         // Faint tile grid, as in the gameplay screens.
         let grid = CGMutablePath()
-        for c in 0...world.cols { grid.move(to: CGPoint(x: CGFloat(c) * ts, y: 0)); grid.addLine(to: CGPoint(x: CGFloat(c) * ts, y: world.size.height)) }
-        for r in 0...world.rows { grid.move(to: CGPoint(x: 0, y: CGFloat(r) * ts)); grid.addLine(to: CGPoint(x: world.size.width, y: CGFloat(r) * ts)) }
+        let extra = 12
+        for c in -extra...(world.cols + extra) { grid.move(to: CGPoint(x: CGFloat(c) * ts, y: -m)); grid.addLine(to: CGPoint(x: CGFloat(c) * ts, y: world.size.height + m)) }
+        for r in -extra...(world.rows + extra) { grid.move(to: CGPoint(x: -m, y: CGFloat(r) * ts)); grid.addLine(to: CGPoint(x: world.size.width + m, y: CGFloat(r) * ts)) }
         let gridNode = SKShapeNode(path: grid)
         gridNode.strokeColor = UIColor.white.withAlphaComponent(0.035)
         gridNode.lineWidth = 1
@@ -440,7 +448,9 @@ final class GameScene: SKScene {
             ringNodes[h]?.position = CGPoint(x: b.pos.x, y: b.pos.y + 23)
             ringNodes[h]?.isHidden = !(solo ? h == active : !(b.remote))
             if let tag = tagNodes[h] {
-                if let emote = session?.bubble(for: h) {
+                if !showsTags {
+                    tag.isHidden = true
+                } else if let emote = session?.bubble(for: h) {
                     tag.text = emote
                     tag.fontColor = UIColor(FFColor.snow)
                     tag.isHidden = false

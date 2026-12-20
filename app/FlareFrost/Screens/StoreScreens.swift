@@ -30,7 +30,8 @@ struct PaywallView: View {
                     ForEach(["No ads for you and your partner", "Unlimited hints", "2 Pro-only skins", "Pro badge in every lobby", "Storm Peaks world (coming soon)"], id: \.self) { b in
                         HStack(spacing: 12) {
                             Image(systemName: "checkmark").font(.system(size: 15, weight: .heavy)).foregroundStyle(FFColor.success)
-                            Text(b).font(FFFont.body(15)).foregroundStyle(FFColor.snow).oneLine(0.8)
+                            Text(b).font(FFFont.body(15)).foregroundStyle(FFColor.snow)
+                                .lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
@@ -55,11 +56,11 @@ struct PaywallView: View {
                     }
                     .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.textSecondary).underline()
                 }
-                .frame(width: 300)
+                .frame(width: FFLayout.isSmall ? 260 : 300)
                 .padding(.top, 34)
             }
-            .padding(.leading, 56)
-            .padding(.trailing, 70)
+            .padding(.leading, FFLayout.side)
+            .padding(.trailing, FFLayout.isSmall ? 56 : 70)
             .padding(.top, 16)
             IconButton(systemName: "xmark", label: "Close") { app.pop() }
                 .padding(.trailing, 20).padding(.top, 12)
@@ -171,7 +172,7 @@ struct ShopSkinsView: View {
             }
             if let m = store.message { Text(m).font(FFFont.body(13)).foregroundStyle(FFColor.gold) }
         }
-        .padding(.horizontal, 56)
+        .padding(.horizontal, FFLayout.side)
         .padding(.vertical, 16)
         .background(FFColor.midnight.ignoresSafeArea())
     }
@@ -262,18 +263,18 @@ struct ShopPacksView: View {
                     Text(save.data.coins.formatted()).font(FFFont.display(18)).foregroundStyle(FFColor.snow)
                 }
             }
-            HStack(spacing: 16) {
-                VStack(alignment: .leading, spacing: 10) {
+            FitHeight { HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 8) {
                     Text("LEVEL PACK").font(FFFont.body(12, weight: .bold)).tracking(1.5).foregroundStyle(FFColor.gold)
-                    Image(systemName: "cloud.bolt.fill").font(.system(size: 44)).foregroundStyle(FFColor.gold)
+                    Image(systemName: "cloud.bolt.fill").font(.system(size: 34)).foregroundStyle(FFColor.gold)
                     Text("Storm Peaks").font(FFFont.display(28)).foregroundStyle(FFColor.snow)
                     Text("15 levels of wind and falling platforms. Coming in an update, free with Pro.").font(FFFont.body(14)).foregroundStyle(FFColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer()
+                    Spacer(minLength: 4)
                     if store.isPro || store.ownedPacks.contains(StoreService.levelPack) {
                         Text("Yours").font(FFFont.display(18)).foregroundStyle(FFColor.success)
                     } else {
-                        VStack(spacing: 10) {
+                        HStack(spacing: 10) {
                             Button("Buy \(store.price(StoreService.levelPack) ?? "€2.99")") { Task { _ = await store.buy(StoreService.levelPack) } }
                                 .buttonStyle(FFButtonStyle(height: 48))
                             Button("Free with Pro") { app.push(.paywall) }
@@ -310,9 +311,9 @@ struct ShopPacksView: View {
                     if let m = store.message { Text(m).font(FFFont.body(13)).foregroundStyle(FFColor.gold) }
                 }
                 .frame(width: 380)
-            }
+            } }
         }
-        .padding(.horizontal, 56)
+        .padding(.horizontal, FFLayout.side)
         .padding(.vertical, 16)
         .background(FFColor.midnight.ignoresSafeArea())
     }

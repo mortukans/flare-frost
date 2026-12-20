@@ -3,6 +3,7 @@ import XCTest
 /// Saves a real simulator screenshot (attachment + file in SCREENSHOT_DIR on CI).
 enum Shot {
     static func save(_ app: XCUIApplication, _ name: String) {
+        checkHeaderOnScreen(app, name)
         let png = XCUIScreen.main.screenshot().pngRepresentation
         let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
         attachment.name = name
@@ -11,6 +12,22 @@ enum Shot {
         guard let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"], !dir.isEmpty else { return }
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+    }
+}
+
+extension Shot {
+    /// Designer review R2-2: a screen's back button, title and top line must stay inside the screen
+    /// (content taller than the phone used to push them off the top).
+    static func checkHeaderOnScreen(_ app: XCUIApplication, _ name: String) {
+        let win = app.windows.firstMatch.frame
+        guard win.height > 0 else { return }
+        for id in ["back", "screen.title", "results.top", "paywall.close"] {
+            let e = app.descendants(matching: .any).matching(identifier: id).firstMatch
+            guard e.exists else { continue }
+            let f = e.frame
+            XCTAssertTrue(f.minY >= win.minY - 0.5 && f.maxY <= win.maxY + 0.5,
+                          "\(name): '\(id)' is outside the screen (\(f) in \(win))")
+        }
     }
 }
 
@@ -101,6 +118,9 @@ final class ScreensUITests: XCTestCase {
             app.terminate()
         }
     }
+
+    /// Level 1-1 on its own, for the Pro Max and iPad passes (R2-1).
+    func test31_LevelOne() { Shot.save(open("game", ["-level", "1-1"], wait: 2.2), "L1-1_level") }
 
     /// Real play: from Home into the first level and back via pause.
     func test40_JourneyHomeToLevelAndBack() {

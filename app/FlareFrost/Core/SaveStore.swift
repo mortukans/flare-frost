@@ -24,13 +24,18 @@ struct Skin: Identifiable, Hashable {
     /// One simple overlay so skins differ in more than colour (review answer 3). SF Symbol name.
     var overlay: String? = nil
     var glow: Bool = false
+    /// Repaint the hero in the tint (grey first, then the colour) instead of multiplying the orange: the
+    /// only way to get a true gold (review R2-11).
+    var recolor: Bool = false
+    /// A light rim so a dark skin reads on a dark card (review R2-11).
+    var outline: Bool = false
 
     /// Tinted copies of the base heroes until the artist draws them. Each differs in colour and brightness.
     static let all: [Skin] = [
         Skin(id: "flare.classic", hero: .flare, name: "Ember", tint: .clear, price: 0, pack: nil, proOnly: false),
-        Skin(id: "flare.lavaknight", hero: .flare, name: "Lava Knight", tint: Color(hex: "#7A1212"), price: nil, pack: "skins.knightqueen", proOnly: false, overlay: "shield.lefthalf.filled"),
+        Skin(id: "flare.lavaknight", hero: .flare, name: "Lava Knight", tint: Color(hex: "#B83A2C"), price: nil, pack: "skins.knightqueen", proOnly: false, overlay: "shield.lefthalf.filled", outline: true),
         Skin(id: "flare.neon", hero: .flare, name: "Neon Flare", tint: Color(hex: "#FF4FF0"), price: 600, pack: nil, proOnly: false, glow: true),
-        Skin(id: "flare.gold", hero: .flare, name: "Golden Ember", tint: Color(hex: "#FFE14A"), price: nil, pack: nil, proOnly: true, overlay: "crown.fill"),
+        Skin(id: "flare.gold", hero: .flare, name: "Golden Ember", tint: Color(hex: "#FFB23F"), price: nil, pack: nil, proOnly: true, overlay: "crown.fill", recolor: true),
         Skin(id: "flare.pixel", hero: .flare, name: "Pixel Ember", tint: Color(hex: "#B8743A"), price: 400, pack: nil, proOnly: false, overlay: "square.grid.3x3.fill"),
         Skin(id: "frost.classic", hero: .frost, name: "Crystal", tint: .clear, price: 0, pack: nil, proOnly: false),
         Skin(id: "frost.icequeen", hero: .frost, name: "Ice Queen", tint: Color(hex: "#F4FBFF"), price: nil, pack: "skins.knightqueen", proOnly: false, overlay: "crown"),

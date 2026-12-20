@@ -20,8 +20,8 @@
   ".....................####.",
   "....................#####.",
   "....................#####.",
-  "#########WWWWW############",
-  "#########WWWWW############"
+  "##########WWWW############",
+  "##########WWWW############"
  ],
  "spawns": {
   "flare": {
@@ -29,7 +29,7 @@
    "y": 9
   },
   "frost": {
-   "x": 6,
+   "x": 7,
    "y": 9
   }
  },
@@ -69,7 +69,7 @@
   {
    "id": "block1",
    "type": "pushBlock",
-   "x": 7,
+   "x": 9,
    "y": 9
   },
   {
@@ -91,7 +91,7 @@
   }
  ],
  "hints": [
-  "Push the block to the edge of the water first.",
+  "The block waits at the edge of the water.",
   "Freeze the water, then push the block across onto the plate before the ice melts.",
   "Climb the step and let Flare melt the ice in front of Frost's door."
  ]

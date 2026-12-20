@@ -47,12 +47,14 @@ struct HomeView: View {
             // Floor band with both heroes standing on it (design 03).
             VStack(spacing: 0) {
                 Spacer()
-                HStack(alignment: .bottom, spacing: 46) {
-                    HeroImage(hero: .flare, height: 150)
-                    HeroImage(hero: .frost, height: 140)
+                // On short phones the heroes are smaller and further left so they never sit under the
+                // buttons on the right (R2-4).
+                HStack(alignment: .bottom, spacing: FFLayout.isSmall ? 22 : 46) {
+                    HeroImage(hero: .flare, height: FFLayout.isSmall ? 108 : 150)
+                    HeroImage(hero: .frost, height: FFLayout.isSmall ? 100 : 140)
                     Spacer()
                 }
-                .padding(.leading, 150)
+                .padding(.leading, FFLayout.isSmall ? 96 : 150)
                 Rectangle().fill(Color(hex: "#120C18")).frame(height: 30)
                     .overlay(alignment: .top) { Rectangle().fill(FFColor.stoneEdge.opacity(0.6)).frame(height: 2) }
             }
@@ -64,8 +66,11 @@ struct HomeView: View {
                             Text(String(match.playerName.prefix(1)).uppercased())
                                 .font(FFFont.display(20)).foregroundStyle(FFColor.warmBackground)
                                 .frame(width: 36, height: 36).background(Circle().fill(FFColor.ember))
-                            Text(match.playerName).font(FFFont.name(17)).foregroundStyle(FFColor.snow).lineLimit(1).fixedSize()
+                            // Name and stars on one line: the name may shrink or truncate, the stars never (R2-4).
+                            Text(match.playerName).font(FFFont.name(17)).foregroundStyle(FFColor.snow)
+                                .lineLimit(1).minimumScaleFactor(0.8).truncationMode(.tail)
                             Text("★ \(save.totalStars)").font(FFFont.display(17)).foregroundStyle(FFColor.gold)
+                                .fixedSize().layoutPriority(1)
                         }
                         .padding(.leading, 6).padding(.trailing, 16).frame(height: 48)
                         .background(Capsule().fill(Color.black.opacity(0.35)))
@@ -105,9 +110,9 @@ struct HomeView: View {
                         .accessibilityIdentifier("home.online")
                     dailyCard
                 }
-                .frame(width: 330)
+                .frame(width: FFLayout.isSmall ? 300 : 330)
             }
-            .padding(.horizontal, 56)
+            .padding(.horizontal, FFLayout.side)
             .padding(.vertical, 16)
         }
     }
@@ -130,9 +135,10 @@ struct HomeView: View {
             HStack(spacing: 12) {
                 Image(systemName: "calendar").font(.system(size: 20, weight: .semibold)).foregroundStyle(FFColor.gold)
                     .frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: "#3A2A10")))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Daily challenge · \(level?.name ?? "")").font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.snow)
-                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                // Label, level name, time: three lines, no break after the dot (R2-10).
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("DAILY CHALLENGE").font(FFFont.body(11, weight: .bold)).tracking(1.2).foregroundStyle(FFColor.gold).oneLine()
+                    Text(level?.name ?? "").font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.snow).oneLine(0.85)
                     Text(best.map { "Your best today \(formatTime($0)) · \(hoursLeft) h left" } ?? "New level today · \(hoursLeft) h left")
                         .font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary).lineLimit(1)
                 }
@@ -211,7 +217,7 @@ struct WorldMapView: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .padding(.horizontal, 56)
+        .padding(.horizontal, FFLayout.side)
         .padding(.vertical, 16)
         .background(FFColor.midnight.ignoresSafeArea())
     }
@@ -317,7 +323,7 @@ struct LevelSelectView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 56)
+        .padding(.horizontal, FFLayout.side)
         .padding(.vertical, 16)
         .background(LinearGradient(colors: [Color(hex: "#0C1A30"), FFColor.midnight], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
     }
@@ -397,9 +403,11 @@ struct ResultsView: View {
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
             .padding(.bottom, 16)
-            VStack(spacing: 14) {
+            FitHeight { VStack(spacing: 12) {
                 Text("\(result.levelId) \(result.levelName.uppercased())\(result.partnerName.map { " · WITH \($0.uppercased())" } ?? "")")
                     .font(FFFont.body(15, weight: .semibold)).tracking(1.5).foregroundStyle(FFColor.textSecondary)
+                    .oneLine()
+                    .accessibilityIdentifier("results.top")
                 Text(result.time == 0 ? "Level skipped" : "Level complete!").font(FFFont.display(46)).foregroundStyle(FFColor.snow)
                 let earned = result.starFlags.filter { $0 }.count
                 HStack(alignment: .bottom, spacing: 18) {
@@ -458,7 +466,9 @@ struct ResultsView: View {
                         .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.textSecondary).underline()
                 }
             }
-            .padding(.horizontal, 150)
+            .padding(.horizontal, 120)
+            }
+            .padding(.vertical, 12)
         }
         .onAppear { shown = true }
     }

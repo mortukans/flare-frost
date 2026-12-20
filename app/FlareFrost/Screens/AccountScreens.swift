@@ -72,7 +72,7 @@ struct DailyView: View {
                 .background(RoundedRectangle(cornerRadius: 22).fill(FFColor.stone))
             }
         }
-        .padding(.horizontal, 56)
+        .padding(.horizontal, FFLayout.side)
         .padding(.vertical, 16)
         .background(FFColor.midnight.ignoresSafeArea())
     }
@@ -161,7 +161,7 @@ struct ProfileView: View {
                 }
             }
         }
-        .padding(.horizontal, 56)
+        .padding(.horizontal, FFLayout.side)
         .padding(.vertical, 16)
         .background(FFColor.midnight.ignoresSafeArea())
     }
@@ -176,15 +176,21 @@ struct ProfileView: View {
         .background(RoundedRectangle(cornerRadius: 16).fill(FFColor.stone))
     }
 
+    /// 4 x 2 grid of tiles: icon on top, the full name on up to 2 lines under it (design 24, R2-7).
     private func badge(_ icon: String, _ title: String, _ got: Bool) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: icon).font(.system(size: 15)).foregroundStyle(got ? FFColor.gold : FFColor.stoneEdge)
-                .frame(width: 32, height: 32).background(Circle().fill(got ? Color(hex: "#2A1E0A") : FFColor.locked))
+        VStack(spacing: 6) {
+            Image(systemName: icon).font(.system(size: 16)).foregroundStyle(got ? FFColor.gold : FFColor.stoneEdge)
+                .frame(width: 36, height: 36).background(Circle().fill(got ? Color(hex: "#2A1E0A") : FFColor.locked))
             Text(title).font(FFFont.body(12, weight: .semibold)).foregroundStyle(got ? FFColor.snow : FFColor.textSecondary)
-                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+                .multilineTextAlignment(.center)
+                .lineLimit(2).minimumScaleFactor(0.85)
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .padding(.horizontal, 4).padding(.vertical, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color.black.opacity(0.2)))
         .opacity(got ? 1 : 0.55)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -202,6 +208,7 @@ struct SettingsView: View {
                 Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""))")
                     .font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary)
             }
+            ScrollView(.vertical, showsIndicators: false) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(spacing: 6) {
                     section("Sound and feel")
@@ -233,7 +240,7 @@ struct SettingsView: View {
                             Text("Act as Pro").font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.snow).oneLine()
                         }
                         .tint(FFColor.gold)
-                        .padding(.horizontal, 14).frame(minHeight: 42)
+                        .padding(.horizontal, 14).padding(.vertical, 4).frame(minHeight: 42)
                         .background(RoundedRectangle(cornerRadius: 14).fill(FFColor.stone))
                         row("Replay tutorial", icon: "graduationcap") {
                             if let l = Catalog.shared.level("1-1") { app.play(l, mode: .tutorial) }
@@ -241,9 +248,12 @@ struct SettingsView: View {
                     }
                 }
             }
-            Spacer(minLength: 0)
+            .padding(.bottom, 12)
+            }
+            // Fade at the bottom edge so the scroll reads on short phones (R2-3).
+            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.9), .init(color: .black.opacity(0.2), location: 1)], startPoint: .top, endPoint: .bottom))
         }
-        .padding(.horizontal, 56)
+        .padding(.horizontal, FFLayout.side)
         .padding(.vertical, 12)
         .background(FFColor.midnight.ignoresSafeArea())
     }
@@ -256,12 +266,16 @@ struct SettingsView: View {
     private func toggle(_ title: String, _ key: WritableKeyPath<SettingsData, Bool>, note: String? = nil) -> some View {
         Toggle(isOn: Binding(get: { save.settings[keyPath: key] }, set: { v in save.update { $0.settings[keyPath: key] = v } })) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.snow).oneLine()
-                if let note { Text(note).font(FFFont.body(11)).foregroundStyle(FFColor.textSecondary).oneLine() }
+                Text(title).font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.snow)
+                    .lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
+                if let note {
+                    Text(note).font(FFFont.body(11)).foregroundStyle(FFColor.textSecondary)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .tint(FFColor.success)
-        .padding(.horizontal, 14).frame(minHeight: 42)
+        .padding(.horizontal, 14).padding(.vertical, 4).frame(minHeight: 42)
         .background(RoundedRectangle(cornerRadius: 14).fill(FFColor.stone))
     }
 
@@ -269,11 +283,12 @@ struct SettingsView: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: icon).frame(width: 20).foregroundStyle(FFColor.frost)
-                Text(title).font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.snow).oneLine()
+                Text(title).font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.snow)
+                    .lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").foregroundStyle(FFColor.textSecondary)
             }
-            .padding(.horizontal, 14).frame(minHeight: 42)
+            .padding(.horizontal, 14).padding(.vertical, 4).frame(minHeight: 42)
             .background(RoundedRectangle(cornerRadius: 14).fill(FFColor.stone))
         }
         .buttonStyle(.plain)
@@ -291,52 +306,90 @@ struct LayoutEditorView: View {
     @EnvironmentObject var app: AppModel
     @EnvironmentObject var save: SaveStore
     @State private var layout = ControlLayout.standard
-    /// The first level, drawn dimmed behind the controls so players see what the buttons cover (review S26).
-    @State private var scene: GameScene? = Catalog.shared.level("1-1").map { GameScene(world: GameWorld(level: $0)) }
+    /// Level 1-1 drawn exactly as in play (same scale and offsets, under the HUD), dimmed, with no
+    /// hero tags, so a button lands against the level where it will in a game (review S26, R2-8).
+    @State private var scene: GameScene? = Catalog.shared.level("1-1").map {
+        let s = GameScene(world: GameWorld(level: $0))
+        s.showsTags = false
+        return s
+    }
 
     var body: some View {
         GeometryReader { geo in
-            let w = geo.size.width, h = geo.size.height
-            let bar: CGFloat = 64
+            let safe = GameScreen.safe(geo)
+            let screen = GameScreen.screenSize(geo)
+            let frame = LevelFrame.make(screen: screen, fit: LevelFrame.insets(safe: safe), cols: 26, rows: 12)
+            let g = ControlGeometry.make(screen: screen, level: frame, layout: layout, leftHanded: false)
+            let w = screen.width, h = screen.height
             ZStack {
-                Color(hex: "#100B09").ignoresSafeArea()
+                Color(hex: "#100B09")
                 if let scene {
-                    SpriteView(scene: scene).ignoresSafeArea().opacity(0.45).allowsHitTesting(false)
-                        .onAppear { scene.fitInsets = UIEdgeInsets(top: 62, left: max(geo.safeAreaInsets.leading, 8), bottom: 4, right: max(geo.safeAreaInsets.trailing, 8)) }
+                    SpriteView(scene: scene).opacity(0.45).allowsHitTesting(false)
+                        .onAppear { scene.fitInsets = LevelFrame.insets(safe: safe) }
                 }
                 Rectangle().fill(FFColor.glacier.opacity(0.10))
                     .overlay(Rectangle().stroke(FFColor.glacier, style: StrokeStyle(lineWidth: 2, dash: [8, 6])))
                     .overlay(alignment: .bottomLeading) {
-                        Text("Move area").font(FFFont.body(14, weight: .semibold)).foregroundStyle(FFColor.frost).padding(12)
+                        Text("Move area").font(FFFont.body(14, weight: .semibold)).foregroundStyle(FFColor.frost)
+                            .padding(.leading, safe.left + 12).padding(.bottom, 12)
                     }
-                    .frame(width: w * layout.moveAreaWidth, height: h - bar - 8)
-                    .position(x: w * layout.moveAreaWidth / 2, y: bar + 8 + (h - bar - 8) / 2)
-                draggable(title: "Power", size: 76, point: $layout.power, w: w, h: h, minY: bar)
-                draggable(title: "Jump", size: 96, point: $layout.jump, w: w, h: h, minY: bar)
-                // Slim top bar.
-                HStack(spacing: 12) {
-                    Text("Drag the buttons").font(FFFont.display(18)).foregroundStyle(FFColor.snow).oneLine()
-                    Text("Size").font(FFFont.body(13, weight: .semibold)).foregroundStyle(FFColor.textSecondary)
-                    Slider(value: $layout.scale, in: 0.8...1.3).tint(FFColor.gold).frame(width: 130)
-                    Text("Move area").font(FFFont.body(13, weight: .semibold)).foregroundStyle(FFColor.textSecondary).fixedSize()
-                    Slider(value: $layout.moveAreaWidth, in: 0.35...0.6).tint(FFColor.glacier).frame(width: 110)
-                    Button("Reset") { layout = .standard }.buttonStyle(FFButtonStyle(fill: FFColor.stoneLight, edge: FFColor.stone, height: 40)).frame(width: 90)
-                    Button("Done") { save.update { $0.settings.layout = layout }; app.pop() }.buttonStyle(FFButtonStyle(height: 40)).frame(width: 90)
-                        .accessibilityIdentifier("layout.done")
-                }
-                .padding(.horizontal, 16)
-                .frame(width: w, height: bar)
-                .background(Color.black.opacity(0.85))
-                .position(x: w / 2, y: bar / 2)
+                    .frame(width: w * layout.moveAreaWidth, height: h - frame.rect.minY)
+                    .position(x: w * layout.moveAreaWidth / 2, y: frame.rect.minY + (h - frame.rect.minY) / 2)
+                dimmedHUD(safe: safe, width: w)
+                draggable(title: "Power", center: g.power, size: g.powerSize, geometry: g, w: w, h: h, minY: frame.rect.minY, isJump: false)
+                draggable(title: "Jump", center: g.jump, size: g.jumpSize, geometry: g, w: w, h: h, minY: frame.rect.minY, isJump: true)
+                toolbar
+                    .position(x: w / 2, y: frame.rect.minY + 34)
             }
+            .frame(width: w, height: h)
+            .ignoresSafeArea()
         }
-        .ignoresSafeArea()
         .onAppear { layout = save.settings.layout }
     }
 
-    private func draggable(title: String, size: CGFloat, point: Binding<CGPoint>, w: CGFloat, h: CGFloat, minY: CGFloat) -> some View {
-        let s = size * layout.scale
-        return Text(title).font(FFFont.display(17)).foregroundStyle(FFColor.snow)
+    /// The gameplay HUD, dimmed, so the whole screen is in the picture.
+    private func dimmedHUD(safe: UIEdgeInsets, width: CGFloat) -> some View {
+        VStack {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "pause.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(FFColor.snow)
+                    .frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 14).fill(Color.black.opacity(0.55)))
+                Chip(fill: Color.black.opacity(0.55)) {
+                    Text("1-1 First Steps").font(FFFont.display(17)).foregroundStyle(FFColor.snow).oneLine()
+                    Text("0:00").font(FFFont.display(17)).foregroundStyle(FFColor.gold)
+                }
+                Spacer()
+                RoundedRectangle(cornerRadius: 14).fill(FFColor.coldBackground)
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(FFColor.frost, lineWidth: 3))
+                    .overlay(HeroImage(hero: .frost, height: 38))
+                    .frame(width: 56, height: 56)
+            }
+            .padding(.leading, safe.left + 20).padding(.trailing, safe.right + 20)
+            .padding(.top, safe.top + 8)
+            Spacer()
+        }
+        .opacity(0.35)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var toolbar: some View {
+        HStack(spacing: 12) {
+            Text("Drag the buttons").font(FFFont.display(18)).foregroundStyle(FFColor.snow).oneLine()
+            Text("Size").font(FFFont.body(13, weight: .semibold)).foregroundStyle(FFColor.textSecondary).fixedSize()
+            Slider(value: $layout.scale, in: 0.8...1.3).tint(FFColor.gold).frame(width: 110)
+            Text("Move area").font(FFFont.body(13, weight: .semibold)).foregroundStyle(FFColor.textSecondary).fixedSize()
+            Slider(value: $layout.moveAreaWidth, in: 0.35...0.6).tint(FFColor.glacier).frame(width: 90)
+            Button("Reset") { layout = .standard }.buttonStyle(FFButtonStyle(fill: FFColor.stoneLight, edge: FFColor.stone, height: 40)).frame(width: 84)
+            Button("Done") { save.update { $0.settings.layout = layout }; app.pop() }.buttonStyle(FFButtonStyle(height: 40)).frame(width: 84)
+                .accessibilityIdentifier("layout.done")
+        }
+        .padding(.horizontal, 14).padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.black.opacity(0.85)))
+        .fixedSize()
+    }
+
+    private func draggable(title: String, center: CGPoint, size s: CGFloat, geometry g: ControlGeometry, w: CGFloat, h: CGFloat, minY: CGFloat, isJump: Bool) -> some View {
+        Text(title).font(FFFont.display(17)).foregroundStyle(FFColor.snow)
             .frame(width: s, height: s)
             .background(Circle().fill(Color.black.opacity(0.55)))
             .overlay(Circle().stroke(FFColor.gold, style: StrokeStyle(lineWidth: 3, dash: [6, 4])))
@@ -344,10 +397,17 @@ struct LayoutEditorView: View {
                 Circle().fill(FFColor.gold).frame(width: 14, height: 14).overlay(Circle().stroke(FFColor.midnight, lineWidth: 2))
                     .accessibilityHidden(true)
             }
-            .position(x: point.wrappedValue.x * w, y: point.wrappedValue.y * h)
+            .position(center)
             .gesture(DragGesture().onChanged { v in
+                if !layout.isCustom {
+                    // First drag: keep both buttons where they are drawn now, then move this one.
+                    layout.jump = CGPoint(x: g.jump.x / w, y: g.jump.y / h)
+                    layout.power = CGPoint(x: g.power.x / w, y: g.power.y / h)
+                    layout.scale = min(1.3, max(0.8, g.jumpSize / ControlGeometry.baseJump))
+                }
                 let minFrac = (minY + s / 2) / h
-                point.wrappedValue = CGPoint(x: min(0.97, max(0.03, v.location.x / w)), y: min(0.95, max(minFrac, v.location.y / h)))
+                let p = CGPoint(x: min(0.97, max(0.03, v.location.x / w)), y: min(0.95, max(minFrac, v.location.y / h)))
+                if isJump { layout.jump = p } else { layout.power = p }
             })
             .accessibilityLabel("\(title) button position")
     }

@@ -29,7 +29,7 @@ struct OnlineHubView: View {
             }
             HStack(alignment: .top, spacing: 14) {
                 card(icon: "person.badge.plus", iconTint: FFColor.ember, iconBg: Color(hex: "#3A1A0C"),
-                     title: "Invite a friend", text: "Share a room code or send a Game Center invite.") {
+                     title: "Invite a friend", text: "Share a room code or send an invite.") {
                     VStack(spacing: 8) {
                         Button("Game Center invite") { match.inviteFriend() }
                             .font(FFFont.body(14, weight: .semibold)).foregroundStyle(FFColor.emberText).oneLine()
@@ -49,7 +49,7 @@ struct OnlineHubView: View {
                     }
                 }
                 card(icon: "bolt", iconTint: FFColor.glacier, iconBg: Color(hex: "#0E2E52"), highlight: true,
-                     title: "Quick match", text: "Play with a random partner. Emotes only.") {
+                     title: "Quick match", text: "A random partner. Emotes only.") {
                     VStack(alignment: .leading, spacing: 8) {
                         Menu {
                             ForEach(unlockedWorlds, id: \.self) { w in
@@ -71,7 +71,7 @@ struct OnlineHubView: View {
                 }
             }
         }
-        .padding(.horizontal, 56)
+        .padding(.horizontal, FFLayout.side)
         .padding(.vertical, 16)
         .background(FFColor.midnight.ignoresSafeArea())
         .onAppear {
@@ -96,7 +96,10 @@ struct OnlineHubView: View {
                 }
             }
             Text(title).font(FFFont.display(21)).foregroundStyle(FFColor.snow).oneLine()
-            Text(text).font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+            // On iPhone SE the cards keep title + action only (R2-3).
+            if !FFLayout.isSmall {
+                Text(text).font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+            }
             Spacer(minLength: 0)
             content()
         }
@@ -178,7 +181,7 @@ struct JoinCodeView: View {
                 .buttonStyle(FFButtonStyle(fill: FFColor.stoneLight, edge: FFColor.stone))
                 .frame(width: 240)
         }
-        .padding(.horizontal, 56)
+        .padding(.horizontal, FFLayout.side)
         .padding(.vertical, 16)
         .background(FFColor.midnight.ignoresSafeArea())
         .onChange(of: match.status) { _, s in if s == .lobby { app.replaceTop(.lobby) } }
@@ -200,6 +203,7 @@ struct QuickMatchView: View {
         VStack(spacing: 14) {
             HStack(spacing: 16) {
                 IconButton(systemName: "chevron.left", label: "Back") { match.cancel(); app.pop() }
+                    .accessibilityIdentifier("back")
                 ScreenTitle(text: "Quick match")
                 Spacer()
                 Chip(fill: FFColor.stone) {
@@ -207,7 +211,8 @@ struct QuickMatchView: View {
                     Text(WorldInfo.named(world).name).font(FFFont.body(14, weight: .semibold)).foregroundStyle(FFColor.snow).oneLine()
                 }
             }
-            Spacer()
+            FitHeight { VStack(spacing: 12) {
+            Spacer(minLength: 0)
             ZStack {
                 Circle().stroke(FFColor.stoneEdge, lineWidth: 6).frame(width: 130, height: 130)
                 Circle().trim(from: 0, to: 0.3).stroke(FFColor.glacier, style: StrokeStyle(lineWidth: 6, lineCap: .round))
@@ -216,13 +221,13 @@ struct QuickMatchView: View {
             }
             Text("Finding a partner…").font(FFFont.display(28)).foregroundStyle(FFColor.snow)
             Text("Searching for \(formatTime(Double(elapsed))) · players are paired by the worlds they have unlocked")
-                .font(FFFont.body(15)).foregroundStyle(FFColor.textSecondary)
+                .font(FFFont.body(15)).foregroundStyle(FFColor.textSecondary).multilineTextAlignment(.center)
             if case .failed(let msg) = match.status {
                 Text(msg).font(FFFont.body(15)).foregroundStyle(FFColor.ember)
             }
             Text("Tip: hold anywhere in a level to ping a spot for your partner.")
-                .font(FFFont.body(14)).foregroundStyle(FFColor.gold)
-            Spacer()
+                .font(FFFont.body(14)).foregroundStyle(FFColor.gold).multilineTextAlignment(.center)
+            Spacer(minLength: 8)
             HStack(spacing: 14) {
                 if elapsed >= 45 {
                     Button("Play solo while waiting") {
@@ -234,9 +239,10 @@ struct QuickMatchView: View {
                     .buttonStyle(FFButtonStyle(fill: FFColor.stoneLight, edge: FFColor.stone))
                     .accessibilityIdentifier("quick.cancel")
             }
-            .frame(width: 520)
+            .frame(maxWidth: 520)
+            } }
         }
-        .padding(.horizontal, 56)
+        .padding(.horizontal, FFLayout.side)
         .padding(.vertical, 16)
         .background(FFColor.midnight.ignoresSafeArea())
         .onAppear { withAnimation(.linear(duration: 1.2).repeatForever(autoreverses: false)) { spin = true } }
@@ -259,6 +265,7 @@ struct LobbyView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 16) {
                 IconButton(systemName: "chevron.left", label: "Leave room") { match.leaveRoom(); app.pop() }
+                    .accessibilityIdentifier("back")
                 ScreenTitle(text: "Room lobby")
                 Spacer()
                 if let code = match.roomCode ?? (demo ? "KX7Q2M" : nil) {
@@ -274,16 +281,16 @@ struct LobbyView: View {
                 }
             }
             let partnerName = connected ? (demo ? "Liga" : match.partnerName) : "Waiting for a friend…"
-            HStack(spacing: 14) {
+            FitHeight { HStack(spacing: 14) {
                 playerCard(name: match.playerName, hero: match.localHero, ready: match.isHost ? true : match.guestReady, you: true, host: match.isHost, pro: store.isPro)
                 levelCard(connected: connected, demo: demo)
                 playerCard(name: partnerName, hero: match.localHero.other, ready: match.isHost ? match.guestReady : true,
                            you: false, host: !match.isHost, pro: false, empty: !connected)
-            }
+            } }
             Text(match.isHost ? "You are the host: pick the level and heroes, then start when your partner is ready." : "The host picks the level and starts the game.")
                 .font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary)
         }
-        .padding(.horizontal, 56)
+        .padding(.horizontal, FFLayout.side)
         .padding(.vertical, 16)
         .background(SplitBackground())
     }
@@ -293,6 +300,21 @@ struct LobbyView: View {
             Text("LEVEL").font(FFFont.body(12, weight: .bold)).tracking(1.5).foregroundStyle(FFColor.textSecondary)
             let level = Catalog.shared.level(match.lobbyLevelId)
             Text("\(match.lobbyLevelId) \(level?.name ?? "")").font(FFFont.display(22)).foregroundStyle(FFColor.snow).oneLine()
+            // World, par and best stars fill the card (design 16, R2-13).
+            if let level {
+                Text("\(level.worldName) · par \(formatTime(Double(level.parSeconds)))")
+                    .font(FFFont.body(14)).foregroundStyle(FFColor.textSecondary).oneLine()
+                let best = save.record(level.id).stars
+                HStack(spacing: 4) {
+                    ForEach(0..<3, id: \.self) { i in
+                        Image(systemName: i < best ? "star.fill" : "star").font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(i < best ? FFColor.gold : FFColor.stoneEdge)
+                    }
+                    Text(best == 0 ? "No stars yet" : "Your best").font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary).padding(.leading, 4)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Best \(best) of 3 stars")
+            }
             if match.isHost || demo {
                 Menu {
                     ForEach(Catalog.shared.levels.filter { save.isLevelUnlocked($0) }, id: \.id) { l in
@@ -408,7 +430,7 @@ struct ReportPlayerView: View {
                 .frame(width: 280)
             }
         }
-        .padding(.horizontal, 56)
+        .padding(.horizontal, FFLayout.side)
         .padding(.vertical, 16)
         .background(FFColor.midnight.ignoresSafeArea())
     }

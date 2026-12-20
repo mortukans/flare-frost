@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 @testable import FlareFrost
 
 /// Mechanics checks on the real level files: these run the same simulation the game runs.
@@ -91,6 +92,46 @@ final class GameWorldTests: XCTestCase {
             for g in l.gems { XCTAssertFalse(blocked(g.x, g.y), "\(id) gem \(g.x),\(g.y)") }
             for o in l.objects where [.pressurePlate, .lever, .pushBlock].contains(o.type) {
                 for i in 0..<(o.width ?? 1) { XCTAssertFalse(blocked(o.x! + i, o.y!), "\(id) \(o.id)") }
+            }
+        }
+    }
+
+    /// Designer review round 2 (R2-1): the real Jump and Power frames, on real screen sizes, never cover a
+    /// spawn, door, gem, plate, lever or block. Landscape sizes and safe areas in points.
+    func testControlsNeverCoverAnythingInteractiveOnAnyDevice() throws {
+        let devices: [(String, CGSize, UIEdgeInsets)] = [
+            ("iPhone SE", CGSize(width: 667, height: 375), .zero),
+            ("iPhone 17 Pro", CGSize(width: 874, height: 402), UIEdgeInsets(top: 0, left: 62, bottom: 20, right: 62)),
+            ("iPhone 17 Pro Max", CGSize(width: 956, height: 440), UIEdgeInsets(top: 0, left: 62, bottom: 20, right: 62)),
+            ("iPad 11-inch", CGSize(width: 1180, height: 820), UIEdgeInsets(top: 0, left: 0, bottom: 20, right: 0)),
+            ("iPad Pro 13-inch", CGSize(width: 1376, height: 1032), UIEdgeInsets(top: 0, left: 0, bottom: 20, right: 0)),
+        ]
+        for (name, screen, safe) in devices {
+            for leftHanded in [false, true] {
+                let frame = LevelFrame.make(screen: screen, fit: LevelFrame.insets(safe: safe), cols: 26, rows: 12)
+                let g = ControlGeometry.make(screen: screen, level: frame, layout: .standard, leftHanded: leftHanded)
+                XCTAssertGreaterThanOrEqual(g.powerSize, 56, "\(name): Power too small to tap")
+                XCTAssertTrue(CGRect(origin: .zero, size: screen).contains(g.jumpRect.insetBy(dx: 1, dy: 1)), "\(name): Jump off screen")
+                XCTAssertGreaterThanOrEqual(hypot(g.jump.x - g.power.x, g.jump.y - g.power.y), (g.jumpSize + g.powerSize) / 2, "\(name): buttons overlap")
+                for id in ["1-1", "1-2", "1-3", "1-4", "1-5", "1-6", "1-7", "2-1", "2-2", "2-3", "2-4"] {
+                    let l = try level(id)
+                    var things: [(String, CGRect)] = []
+                    for h in Hero.allCases {
+                        let s = l.spawn(for: h)!, d = l.door(for: h)!
+                        things.append(("\(h) spawn", frame.tileRect(s.x, s.y)))
+                        things.append(("\(h) door", frame.tileRect(d.x, d.y, height: 2)))
+                    }
+                    for gem in l.gems { things.append(("gem \(gem.x),\(gem.y)", frame.tileRect(gem.x, gem.y))) }
+                    for o in l.objects where [.pressurePlate, .lever, .pushBlock].contains(o.type) {
+                        things.append((o.id, frame.tileRect(o.x!, o.y!, width: o.width ?? 1)))
+                    }
+                    for (what, r) in things {
+                        let hit = ControlGeometry.circle(center: g.jump, diameter: g.jumpSize, intersects: r)
+                            || ControlGeometry.circle(center: g.power, diameter: g.powerSize, intersects: r)
+                        XCTAssertFalse(hit, "\(name)\(leftHanded ? " left-handed" : ""): a control covers \(id) \(what)")
+                    }
+                }
+                print("R2-1 \(name)\(leftHanded ? " (left-handed)" : ""): tile \(Int(frame.tile)) pt, Jump \(Int(g.jumpSize)) pt, Power \(Int(g.powerSize)) pt, 11 levels clear")
             }
         }
     }
