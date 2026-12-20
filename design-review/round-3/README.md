@@ -75,7 +75,7 @@ Left-handed on SE is smaller because the buttons are mirrored into the 5-column 
 | P7 Paywall | Gold styling, Golden Ember and Aurora, gold-bordered yearly plan, gold call to action. Benefits stay honest (Storm Peaks "coming soon"). |
 | Reduce Motion | Stops embers, snow, pulses, bobbing, the sunburst and confetti (confetti shows its end state). |
 
-### New features (values to confirm)
+### New features (values confirmed by the owner: chest 10 stars = 150 coins, crown = gold avatar frame, XP stays static)
 
 - **World-star chest:** at 10 stars in a world, tap the chest to get **150 coins** (once per world). World 1 has 21 stars and World 2 has 12, so both have a chest.
 - **Crown:** all of a world's stars gives a crown; any crown gives a **gold frame** around the player avatar on Home.
