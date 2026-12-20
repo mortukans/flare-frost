@@ -579,16 +579,11 @@ struct LevelSelectView: View {
                     if save.settings.soloCompanion && !online {
                         let me = save.settings.soloHero
                         Button { save.update { $0.settings.soloHero = me.other; $0.settings.heroChosen = true } } label: {
-                            HStack(spacing: 6) {
-                                Text("You: ").foregroundColor(FFColor.textSecondary) + Text(me.displayName).foregroundColor(me.textColor).bold()
-                                if !FFLayout.isSmall {
-                                    Text("· Buddy: ").foregroundColor(FFColor.textSecondary) + Text(me.other.displayName).foregroundColor(me.other.textColor).bold()
-                                }
-                                Image(systemName: "arrow.left.arrow.right").foregroundStyle(FFColor.snow)
+                            // Full "You: Flare · Buddy: Frost" when there is room, else "You: Flare"; never "…".
+                            ViewThatFits(in: .horizontal) {
+                                heroChip(me, showBuddy: !FFLayout.isSmall)
+                                heroChip(me, showBuddy: false)
                             }
-                            .font(FFFont.body(14)).oneLine(0.7)
-                            .padding(.horizontal, 14).frame(height: 40)
-                            .glassPanel(radius: 20)
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("levels.hero")
@@ -599,6 +594,7 @@ struct LevelSelectView: View {
                     }
                     .padding(4)
                     .glassPanel(radius: 24)
+                    .fixedSize()
                 }
                 FitHeight {
                     VStack(spacing: 14) {
@@ -626,6 +622,19 @@ struct LevelSelectView: View {
     }
 
     private var tileSize: CGFloat { FFLayout.isSmall ? 118 : 150 }
+
+    private func heroChip(_ me: Hero, showBuddy: Bool) -> some View {
+        HStack(spacing: 6) {
+            Text("You: ").foregroundColor(FFColor.textSecondary) + Text(me.displayName).foregroundColor(me.textColor).bold()
+            if showBuddy {
+                Text("· Buddy: ").foregroundColor(FFColor.textSecondary) + Text(me.other.displayName).foregroundColor(me.other.textColor).bold()
+            }
+            Image(systemName: "arrow.left.arrow.right").foregroundStyle(FFColor.snow)
+        }
+        .font(FFFont.body(14)).lineLimit(1).fixedSize()
+        .padding(.horizontal, 14).frame(height: 40)
+        .glassPanel(radius: 20)
+    }
 
     private func toggle(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
