@@ -49,12 +49,13 @@ struct HomeView: View {
             // Floor band with both heroes on lit pedestals (premium P1).
             VStack(spacing: 0) {
                 Spacer()
-                HStack(alignment: .bottom, spacing: small ? 6 : 26) {
-                    heroOnPedestal(.flare, height: small ? 112 : 160)
-                    heroOnPedestal(.frost, height: small ? 104 : 150)
+                // Heroes stay left of the buttons on every phone (review R2-4).
+                HStack(alignment: .bottom, spacing: small ? 4 : 8) {
+                    heroOnPedestal(.flare, height: small ? 108 : 142)
+                    heroOnPedestal(.frost, height: small ? 100 : 132)
                     Spacer()
                 }
-                .padding(.leading, small ? 86 : 140)
+                .padding(.leading, small ? 84 : 112)
                 LinearGradient(colors: [Color(hex: "#2A2648"), Color(hex: "#15132A")], startPoint: .top, endPoint: .bottom)
                     .frame(height: small ? 34 : 44)
                     .overlay(alignment: .top) {
@@ -109,7 +110,7 @@ struct HomeView: View {
                         .accessibilityIdentifier("home.online")
                     dailyCard
                 }
-                .frame(width: small ? 300 : 360)
+                .frame(width: small ? 300 : 330)
             }
             .padding(.horizontal, FFLayout.side)
             .padding(.vertical, small ? 10 : 16)
@@ -214,7 +215,7 @@ struct HomeView: View {
                 .frame(width: 42, height: 42)
                 // Label, level name, time: no break after the dot (R2-10).
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("DAILY CHALLENGE · \(hoursLeft) H LEFT").font(FFFont.body(11, weight: .bold)).tracking(1.2).foregroundStyle(PColor.trimGold).oneLine()
+                    Text(small ? "DAILY · \(hoursLeft) H LEFT" : "DAILY CHALLENGE · \(hoursLeft) H LEFT").font(FFFont.body(11, weight: .bold)).tracking(1.2).foregroundStyle(PColor.trimGold).oneLine()
                     Text(level?.name ?? "").font(FFFont.display(18)).foregroundStyle(FFColor.snow).oneLine(0.85)
                     if let best { Text("Your best today \(formatTime(best))").font(FFFont.body(12)).foregroundStyle(FFColor.textSecondary).oneLine() }
                 }
@@ -312,10 +313,11 @@ struct WorldMapView: View {
     private func points(in s: CGSize) -> [CGPoint] {
         let n = WorldInfo.all.count
         let d = medallionSize(s)
-        let ys: [CGFloat] = [0.62, 0.36, 0.56, 0.36, 0.50]
+        let ys: [CGFloat] = [0.58, 0.46, 0.60, 0.44, 0.54]
         return (0..<n).map { i in
             let x = d / 2 + 6 + (s.width - d - 12) * CGFloat(i) / CGFloat(n - 1)
-            return CGPoint(x: x, y: max(d / 2 + 18, min(s.height - d / 2 - 34, s.height * ys[i % ys.count])))
+            // Room above for the heroes standing on the current world, and below for the labels.
+            return CGPoint(x: x, y: max(d * 0.95, min(s.height - d / 2 - 40, s.height * ys[i % ys.count])))
         }
     }
 
@@ -405,22 +407,19 @@ struct WorldMapView: View {
         let unlocked = save.isWorldUnlocked(w.number, pro: store.isPro)
         let stars = save.stars(inWorld: w.number), maxS = save.maxStars(inWorld: w.number)
         return HStack(spacing: 18) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 1) {
                 Text("WORLD \(w.number)").font(FFFont.body(12, weight: .bold)).tracking(1.5).foregroundStyle(w.number == 1 ? FFColor.emberText : FFColor.frost)
                 Text(w.name).font(FFFont.display(24)).foregroundStyle(FFColor.snow).oneLine()
+                Text(w.teaches).font(FFFont.body(12)).foregroundStyle(FFColor.textSecondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
-            .frame(width: FFLayout.isSmall ? 150 : 190, alignment: .leading)
+            .frame(width: FFLayout.isSmall ? 160 : 200, alignment: .leading)
             if maxS > 0 {
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text(w.teaches).font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary).oneLine(0.8)
-                        Spacer(minLength: 6)
-                        Text(chestText(w.number, stars: stars, maxS: maxS)).font(FFFont.body(13, weight: .semibold)).foregroundStyle(PColor.trimGold).oneLine(0.8)
-                    }
+                    Text(chestText(w.number, stars: stars, maxS: maxS)).font(FFFont.body(13, weight: .semibold)).foregroundStyle(PColor.trimGold).oneLine(0.7)
                     WorldStarsBar(world: w.number, stars: stars, maxStars: maxS, compact: true, opened: $chestOpened)
                 }
             } else {
-                Text(w.teaches).font(FFFont.body(14)).foregroundStyle(FFColor.textSecondary).frame(maxWidth: .infinity, alignment: .leading)
+                Spacer(minLength: 0)
             }
             Button { if unlocked { app.push(.levels(w.number)) } else if w.isPro && maxS > 0 { app.push(.paywall) } } label: {
                 Label(unlocked ? "Enter" : (w.isPro && maxS > 0 ? "Go Pro" : "Locked"), systemImage: unlocked ? "play.fill" : "lock.fill")
@@ -465,11 +464,11 @@ struct WorldStarsBar: View {
 
     var body: some View {
         GeometryReader { geo in
-            let w = geo.size.width
-            let f = maxStars > 0 ? CGFloat(stars) / CGFloat(maxStars) : 0
             let markerSize: CGFloat = compact ? 30 : 40
+            let w = max(1, geo.size.width - markerSize - 8)   // bar length; the crown sits after it
+            let f = maxStars > 0 ? CGFloat(stars) / CGFloat(maxStars) : 0
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.black.opacity(0.35)).frame(height: compact ? 12 : 16)
+                Capsule().fill(Color.black.opacity(0.35)).frame(width: w, height: compact ? 12 : 16)
                 Capsule().fill(LinearGradient(colors: world == 2 ? [Color(hex: "#5BC8FF"), Color(hex: "#B8ECFF")] : [Color(hex: "#FFC13B"), Color(hex: "#FFE38A")], startPoint: .leading, endPoint: .trailing))
                     .frame(width: max(compact ? 12 : 16, w * f), height: compact ? 12 : 16)
                     .shadow(color: (world == 2 ? FFColor.glacier : PColor.sunGold).opacity(0.5), radius: 6)
@@ -506,7 +505,7 @@ struct WorldStarsBar: View {
                     }
                 }
                 marker(icon: "crown.fill", fill: save.hasCrown(world: world) ? PColor.sunGold : Color(hex: "#7A4FD0"), size: markerSize, dark: save.hasCrown(world: world))
-                    .position(x: w - markerSize / 2, y: geo.size.height / 2)
+                    .position(x: geo.size.width - markerSize / 2, y: geo.size.height / 2)
                     .accessibilityLabel(save.hasCrown(world: world) ? "Crown earned: gold profile frame" : "Crown at all stars: a gold profile frame")
             }
         }

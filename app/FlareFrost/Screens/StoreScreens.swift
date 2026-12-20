@@ -32,7 +32,8 @@ struct PaywallView: View {
                             Label("PRO", systemImage: "crown").font(FFFont.display(20)).foregroundStyle(Color(hex: "#3A1E00"))
                                 .padding(.horizontal, 14).padding(.vertical, 4)
                                 .background(Capsule().fill(LinearGradient(colors: [Color(hex: "#FFF0B0"), Color(hex: "#FFC23E")], startPoint: .top, endPoint: .bottom)))
-                            Text("Golden Ember and Aurora included").font(FFFont.body(14)).foregroundStyle(FFColor.textSecondary).oneLine(0.8)
+                            Text("Golden Ember and Aurora included").font(FFFont.body(14)).foregroundStyle(FFColor.textSecondary)
+                                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     Text("Play without ads, unlock everything").font(FFFont.display(30)).goldTitle()
@@ -271,7 +272,8 @@ struct ShopSkinsView: View {
                 Group {
                     if equipped {
                         Text("Equipped").font(FFFont.display(15)).foregroundStyle(Color(hex: "#3A1E00"))
-                            .padding(.horizontal, 12).frame(height: 26).background(Capsule().fill(PColor.sunGold))
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                            .padding(.horizontal, 8).frame(height: 26).background(Capsule().fill(PColor.sunGold))
                     } else if owned {
                         Text("Owned").font(FFFont.body(14, weight: .semibold)).foregroundStyle(FFColor.textSecondary).frame(height: 26)
                     } else if s.proOnly {
