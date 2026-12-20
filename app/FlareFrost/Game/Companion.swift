@@ -305,7 +305,7 @@ final class CompanionNav {
         var prev: [Int: NavMove] = [:]
         var open: Set<Int> = [start]
         var closed: Set<Int> = []
-        while let u = open.min(by: { dist[$0, default: .infinity] < dist[$1, default: .infinity] }) {
+        while let u = open.min(by: { (dist[$0, default: .infinity], $0) < (dist[$1, default: .infinity], $1) }) {
             open.remove(u)
             if u == goal { break }
             closed.insert(u)
@@ -326,7 +326,7 @@ final class CompanionNav {
         var best: (Int, Int)?
         for k in nodes {
             let d = abs(k % snap.cols - c) * 2 + abs(k / snap.cols - r)
-            if d <= within * 2, best == nil || d < best!.1 { best = (k, d) }
+            if d <= within * 2, best == nil || (d, k) < (best!.1, best!.0) { best = (k, d) }
         }
         return best?.0
     }
@@ -407,6 +407,19 @@ final class LineBook {
 
 // MARK: - Brain
 
+/// Small seeded generator so a test can replay the same buddy run (SplitMix64).
+struct CompanionRNG: RandomNumberGenerator {
+    private var state: UInt64
+    init(seed: UInt64) { state = seed }
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+}
+
 final class CompanionBrain {
     enum Status: Equatable { case following, working, idea, atDoor }
     enum State: Equatable { case follow, job(String), hint(String), door }
@@ -435,6 +448,13 @@ final class CompanionBrain {
     private var lastNavCheck = -1.0
     /// Tests build the graph on the calling thread.
     var synchronousNav = false
+    /// Reaction delays come from here; tests set a fixed seed.
+    var rng = CompanionRNG(seed: UInt64.random(in: 1...UInt64.max))
+    /// What the movement code did last, and a short trail of it, for death notes.
+    private var mode = "idle"
+    private var trail: [String] = []
+    var debugTrail: String { trail.joined(separator: " | ") }
+    private var lastTrail = -1.0
 
     // Steering along the current path.
     private var move: (NavMove, start: Double)?
@@ -513,6 +533,12 @@ final class CompanionBrain {
         trackPlayer(pb, tile: pTile, t)
         markDone(w, pTile, t)
         if let input = catchUpIfNeeded(w, me: me, pTile: pTile, t) { return input }
+        if t - lastTrail >= 0.25 {
+            lastTrail = t
+            trail.append(String(format: "%.2f (%.0f,%.0f) ", t, me.pos.x, me.pos.y) + mode)
+            if trail.count > 10 { trail.removeFirst() }
+        }
+        if let input = escapeThinIce(w, me, t) { return input }
         chooseJob(w, pTile, t)
         checkStuck(t)
 
@@ -588,7 +614,7 @@ final class CompanionBrain {
             !done.contains(j.id) && (j.when?.after ?? []).allSatisfy(done.contains) && evaluate(j.when, w, p, since: 0, t)
         }) else { pendingJob = nil; return }
         if currentJobId == job.id { return }
-        if pendingJob?.id != job.id { pendingJob = (id: job.id, at: t + Double.random(in: CompanionTuning.reactionDelay)) }
+        if pendingJob?.id != job.id { pendingJob = (id: job.id, at: t + Double.random(in: CompanionTuning.reactionDelay, using: &rng)) }
         guard let pj = pendingJob, t >= pj.at else { return }
         pendingJob = nil
         // collectGem only if the detour is short and safe; otherwise skip it.
@@ -646,6 +672,37 @@ final class CompanionBrain {
 
     // MARK: Following and moving
 
+    /// Standing on ice that will melt soon: run to the nearest safe ground before anything else.
+    private func escapeThinIce(_ w: GameWorld, _ me: HeroBody, _ t: Double) -> HeroInput? {
+        guard me.onGround, let nav else { return nil }
+        if let m = move, m.0.kind == .air { return nil }
+        let feetRow = w.row(me.pos.y - 1)
+        let c0 = w.col(me.pos.x - HeroBody.width / 2 + 1), c1 = w.col(me.pos.x + HeroBody.width / 2 - 1)
+        let thin = (c0...c1).contains { c in
+            w.tile(c, feetRow) == .water && w.frozenTimeLeft(c, feetRow) > 0
+                && w.frozenTimeLeft(c, feetRow) < CompanionTuning.frozenWaterMinSecondsLeft && w.tile(c, feetRow).kills(buddy)
+        }
+        guard thin else { return nil }
+        let s = nav.snap
+        let r = feetRow - 1
+        let here = w.col(me.pos.x)
+        // Nearest node on this row; ties go toward the player.
+        let toward = (w.heroes[player]?.pos.x ?? me.pos.x) >= me.pos.x ? 1 : -1
+        var best: (c: Int, d: Int)?
+        for dc in 1...10 {
+            for c in [here + dc * toward, here - dc * toward] where nav.nodes.contains(s.key(c, r)) && s.tile(c, r + 1) != .water {
+                if best == nil { best = (c, dc) }
+            }
+            if best != nil { break }
+        }
+        guard let target = best else { return nil }
+        mode = "escape-ice ->\(target.c)"
+        move = nil
+        var i = HeroInput()
+        i.moveX = s.standPoint(target.c, r).x > me.pos.x ? 1 : -1
+        return i
+    }
+
     /// Input toward a tile, or nil once the buddy stands on it (centred). Records "no path" time.
     private func go(to tile: TilePoint, _ w: GameWorld, _ me: HeroBody, _ t: Double, face: CompanionJob.Facing?) -> HeroInput? {
         guard let nav else { return HeroInput() }
@@ -668,14 +725,22 @@ final class CompanionBrain {
             return nil
         }
         guard let path = nav.path(from: here, to: goal, banned: banned), let first = path.first else {
-            // Off the graph (on melting ice, mid-slope): head for the goal's column.
             noPath(t)
+            // On the graph but the goal is cut off (the ice melted): wait where it is safe.
+            if nav.nodes.contains(here) { mode = "nopath-wait"; return HeroInput() }
+            // Off the graph (mid-slope, edge of a ledge): edge toward the goal, never into a liquid.
+            mode = "offgraph"
             var i = HeroInput()
             let gx = s.standPoint(goal % s.cols, goal / s.cols).x
+            let dir: CGFloat = gx > me.pos.x ? 1 : -1
+            let ahead = w.col(me.pos.x + dir * (HeroBody.width / 2 + 6))
+            let feetRow = w.row(me.pos.y - 1)
+            if w.tile(ahead, feetRow).kills(buddy) && w.frozenTimeLeft(ahead, feetRow) < 1 { return HeroInput() }
             i.moveX = max(-1, min(1, (gx - me.pos.x) / 20)) * 0.6
             return i
         }
         noPathSince = nil
+        mode = "path \(first.kind) ->(\(goal % s.cols),\(goal / s.cols))"
         if first.kind == .walk {
             // Run through consecutive walk moves; stop at the start of an air move.
             var last = first.to
@@ -717,7 +782,11 @@ final class CompanionBrain {
     private func gemSpot(_ job: CompanionJob, _ w: GameWorld) -> TilePoint? {
         guard let g = job.gem, g < w.level.gems.count, let nav else { return nil }
         let gem = w.level.gems[g]
-        for dy in 0...2 where nav.nodes.contains(nav.snap.key(gem.x, gem.y + dy)) { return TilePoint(x: gem.x, y: gem.y + dy) }
+        for dy in 0...2 where nav.nodes.contains(nav.snap.key(gem.x, gem.y + dy)) {
+            // Not on ice: the buddy would hop there while it melts.
+            if nav.snap.tile(gem.x, gem.y + dy + 1) == .water { return nil }
+            return TilePoint(x: gem.x, y: gem.y + dy)
+        }
         return nil
     }
 
@@ -770,7 +839,7 @@ final class CompanionBrain {
         let best = candidates.min { a, b in
             let da = abs(a % s.cols - prefer.x) * 2 + abs(a / s.cols - prefer.y)
             let db = abs(b % s.cols - prefer.x) * 2 + abs(b / s.cols - prefer.y)
-            return da < db
+            return (da, a) < (db, b)
         }
         return best.map { TilePoint(x: $0 % s.cols, y: $0 / s.cols) }
     }
@@ -789,7 +858,10 @@ final class CompanionBrain {
     /// The buddy died (a level bug): back next to the player, no restart (spec §4.5).
     func revive(_ w: GameWorld, _ t: Double) {
         guard let me = w.heroes[buddy], let p = w.heroTile(player) else { return }
-        var note = String(format: "t=%.2f pos=(%.0f,%.0f) tile=(%ld,%ld) state=\(state)", t, me.pos.x, me.pos.y, w.col(me.pos.x), w.row(me.pos.y + 1))
+        let c = w.col(me.pos.x), r = w.row(me.pos.y + 1)
+        var note = String(format: "t=%.2f pos=(%.0f,%.0f) tile=(%ld,%ld) ice=%.2f/%.2f state=\(state) mode=\(mode) nodes=\(nav?.nodes.count ?? -1)",
+                          t, me.pos.x, me.pos.y, c, r, w.frozenTimeLeft(c, r), w.frozenTimeLeft(c, r + 1))
+        note += " trail=[" + trail.joined(separator: " | ") + "]"
         if let m = move?.0, let s = nav?.snap {
             note += " move=\(m.kind) (\(m.from % s.cols),\(m.from / s.cols))->(\(m.to % s.cols),\(m.to / s.cols)) hold=\(m.hold) delay=\(m.moveDelay)"
             if m.kind == .air { banned.insert(m.id) }

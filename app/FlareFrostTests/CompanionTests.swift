@@ -10,9 +10,10 @@ final class CompanionTests: XCTestCase {
         return try LevelLoader.decode(Data(contentsOf: url))
     }
 
-    private func brain(_ w: GameWorld, buddy: Hero) -> CompanionBrain {
+    private func brain(_ w: GameWorld, buddy: Hero, seed: UInt64 = 1) -> CompanionBrain {
         let b = CompanionBrain(buddy: buddy, script: w.level.companion, lines: LineBook())
         b.synchronousNav = true
+        b.rng = CompanionRNG(seed: seed)
         b.levelStarted(time: 0)
         return b
     }
@@ -20,7 +21,7 @@ final class CompanionTests: XCTestCase {
     /// Steps the world with the buddy live and the player given `player` input. Returns the job ids started.
     @discardableResult
     private func play(_ w: GameWorld, _ b: CompanionBrain, seconds: Double, player: HeroInput = HeroInput(),
-                      stop: (() -> Bool)? = nil) -> [String] {
+                      label: String = "", stop: (() -> Bool)? = nil) -> [String] {
         var t = 0.0
         var buddyDeaths = 0
         while t < seconds {
@@ -33,7 +34,7 @@ final class CompanionTests: XCTestCase {
             t += Physics.fixedStep
             if stop?() == true { break }
         }
-        XCTAssertEqual(buddyDeaths, 0, "\(w.level.id): the buddy (\(b.buddy)) died: \(b.deathNotes)")
+        XCTAssertEqual(buddyDeaths, 0, "\(w.level.id) \(label): the buddy (\(b.buddy)) died: \(b.deathNotes)")
         return b.log
     }
 
@@ -102,15 +103,18 @@ final class CompanionTests: XCTestCase {
     }
 
     func testFlareBuddyCrossesIceAndMeltsTheWallIn1_1() throws {
-        let w = GameWorld(level: try level("1-1"))
-        let b = brain(w, buddy: .flare)
-        // The player (Frost) freezes the lake from the shore.
-        place(w, .frost, 7, 9)
-        play(w, b, seconds: 1)
-        _ = w.usePower(.frost)
-        b.note(.power(.frost, hit: true), time: w.time)
-        let log = play(w, b, seconds: 14) { w.tile(15, 8) == .empty }
-        XCTAssertEqual(w.tile(15, 8), .empty, "1-1: Flare did not melt the ice wall (jobs: \(log))")
+        // Several seeds: the reaction delay is random in the app, and one lucky run proves little.
+        for seed in UInt64(1)...6 {
+            let w = GameWorld(level: try level("1-1"))
+            let b = brain(w, buddy: .flare, seed: seed)
+            // The player (Frost) freezes the lake from the shore.
+            place(w, .frost, 7, 9)
+            play(w, b, seconds: 1, label: "seed \(seed)")
+            _ = w.usePower(.frost)
+            b.note(.power(.frost, hit: true), time: w.time)
+            let log = play(w, b, seconds: 14, label: "seed \(seed)") { w.tile(15, 8) == .empty }
+            XCTAssertEqual(w.tile(15, 8), .empty, "1-1 seed \(seed): Flare did not melt the ice wall (jobs: \(log)) trail: \(b.debugTrail)")
+        }
     }
 
     func testFrostBuddyFreezesFromTheWallIn2_4() throws {
