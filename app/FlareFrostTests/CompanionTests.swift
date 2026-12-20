@@ -33,7 +33,7 @@ final class CompanionTests: XCTestCase {
             t += Physics.fixedStep
             if stop?() == true { break }
         }
-        XCTAssertEqual(buddyDeaths, 0, "\(w.level.id): the buddy (\(b.buddy)) died")
+        XCTAssertEqual(buddyDeaths, 0, "\(w.level.id): the buddy (\(b.buddy)) died: \(b.deathNotes)")
         return b.log
     }
 

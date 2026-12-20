@@ -19,3 +19,8 @@ node_modules/
 design-review/*.zip
 design-review/*/screens/
 handoff/
+
+# designer zips are sent directly; keep review screenshots out of git
+design-review/round-*/**/*.png
+design-review/round-*/**/*.mp4
+design-review/round-*/**/*.mov

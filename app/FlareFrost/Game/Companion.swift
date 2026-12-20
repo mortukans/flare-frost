@@ -83,6 +83,11 @@ enum CompanionTuning {
 // MARK: - Navigation
 
 /// A frozen copy of what the graph needs, so it can be built off the main thread.
+extension NavMove {
+    /// Identifies a move across graph rebuilds (a move that killed the buddy is not tried again).
+    var id: String { "\(from)>\(to)\(jump ? "j" : "f")" }
+}
+
 struct NavSnapshot {
     let hero: Hero
     let cols: Int, rows: Int, ts: CGFloat
@@ -269,7 +274,8 @@ final class CompanionNav {
                 v.dy = 0
             }
             p = CGPoint(x: vb.midX, y: vb.minY)
-            if s.touchesLethal(vb) || p.y < 0 { return nil }
+            // A few points of margin: the real buddy never ends up quite where the simulation did.
+            if s.touchesLethal(vb.insetBy(dx: -3, dy: 0).offsetBy(dx: 0, dy: -3)) || p.y < 0 { return nil }
             if !onGround { left = true }
             t += dt
             // Pressing against a wall on the ground: this move does not go anywhere new.
@@ -292,7 +298,7 @@ final class CompanionNav {
     }
 
     /// Cheapest moves from `start` to `goal` (Dijkstra; the graph has a few hundred nodes).
-    func path(from start: Int, to goal: Int) -> [NavMove]? {
+    func path(from start: Int, to goal: Int, banned: Set<String> = []) -> [NavMove]? {
         guard nodes.contains(start), nodes.contains(goal) else { return nil }
         if start == goal { return [] }
         var dist: [Int: Double] = [start: 0]
@@ -303,7 +309,7 @@ final class CompanionNav {
             open.remove(u)
             if u == goal { break }
             closed.insert(u)
-            for e in edges[u] ?? [] where !closed.contains(e.to) {
+            for e in edges[u] ?? [] where !closed.contains(e.to) && !banned.contains(e.id) {
                 let d = dist[u, default: .infinity] + e.cost
                 if d < dist[e.to, default: .infinity] { dist[e.to] = d; prev[e.to] = e; open.insert(e.to) }
             }
@@ -434,6 +440,10 @@ final class CompanionBrain {
     private var move: (NavMove, start: Double)?
     /// The current air move has left the ground (a fall starts by walking to the edge).
     private var moveAirborne = false
+    /// Air moves that killed the buddy this attempt.
+    private var banned: Set<String> = []
+    /// What happened at each buddy death (tests print it).
+    private(set) var deathNotes: [String] = []
 
     let lines: LineBook
     var onSay: ((String) -> Void)?
@@ -657,7 +667,7 @@ final class CompanionBrain {
             if abs(cx - me.pos.x) > 4 { var i = HeroInput(); i.moveX = max(-1, min(1, (cx - me.pos.x) / 20)); return i }
             return nil
         }
-        guard let path = nav.path(from: here, to: goal), let first = path.first else {
+        guard let path = nav.path(from: here, to: goal, banned: banned), let first = path.first else {
             // Off the graph (on melting ice, mid-slope): head for the goal's column.
             noPath(t)
             var i = HeroInput()
@@ -717,7 +727,7 @@ final class CompanionBrain {
         guard let nav, let a else { return nil }
         let s = nav.snap
         guard let goal = nav.nodes.contains(s.key(b.x, b.y)) ? s.key(b.x, b.y) : nav.nearestNode(to: b.x, b.y, within: 1) else { return nil }
-        return nav.path(from: s.key(a.x, a.y), to: goal)?.count
+        return nav.path(from: s.key(a.x, a.y), to: goal, banned: banned)?.count
     }
 
     private func follow(_ w: GameWorld, _ me: HeroBody, _ p: TilePoint, _ pb: HeroBody, _ t: Double) -> HeroInput {
@@ -756,7 +766,7 @@ final class CompanionBrain {
         let s = nav.snap
         let facingRight = w.heroes[player]?.facingRight ?? true
         let prefer = TilePoint(x: p.x + (facingRight ? -2 : 2), y: p.y)
-        let candidates = nav.nodes.filter { $0 != s.key(p.x, p.y) && abs($0 / s.cols - p.y) <= 2 && abs($0 % s.cols - p.x) <= 4 }
+        let candidates = nav.nodes.filter { $0 != s.key(p.x, p.y) && abs($0 / s.cols - p.y) <= 2 && abs($0 % s.cols - p.x) <= 4 && !s.solidIce.contains($0 + s.cols) }
         let best = candidates.min { a, b in
             let da = abs(a % s.cols - prefer.x) * 2 + abs(a / s.cols - prefer.y)
             let db = abs(b % s.cols - prefer.x) * 2 + abs(b / s.cols - prefer.y)
@@ -778,7 +788,14 @@ final class CompanionBrain {
 
     /// The buddy died (a level bug): back next to the player, no restart (spec §4.5).
     func revive(_ w: GameWorld, _ t: Double) {
-        guard let me = w.heroes[buddy], let p = w.heroTile(player), let tile = teleportTile(w, near: p) else { return }
+        guard let me = w.heroes[buddy], let p = w.heroTile(player) else { return }
+        var note = String(format: "t=%.2f pos=(%.0f,%.0f) tile=(%ld,%ld) state=\(state)", t, me.pos.x, me.pos.y, w.col(me.pos.x), w.row(me.pos.y + 1))
+        if let m = move?.0, let s = nav?.snap {
+            note += " move=\(m.kind) (\(m.from % s.cols),\(m.from / s.cols))->(\(m.to % s.cols),\(m.to / s.cols)) hold=\(m.hold) delay=\(m.moveDelay)"
+            if m.kind == .air { banned.insert(m.id) }
+        }
+        deathNotes.append(note)
+        guard let tile = teleportTile(w, near: p) else { return }
         teleport(w, me: me, to: tile, t)
         if let l = lines.pick("\(buddy.rawValue).oops", now: t, kind: .hint) { onSay?(l) }
     }
