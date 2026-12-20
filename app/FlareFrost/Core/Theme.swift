@@ -27,20 +27,20 @@ enum FFColor {
     static let emberButton = Color(hex: "#D94E14")
     static let emberShadow = Color(hex: "#8F2E08")
     static let emberText = Color(hex: "#FF8A3D")
-    static let gold = Color(hex: "#FFB23F")
+    static let gold = Color(hex: "#FFC13B")
     static let goldShadow = Color(hex: "#B36B00")
     static let glacier = Color(hex: "#3FA9F5")
     static let glacierButton = Color(hex: "#1677C9")
     static let glacierShadow = Color(hex: "#0C4A80")
     static let frost = Color(hex: "#8FD8FF")
     static let iceWhite = Color(hex: "#E6F7FF")
-    static let midnight = Color(hex: "#0B0D1A")
-    static let stone = Color(hex: "#1C2036")
-    static let stoneLight = Color(hex: "#2A2F4A")
-    static let stoneEdge = Color(hex: "#3B4266")
+    static let midnight = Color(hex: "#090A1C")
+    static let stone = Color(hex: "#1E1C3E")
+    static let stoneLight = Color(hex: "#2C2A55")
+    static let stoneEdge = Color(hex: "#4A4670")
     static let voidOoze = Color(hex: "#9B5CFF")
-    static let snow = Color(hex: "#F4F1EA")
-    static let textSecondary = Color(hex: "#A9ADC6")
+    static let snow = Color(hex: "#F6F1E6")
+    static let textSecondary = Color(hex: "#C3C6DD")
     static let success = Color(hex: "#5BE39A")
     static let warmBackground = Color(hex: "#2B1206")
     static let coldBackground = Color(hex: "#071C30")
@@ -74,30 +74,23 @@ enum FFFont {
     }
 }
 
-/// The chunky game button: flat fill with a solid darker edge underneath.
+/// The game button. Since the premium redesign it is drawn as a glossy gem (PremiumTheme.GemButtonStyle):
+/// the fill colour picks the gem (fire, ice, gold), anything else is glass.
 struct FFButtonStyle: ButtonStyle {
     var fill: Color = FFColor.emberButton
     var edge: Color = FFColor.emberShadow
     var textColor: Color = .white
     var height: CGFloat = 56
 
+    private var kind: GemButtonStyle.Kind {
+        if fill == FFColor.emberButton || fill == FFColor.ember { return .fire }
+        if fill == FFColor.glacierButton || fill == FFColor.glacier { return .ice }
+        if fill == FFColor.gold { return .gold }
+        return .glass
+    }
+
     func makeBody(configuration: Configuration) -> some View {
-        let pressed = configuration.isPressed
-        configuration.label
-            .font(FFFont.display(20))
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .padding(.horizontal, 8)
-            .foregroundStyle(textColor)
-            .frame(maxWidth: .infinity, minHeight: height)
-            .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(fill)
-                    .shadow(color: edge, radius: 0, x: 0, y: pressed ? 0 : 5)
-            )
-            .offset(y: pressed ? 5 : 0)
-            .animation(.easeOut(duration: 0.08), value: pressed)
-            .sensoryFeedback(.impact(weight: .light), trigger: pressed)
+        GemButtonStyle(kind: kind, height: height).makeBody(configuration: configuration)
     }
 }
 
@@ -130,27 +123,9 @@ extension View {
     func oneLine(_ scale: CGFloat = 0.75) -> some View { lineLimit(1).minimumScaleFactor(scale) }
 }
 
-/// Fire/ice split background used by Home, Results and the online screens.
+/// Fire/ice background used by Home, Results and the online screens: the lit temple.
 struct SplitBackground: View {
-    var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                FFColor.coldBackground
-                Path { p in
-                    let w = geo.size.width, h = geo.size.height
-                    p.move(to: .zero)
-                    p.addLine(to: CGPoint(x: w * 0.54, y: 0))
-                    p.addLine(to: CGPoint(x: w * 0.40, y: h))
-                    p.addLine(to: CGPoint(x: 0, y: h))
-                    p.closeSubpath()
-                }
-                .fill(FFColor.warmBackground)
-                RadialGradient(colors: [FFColor.ember.opacity(0.22), .clear], center: UnitPoint(x: 0.25, y: 0.55), startRadius: 10, endRadius: geo.size.width * 0.35)
-                RadialGradient(colors: [FFColor.glacier.opacity(0.16), .clear], center: UnitPoint(x: 0.78, y: 0.5), startRadius: 10, endRadius: geo.size.width * 0.35)
-            }
-        }
-        .ignoresSafeArea()
-    }
+    var body: some View { TempleBackground(mood: .split) }
 }
 
 /// Dark rounded chip (coins, player, timer).
@@ -161,7 +136,7 @@ struct Chip<Content: View>: View {
         HStack(spacing: 8) { content }
             .padding(.horizontal, 14)
             .frame(minHeight: 44)
-            .background(Capsule().fill(fill))
+            .glassPanel(radius: 22)
     }
 }
 
@@ -177,7 +152,7 @@ struct IconButton: View {
                 .font(.system(size: size * 0.42, weight: .bold))
                 .foregroundStyle(FFColor.snow)
                 .frame(width: size, height: size)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.black.opacity(0.35)))
+                .glassPanel(radius: 14)
         }
         .accessibilityLabel(label)
     }
@@ -186,7 +161,7 @@ struct IconButton: View {
 struct ScreenTitle: View {
     let text: String
     var body: some View {
-        Text(text).font(FFFont.display(28)).foregroundStyle(FFColor.snow).oneLine(0.8)
+        Text(text).font(FFFont.display(28)).goldTitle().oneLine(0.8)
             .accessibilityIdentifier("screen.title")
     }
 }
@@ -195,9 +170,7 @@ struct ScreenTitle: View {
 struct Wordmark: View {
     var size: CGFloat = 40
     var body: some View {
-        (Text("Flare").foregroundColor(FFColor.emberText) + Text(" & ").foregroundColor(FFColor.snow) + Text("Frost").foregroundColor(FFColor.frost))
-            .font(FFFont.display(size))
-            .accessibilityLabel("Flare and Frost")
+        LogoView(size: size)
     }
 }
 
@@ -206,12 +179,7 @@ struct HeroImage: View {
     let hero: Hero
     var height: CGFloat = 120
     var body: some View {
-        Image(hero == .flare ? "flare" : "frost")
-            .resizable()
-            .interpolation(.high)
-            .scaledToFit()
-            .frame(height: height)
-            .accessibilityHidden(true)
+        HeroArt(hero: hero, height: height)
     }
 }
 
@@ -233,21 +201,24 @@ struct SkinnedHero: View {
     let skin: Skin
     var height: CGFloat = 60
     var body: some View {
-        HeroImage(hero: skin.hero, height: height)
-            .grayscale(skin.recolor ? 1 : 0)
-            .brightness(skin.recolor ? 0.28 : 0)   // light core (#FFE7A3) after the multiply below
-            .colorMultiply(skin.tint == .clear ? .white : skin.tint)
-            .shadow(color: skin.outline ? Color.white.opacity(0.55) : .clear, radius: skin.outline ? 1.2 : 0)
-            .shadow(color: skin.outline ? Color.white.opacity(0.35) : .clear, radius: skin.outline ? 2.5 : 0)
-            .shadow(color: skin.glow ? skin.tint.opacity(0.9) : .clear, radius: skin.glow ? height * 0.12 : 0)
-            .overlay(alignment: .top) {
-                if let o = skin.overlay {
-                    Image(systemName: o).font(.system(size: height * 0.24, weight: .bold))
-                        .foregroundStyle(FFColor.gold)
-                        .shadow(color: .black.opacity(0.5), radius: 2)
-                        .offset(y: -height * 0.08)
+        if skin.hasArt {
+            HeroArt(hero: skin.hero, skinId: skin.id, height: height)
+        } else {
+            // Tinted classic art until the artist draws this skin.
+            HeroArt(hero: skin.hero, height: height)
+                .grayscale(skin.recolor ? 1 : 0)
+                .brightness(skin.recolor ? 0.28 : 0)
+                .colorMultiply(skin.tint == .clear ? .white : skin.tint)
+                .shadow(color: skin.glow ? skin.tint.opacity(0.9) : .clear, radius: skin.glow ? height * 0.12 : 0)
+                .overlay(alignment: .top) {
+                    if let o = skin.overlay {
+                        Image(systemName: o).font(.system(size: height * 0.2, weight: .bold))
+                            .foregroundStyle(FFColor.gold)
+                            .shadow(color: .black.opacity(0.5), radius: 2)
+                            .offset(y: height * 0.02)
+                    }
                 }
-            }
+        }
     }
 }
 

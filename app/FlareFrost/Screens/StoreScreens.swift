@@ -10,79 +10,108 @@ struct PaywallView: View {
     @EnvironmentObject var store: StoreService
     @State private var yearly = true
 
+    private let benefits: [(String, String, String)] = [
+        ("checkmark", "No ads", "For you and your online partner"),
+        ("sparkle", "Unlimited hints", "Never get stuck"),
+        ("crown", "2 Legendary skins + Pro badge", "Golden Ember and Aurora"),
+        ("bolt", "Storm Peaks world", "Coming soon, free with Pro"),
+    ]
+
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            ZStack {
-                FFColor.midnight
-                RadialGradient(colors: [FFColor.ember.opacity(0.16), .clear], center: UnitPoint(x: 0.25, y: 0.4), startRadius: 10, endRadius: 420)
-            }
-            .ignoresSafeArea()
-            HStack(alignment: .top, spacing: 24) {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 12) {
-                        Text("PRO").font(FFFont.display(20)).foregroundStyle(FFColor.warmBackground)
-                            .padding(.horizontal, 12).padding(.vertical, 4).background(RoundedRectangle(cornerRadius: 10).fill(FFColor.gold))
-                        Text("Flare & Frost").font(FFFont.body(17)).foregroundStyle(FFColor.textSecondary)
+            TempleBackground(mood: .gold)
+            Sunburst().fill(PColor.sunGold.opacity(0.07)).ignoresSafeArea().offset(x: -200, y: -60)
+            FitHeight { HStack(alignment: .top, spacing: 28) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 14) {
+                        HStack(spacing: -10) {
+                            HeroArt(hero: .flare, skinId: "flare.gold", height: 70)
+                            HeroArt(hero: .frost, skinId: "frost.aurora", height: 66)
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Label("PRO", systemImage: "crown").font(FFFont.display(20)).foregroundStyle(Color(hex: "#3A1E00"))
+                                .padding(.horizontal, 14).padding(.vertical, 4)
+                                .background(Capsule().fill(LinearGradient(colors: [Color(hex: "#FFF0B0"), Color(hex: "#FFC23E")], startPoint: .top, endPoint: .bottom)))
+                            Text("Golden Ember and Aurora included").font(FFFont.body(14)).foregroundStyle(FFColor.textSecondary).oneLine(0.8)
+                        }
                     }
-                    Text("Play without ads,\nunlock everything").font(FFFont.display(28)).foregroundStyle(FFColor.snow)
+                    Text("Play without ads, unlock everything").font(FFFont.display(30)).goldTitle()
                         .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
                     // Only what Pro delivers today (review S19): Storm Peaks is marked as coming.
-                    ForEach(["No ads for you and your partner", "Unlimited hints", "2 Pro-only skins", "Pro badge in every lobby", "Storm Peaks world (coming soon)"], id: \.self) { b in
+                    ForEach(benefits.indices, id: \.self) { i in
+                        let (icon, title, sub) = benefits[i]
                         HStack(spacing: 12) {
-                            Image(systemName: "checkmark").font(.system(size: 15, weight: .heavy)).foregroundStyle(FFColor.success)
-                            Text(b).font(FFFont.body(15)).foregroundStyle(FFColor.snow)
-                                .lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
+                            Image(systemName: icon).font(.system(size: 16, weight: .bold)).foregroundStyle(PColor.trimGold)
+                                .frame(width: 38, height: 38)
+                                .background(RoundedRectangle(cornerRadius: 11).fill(PColor.sunGold.opacity(0.10)))
+                                .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(PColor.trimGold.opacity(0.6), lineWidth: 1.5))
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(title).font(FFFont.body(16, weight: .semibold)).foregroundStyle(FFColor.snow)
+                                    .lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
+                                Text(sub).font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary).oneLine(0.85)
+                            }
                         }
                     }
                 }
                 VStack(spacing: 12) {
                     plan(yearly: true)
                     plan(yearly: false)
-                    Button(yearly ? "Start free trial" : "Subscribe") {
+                    Button {
                         Task { if await store.buy(yearly ? Products.proYearly : Products.proMonthly) { app.replaceTop(.welcomePro) } }
-                    }
-                    .buttonStyle(.ffPro)
+                    } label: { Label(yearly ? "Start free trial" : "Subscribe", systemImage: "crown") }
+                    .buttonStyle(.gem(.gold, height: 58))
                     .disabled(store.busy)
                     .accessibilityIdentifier("paywall.buy")
                     Text(yearly ? "7 days free, then \(store.price(Products.proYearly) ?? "€19.99") a year. Cancel any time in Settings." : "Renews every month. Cancel any time in Settings.")
                         .font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary).multilineTextAlignment(.center)
                     if let m = store.message {
-                        Text(m).font(FFFont.body(13)).foregroundStyle(FFColor.gold).multilineTextAlignment(.center)
+                        Text(m).font(FFFont.body(13)).foregroundStyle(PColor.trimGold).multilineTextAlignment(.center)
                     }
                     HStack(spacing: 22) {
                         Button("Restore") { Task { await store.restore() } }
                         Link("Terms", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
                         Link("Privacy", destination: URL(string: "https://mortukans.github.io/flarefrost/privacy.html")!)
                     }
-                    .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.textSecondary).underline()
+                    .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.textSecondary)
                 }
-                .frame(width: FFLayout.isSmall ? 260 : 300)
-                .padding(.top, 34)
-            }
+                .frame(width: FFLayout.isSmall ? 270 : 330)
+                .padding(.top, 26)
+            } }
             .padding(.leading, FFLayout.side)
-            .padding(.trailing, FFLayout.isSmall ? 56 : 70)
-            .padding(.top, 16)
-            IconButton(systemName: "xmark", label: "Close") { app.pop() }
-                .padding(.trailing, 20).padding(.top, 12)
-                .accessibilityIdentifier("paywall.close")
+            .padding(.trailing, FFLayout.isSmall ? 56 : 76)
+            .padding(.vertical, 12)
+            Button { app.pop() } label: {
+                Image(systemName: "xmark").font(.system(size: 18, weight: .bold)).foregroundStyle(FFColor.snow)
+                    .frame(width: 44, height: 44).glassPanel(radius: 22)
+            }
+            .accessibilityLabel("Close")
+            .accessibilityIdentifier("paywall.close")
+            .padding(.trailing, 14).padding(.top, 10)
         }
     }
 
     private func plan(yearly isYearly: Bool) -> some View {
         let selected = yearly == isYearly
         let price = store.price(isYearly ? Products.proYearly : Products.proMonthly) ?? (isYearly ? "€19.99" : "€2.99")
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         return Button { yearly = isYearly } label: {
             HStack(spacing: 14) {
-                Image(systemName: selected ? "largecircle.fill.circle" : "circle").font(.system(size: 24)).foregroundStyle(selected ? FFColor.gold : FFColor.stoneEdge)
+                ZStack {
+                    Circle().strokeBorder(selected ? PColor.sunGold : FFColor.stoneEdge, lineWidth: 3)
+                    if selected { Circle().fill(PColor.sunGold).padding(6) }
+                }
+                .frame(width: 28, height: 28)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(isYearly ? "Yearly" : "Monthly") · \(price)").font(FFFont.display(20)).foregroundStyle(FFColor.snow).oneLine()
-                    if isYearly { Text("7 days free, then €1.67 a month").font(FFFont.body(14)).foregroundStyle(FFColor.gold).oneLine() }
+                    Text("\(isYearly ? "Yearly" : "Monthly") · \(price)").font(FFFont.display(21)).foregroundStyle(FFColor.snow).oneLine()
+                    if isYearly { Text("7 days free, then €1.67 a month").font(FFFont.body(14)).foregroundStyle(PColor.trimGoldLight).oneLine() }
                 }
                 Spacer()
             }
             .padding(.horizontal, 16).frame(minHeight: isYearly ? 74 : 58)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(selected ? Color(hex: "#2A1E0A") : FFColor.stone))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(selected ? FFColor.gold : FFColor.stoneLight, lineWidth: selected ? 3 : 1.5))
+            .background(shape.fill(selected ? LinearGradient(colors: [Color(hex: "#2A1E0A"), Color(hex: "#1A1206")], startPoint: .top, endPoint: .bottom)
+                                             : LinearGradient(colors: [Color(hex: "#24224A"), Color(hex: "#15132A")], startPoint: .top, endPoint: .bottom)))
+            .overlay(shape.strokeBorder(selected ? PColor.sunGold : .white.opacity(0.14), lineWidth: selected ? 3 : 1.5))
+            .shadow(color: selected ? PColor.sunGold.opacity(0.35) : .clear, radius: 12)
             .overlay(alignment: .topTrailing) {
                 if isYearly {
                     Text("SAVE 44%").font(FFFont.body(12, weight: .bold)).foregroundStyle(FFColor.midnight)
@@ -146,54 +175,82 @@ struct ShopSkinsView: View {
     var body: some View {
         let skins = Skin.all.filter { $0.hero == hero }
         let shown = preview ?? save.equippedSkin(for: hero)
-        VStack(alignment: .leading, spacing: 14) {
-            ScreenHeader(title: "Shop") {
-                shopTabs(selected: 0)
-                coins
-            }
-            HStack(spacing: 18) {
-                VStack(spacing: 10) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 22).fill(hero == .flare ? FFColor.warmBackground : FFColor.coldBackground)
-                        SkinnedHero(skin: shown, height: 120)
-                    }
-                    .frame(width: 210, height: 180)
-                    Text(shown.name).font(FFFont.display(22)).foregroundStyle(FFColor.snow).oneLine()
-                    HStack(spacing: 0) {
-                        heroTab(.flare)
-                        heroTab(.frost)
-                    }
-                    .padding(4).background(Capsule().fill(FFColor.stone))
+        ZStack {
+            TempleBackground(mood: .night)
+            VStack(alignment: .leading, spacing: 12) {
+                ScreenHeader(title: "Shop") {
+                    shopTabs(selected: 0)
+                    coins
                 }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
-                    ForEach(skins) { s in skinCell(s) }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                FitHeight { HStack(alignment: .top, spacing: 18) {
+                    previewPanel(shown)
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3), spacing: 14) {
+                        ForEach(skins) { s in skinCell(s) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .top)
+                } }
+                if let m = store.message { Text(m).font(FFFont.body(13)).foregroundStyle(PColor.trimGold) }
             }
-            if let m = store.message { Text(m).font(FFFont.body(13)).foregroundStyle(FFColor.gold) }
+            .padding(.horizontal, FFLayout.side)
+            .padding(.vertical, 12)
         }
-        .padding(.horizontal, FFLayout.side)
-        .padding(.vertical, 16)
-        .background(FFColor.midnight.ignoresSafeArea())
     }
 
     private var coins: some View {
-        Chip(fill: FFColor.stone) {
-            Image(systemName: "circle.circle.fill").foregroundStyle(FFColor.gold)
-            Text(save.data.coins.formatted()).font(FFFont.display(18)).foregroundStyle(FFColor.snow)
+        Chip {
+            CoinIcon(size: 22)
+            Text(save.data.coins.formatted()).font(FFFont.display(19)).foregroundStyle(FFColor.snow)
         }
+    }
+
+    /// Spotlit preview on a pedestal (premium P6).
+    private func previewPanel(_ shown: Skin) -> some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 10) { heroTab(.flare); heroTab(.frost) }
+            ZStack(alignment: .bottom) {
+                Ellipse().fill(RadialGradient(colors: [shown.hero.color.opacity(0.35), .clear], center: .center, startRadius: 4, endRadius: 110))
+                    .frame(width: 230, height: 170).offset(y: -30)
+                Pedestal(hero: shown.hero, width: 170)
+                SkinnedHero(skin: shown, height: FFLayout.isSmall ? 120 : 150).padding(.bottom, 10)
+            }
+            .frame(height: FFLayout.isSmall ? 150 : 185)
+            HStack(spacing: 8) {
+                RarityChip(rarity: shown.rarity)
+                Text(shown.name).font(FFFont.display(24)).foregroundStyle(FFColor.snow).oneLine()
+            }
+            Text(info(shown)).font(FFFont.body(14)).foregroundStyle(PColor.trimGold).oneLine(0.8)
+        }
+        .padding(16)
+        .frame(width: FFLayout.isSmall ? 230 : 280)
+        .glassPanel(radius: 26)
+    }
+
+    private func info(_ s: Skin) -> String {
+        if s.proOnly { return "Included with Pro" }
+        if s.pack != nil {
+            let partner = Skin.all.first { $0.pack == s.pack && $0.id != s.id }
+            return partner.map { "Pack with \($0.name) for \($0.hero.displayName)" } ?? "Skin pack"
+        }
+        if let p = s.price, p > 0 { return "\(p) coins" }
+        return "The classic look"
     }
 
     private func heroTab(_ h: Hero) -> some View {
         Button { hero = h; preview = nil } label: {
-            Text(h.displayName).font(FFFont.display(16)).foregroundStyle(hero == h ? FFColor.midnight : FFColor.textSecondary)
-                .padding(.horizontal, 18).frame(height: 34).background(Capsule().fill(hero == h ? h.color : .clear))
+            Text(h.displayName).font(FFFont.display(17)).foregroundStyle(hero == h ? h.textColor : FFColor.textSecondary)
+                .padding(.horizontal, 18).frame(height: 38)
+                .background(RoundedRectangle(cornerRadius: 12).fill(hero == h ? h.color.opacity(0.18) : Color.black.opacity(0.25)))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(hero == h ? h.color : .white.opacity(0.12), lineWidth: 1.5))
         }
+        .buttonStyle(.plain)
     }
 
+    /// Collectible card: rarity border and label, hero, name, status (premium P6).
     private func skinCell(_ s: Skin) -> some View {
         let owned = save.data.ownedSkins.contains(s.id) || (s.proOnly && store.isPro)
         let equipped = save.data.equipped[s.hero.rawValue] == s.id
+        let tint = s.rarity.color
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         return Button {
             preview = s
             if owned {
@@ -206,23 +263,59 @@ struct ShopSkinsView: View {
                 Task { _ = await store.buy(pack) }
             }
         } label: {
-            VStack(spacing: 6) {
-                SkinnedHero(skin: s, height: 50)
-                Text(s.name).font(FFFont.body(14, weight: .semibold)).foregroundStyle(FFColor.snow).oneLine()
+            VStack(spacing: 4) {
+                Text(s.rarity.rawValue.uppercased()).font(FFFont.body(11, weight: .bold)).tracking(1.2).foregroundStyle(tint)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                SkinnedHero(skin: s, height: FFLayout.isSmall ? 44 : 56)
+                Text(s.name).font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.snow).oneLine()
                 Group {
-                    if equipped { Text("Equipped").foregroundStyle(FFColor.success) }
-                    else if owned { Text("Owned").foregroundStyle(FFColor.textSecondary) }
-                    else if s.proOnly { Text("Pro").foregroundStyle(FFColor.gold) }
-                    else if let p = s.price { Text("\(p) coins").foregroundStyle(FFColor.gold) }
-                    else { Text("Pack \(store.price(StoreService.skinPack) ?? "€1.99")").foregroundStyle(FFColor.gold) }
+                    if equipped {
+                        Text("Equipped").font(FFFont.display(15)).foregroundStyle(Color(hex: "#3A1E00"))
+                            .padding(.horizontal, 12).frame(height: 26).background(Capsule().fill(PColor.sunGold))
+                    } else if owned {
+                        Text("Owned").font(FFFont.body(14, weight: .semibold)).foregroundStyle(FFColor.textSecondary).frame(height: 26)
+                    } else if s.proOnly {
+                        Label("Pro", systemImage: "crown").font(FFFont.display(15)).foregroundStyle(PColor.trimGoldLight)
+                            .padding(.horizontal, 12).frame(height: 26).background(Capsule().fill(Color.black.opacity(0.35)))
+                    } else if let p = s.price {
+                        HStack(spacing: 4) { CoinIcon(size: 15); Text("\(p)").font(FFFont.display(15)).foregroundStyle(FFColor.snow) }
+                            .padding(.horizontal, 12).frame(height: 26).background(Capsule().fill(Color.black.opacity(0.35)))
+                    } else {
+                        Text(store.price(StoreService.skinPack) ?? "€1.99").font(FFFont.display(15)).foregroundStyle(FFColor.snow)
+                            .padding(.horizontal, 12).frame(height: 26).background(Capsule().fill(Color.black.opacity(0.35)))
+                    }
                 }
-                .font(FFFont.body(13, weight: .semibold))
             }
-            .frame(maxWidth: .infinity, minHeight: 118)
-            .background(RoundedRectangle(cornerRadius: 18).fill(FFColor.stone))
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(equipped ? FFColor.success : (preview?.id == s.id ? FFColor.gold : .clear), lineWidth: 2.5))
+            .padding(10)
+            .frame(maxWidth: .infinity, minHeight: FFLayout.isSmall ? 112 : 132)
+            .background(shape.fill(LinearGradient(colors: [tint.opacity(0.16), Color(hex: "#15132A").opacity(0.9)], startPoint: .top, endPoint: .bottom)))
+            .overlay(shape.strokeBorder(tint.opacity(0.9), lineWidth: 2.5))
+            .overlay(shape.inset(by: -5).strokeBorder(preview?.id == s.id ? PColor.trimGoldLight : .clear, lineWidth: 3))
+            .shadow(color: tint.opacity(s.rarity == .common ? 0 : 0.35), radius: 10)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("\(s.name), \(s.rarity.rawValue)\(equipped ? ", equipped" : owned ? ", owned" : "")")
+    }
+}
+
+/// Small rarity label with a border in the tier colour.
+struct RarityChip: View {
+    let rarity: Skin.Rarity
+    var body: some View {
+        Text(rarity.rawValue.uppercased()).font(FFFont.body(12, weight: .bold)).tracking(1.2).foregroundStyle(rarity.color)
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(rarity.color, lineWidth: 1.5))
+    }
+}
+
+extension Skin.Rarity {
+    var color: Color {
+        switch self {
+        case .common: return PColor.rarityCommon
+        case .rare: return PColor.rarityRare
+        case .epic: return PColor.rarityEpic
+        case .legendary: return PColor.rarityLegendary
+        }
     }
 }
 
@@ -234,12 +327,13 @@ struct ShopTabs: View {
             tab("Skins", 0) { app.replaceTop(.skins) }
             tab("Packs & coins", 1) { app.replaceTop(.packs) }
         }
-        .padding(4).background(Capsule().fill(FFColor.stone))
+        .padding(4).glassPanel(radius: 24)
     }
     private func tab(_ t: String, _ i: Int, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(t).font(FFFont.display(16)).foregroundStyle(selected == i ? FFColor.midnight : FFColor.textSecondary)
-                .padding(.horizontal, 16).frame(height: 36).background(Capsule().fill(selected == i ? FFColor.gold : .clear))
+            Text(t).font(FFFont.display(17)).foregroundStyle(selected == i ? Color(hex: "#3A1E00") : FFColor.textSecondary)
+                .padding(.horizontal, 16).frame(height: 38)
+                .background(Capsule().fill(selected == i ? LinearGradient(colors: [Color(hex: "#FFF0B0"), Color(hex: "#FFC23E")], startPoint: .top, endPoint: .bottom) : LinearGradient(colors: [.clear], startPoint: .top, endPoint: .bottom)))
         }
         .accessibilityIdentifier("shop.tab\(i)")
     }
@@ -315,7 +409,7 @@ struct ShopPacksView: View {
         }
         .padding(.horizontal, FFLayout.side)
         .padding(.vertical, 16)
-        .background(FFColor.midnight.ignoresSafeArea())
+        .background(TempleBackground(mood: .night))
     }
 
     private func fallbackPrice(_ id: String) -> String {

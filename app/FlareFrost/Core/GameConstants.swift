@@ -50,6 +50,10 @@ enum Progression {
     static let starsToUnlock: [Int: Int] = [2: 10, 3: 60, 4: 90]
     static let coinsPerLevel = 20
     static let coinsPerStar = 10
+    /// World-star rewards (premium hand-off, sample values to be confirmed): a chest at 10 stars in a
+    /// world, a crown (gold profile frame) at all of a world's stars.
+    static let chestStars = 10
+    static let chestCoins = 150
 }
 
 enum AdRules {

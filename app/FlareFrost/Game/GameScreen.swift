@@ -81,12 +81,15 @@ struct GameScreen: View {
             HStack(alignment: .top, spacing: 12) {
                 IconButton(systemName: "pause.fill", label: "Pause") { session.pause() }
                     .accessibilityIdentifier("game.pause")
-                Chip(fill: Color.black.opacity(0.55)) {
+                // Glass HUD (premium P4): level · time · gems, with thin dividers.
+                Chip {
                     Text("\(session.level.id) \(session.level.name)").font(FFFont.display(17)).foregroundStyle(FFColor.snow).oneLine()
                     if !session.isTutorial {
-                        Text(formatTime(session.clock)).font(FFFont.display(17)).foregroundStyle(FFColor.gold).monospacedDigit()
+                        divider
+                        Image(systemName: "clock").font(.system(size: 14, weight: .semibold)).foregroundStyle(PColor.trimGoldLight)
+                        Text(formatTime(session.clock)).font(FFFont.display(17)).foregroundStyle(PColor.trimGoldLight).monospacedDigit()
+                        divider
                         gemCount(.flare, session.gems.flare, session.gems.flareTotal)
-                        Text("·").foregroundStyle(FFColor.textSecondary)
                         gemCount(.frost, session.gems.frost, session.gems.frostTotal)
                     }
                 }
@@ -99,17 +102,21 @@ struct GameScreen: View {
         }
     }
 
+    private var divider: some View {
+        Rectangle().fill(PColor.trimGold.opacity(0.35)).frame(width: 1, height: 20)
+    }
+
     private func gemCount(_ hero: Hero, _ n: Int, _ total: Int) -> some View {
         HStack(spacing: 4) {
-            Image(systemName: "diamond.fill").font(.system(size: 12)).foregroundStyle(hero == .flare ? FFColor.ember : FFColor.frost)
-            Text("\(n)/\(total)").font(FFFont.display(16)).foregroundStyle(hero.textColor)
+            GemIcon(hero: hero, size: 16)
+            Text("\(n)/\(total)").font(FFFont.display(16)).foregroundStyle(FFColor.snow)
         }
         .accessibilityLabel("\(hero.displayName) gems \(n) of \(total)")
     }
 
     private var swapControl: some View {
         HStack(spacing: 10) {
-            Chip(fill: Color.black.opacity(0.55)) {
+            Chip {
                 (Text("Playing as ").foregroundColor(FFColor.textSecondary) + Text(session.activeHero.displayName).foregroundColor(session.activeHero.textColor).bold())
                     .font(FFFont.body(14))
             }
@@ -136,13 +143,16 @@ struct GameScreen: View {
     private var partnerChip: some View {
         HStack(spacing: 10) {
             Button { showEmotes = true } label: {
-                Image(systemName: "face.smiling.inverse").font(.system(size: 20, weight: .bold)).foregroundStyle(FFColor.gold)
-                    .frame(width: 44, height: 44).background(Circle().fill(Color.black.opacity(0.55)))
+                Image(systemName: "bubble.left").font(.system(size: 19, weight: .semibold)).foregroundStyle(FFColor.snow)
+                    .frame(width: 44, height: 44).glassPanel(radius: 14)
             }
             .accessibilityLabel("Emotes")
             .accessibilityIdentifier("game.emotes")
-            Chip(fill: Color.black.opacity(0.55)) {
-                Circle().fill(session.localHero.other.color).frame(width: 10, height: 10)
+            Chip {
+                Text(String((session.partnerName ?? "P").prefix(1)).uppercased()).font(FFFont.name(14)).foregroundStyle(.white)
+                    .frame(width: 30, height: 30)
+                    .background(Circle().fill(session.localHero.other.color))
+                    .overlay(Circle().strokeBorder(PColor.trimGold, lineWidth: 2))
                 Text(session.partnerName ?? "Partner").font(FFFont.name(14, weight: .semibold)).foregroundStyle(FFColor.snow).oneLine()
                 Text("as \(session.localHero.other.displayName)").font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary)
                 ConnectionBars(bars: session.connectionBars)

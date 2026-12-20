@@ -41,91 +41,163 @@ struct HomeView: View {
     @EnvironmentObject var store: StoreService
     @EnvironmentObject var match: MatchService
 
+    private var small: Bool { FFLayout.isSmall }
+
     var body: some View {
         ZStack {
-            SplitBackground()
-            // Floor band with both heroes standing on it (design 03).
+            TempleBackground(mood: .split)
+            // Floor band with both heroes on lit pedestals (premium P1).
             VStack(spacing: 0) {
                 Spacer()
-                // On short phones the heroes are smaller and further left so they never sit under the
-                // buttons on the right (R2-4).
-                HStack(alignment: .bottom, spacing: FFLayout.isSmall ? 22 : 46) {
-                    HeroImage(hero: .flare, height: FFLayout.isSmall ? 108 : 150)
-                    HeroImage(hero: .frost, height: FFLayout.isSmall ? 100 : 140)
+                HStack(alignment: .bottom, spacing: small ? 6 : 26) {
+                    heroOnPedestal(.flare, height: small ? 112 : 160)
+                    heroOnPedestal(.frost, height: small ? 104 : 150)
                     Spacer()
                 }
-                .padding(.leading, FFLayout.isSmall ? 96 : 150)
-                Rectangle().fill(Color(hex: "#120C18")).frame(height: 30)
-                    .overlay(alignment: .top) { Rectangle().fill(FFColor.stoneEdge.opacity(0.6)).frame(height: 2) }
+                .padding(.leading, small ? 86 : 140)
+                LinearGradient(colors: [Color(hex: "#2A2648"), Color(hex: "#15132A")], startPoint: .top, endPoint: .bottom)
+                    .frame(height: small ? 34 : 44)
+                    .overlay(alignment: .top) {
+                        LinearGradient(colors: [FFColor.ember.opacity(0.7), Color(hex: "#6E6894"), FFColor.glacier.opacity(0.7)], startPoint: .leading, endPoint: .trailing).frame(height: 2)
+                    }
             }
             .ignoresSafeArea()
             HStack(alignment: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 14) {
-                    Button { app.push(.profile) } label: {
-                        HStack(spacing: 10) {
-                            Text(String(match.playerName.prefix(1)).uppercased())
-                                .font(FFFont.display(20)).foregroundStyle(FFColor.warmBackground)
-                                .frame(width: 36, height: 36).background(Circle().fill(FFColor.ember))
-                            // Name and stars on one line: the name may shrink or truncate, the stars never (R2-4).
-                            Text(match.playerName).font(FFFont.name(17)).foregroundStyle(FFColor.snow)
-                                .lineLimit(1).minimumScaleFactor(0.8).truncationMode(.tail)
-                            Text("★ \(save.totalStars)").font(FFFont.display(17)).foregroundStyle(FFColor.gold)
-                                .fixedSize().layoutPriority(1)
-                        }
-                        .padding(.leading, 6).padding(.trailing, 16).frame(height: 48)
-                        .background(Capsule().fill(Color.black.opacity(0.35)))
-                    }
-                    .accessibilityIdentifier("home.profile")
-                    sideButton("bag", "Shop") { app.push(.skins) }.accessibilityIdentifier("home.shop")
+                    playerChip
+                    sideButton("bag", "Shop", badge: shopBadge) { app.push(.skins) }.accessibilityIdentifier("home.shop")
                     sideButton("trophy", "Awards") { app.push(.profile) }
                     Spacer()
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
                 Spacer(minLength: 0)
-                VStack(alignment: .trailing, spacing: 14) {
+                VStack(alignment: .trailing, spacing: small ? 10 : 14) {
                     HStack(spacing: 10) {
                         Chip {
-                            Image(systemName: "circle.circle.fill").foregroundStyle(FFColor.gold)
-                            Text(save.data.coins.formatted()).font(FFFont.display(18)).foregroundStyle(FFColor.snow)
+                            CoinIcon(size: 22)
+                            Text(save.data.coins.formatted()).font(FFFont.display(19)).foregroundStyle(FFColor.snow)
                         }
                         .accessibilityLabel("\(save.data.coins) coins")
                         if !store.isPro {
-                            Button("Go Pro") { app.push(.paywall) }
-                                .font(FFFont.display(18)).foregroundStyle(FFColor.warmBackground)
-                                .padding(.horizontal, 18).frame(height: 44).background(Capsule().fill(FFColor.gold))
+                            Button { app.push(.paywall) } label: { Label("Pro", systemImage: "crown") }
+                                .buttonStyle(.gem(.gold, height: 44))
+                                .frame(width: 104)
                                 .accessibilityIdentifier("home.pro")
                         } else {
-                            Text("PRO").font(FFFont.display(16)).foregroundStyle(FFColor.warmBackground)
-                                .padding(.horizontal, 14).frame(height: 32).background(Capsule().fill(FFColor.gold))
+                            Label("PRO", systemImage: "crown.fill").font(FFFont.display(16)).foregroundStyle(Color(hex: "#3A1E00"))
+                                .padding(.horizontal, 14).frame(height: 34).background(Capsule().fill(PColor.sunGold))
                         }
                         IconButton(systemName: "gearshape.fill", label: "Settings") { app.push(.settings) }
                             .accessibilityIdentifier("home.settings")
                     }
-                    Wordmark(size: 44).padding(.vertical, 2)
-                    Button { app.push(.worlds) } label: { Label("Play", systemImage: "play.fill") }
-                        .buttonStyle(FFButtonStyle(height: 62))
-                        .accessibilityIdentifier("home.play")
+                    LogoView(size: small ? 40 : 50).padding(.vertical, small ? 0 : 2)
+                    Button { app.push(.worlds) } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: "play.fill").font(.system(size: 22, weight: .bold))
+                            VStack(spacing: 0) {
+                                Text("Play").font(FFFont.display(small ? 24 : 28))
+                                if let next = nextLevel {
+                                    Text("World \(next.world) · Level \(next.id)").font(FFFont.body(13, weight: .semibold)).opacity(0.9)
+                                }
+                            }
+                        }
+                    }
+                    .buttonStyle(.gem(.fire, height: small ? 60 : 70))
+                    .accessibilityIdentifier("home.play")
                     Button { app.push(.onlineHub) } label: { Label("Play online", systemImage: "person.2.fill") }
-                        .buttonStyle(FFButtonStyle(fill: FFColor.glacierButton, edge: FFColor.glacierShadow, height: 54))
+                        .buttonStyle(.gem(.ice, height: small ? 50 : 56))
                         .accessibilityIdentifier("home.online")
                     dailyCard
                 }
-                .frame(width: FFLayout.isSmall ? 300 : 330)
+                .frame(width: small ? 300 : 360)
             }
             .padding(.horizontal, FFLayout.side)
-            .padding(.vertical, 16)
+            .padding(.vertical, small ? 10 : 16)
         }
     }
 
-    private func sideButton(_ icon: String, _ title: String, action: @escaping () -> Void) -> some View {
+    /// First open level not finished yet, else the last one.
+    private var nextLevel: Level? {
+        Catalog.shared.levels.first { save.isWorldUnlocked($0.world, pro: store.isPro) && save.isLevelUnlocked($0) && !save.record($0.id).completed }
+            ?? Catalog.shared.levels.last { save.isWorldUnlocked($0.world, pro: store.isPro) }
+    }
+
+    /// Something to collect in the shop: a skin the player can afford.
+    private var shopBadge: Bool {
+        Skin.all.contains { !save.data.ownedSkins.contains($0.id) && ($0.price ?? Int.max) <= save.data.coins }
+    }
+
+    private func heroOnPedestal(_ hero: Hero, height: CGFloat) -> some View {
+        VStack(spacing: -height * 0.06) {
+            HeroArt(hero: hero, height: height, bob: true)
+            Pedestal(hero: hero, width: height * 0.95)
+        }
+    }
+
+    /// Player chip: avatar (gold frame with a world crown), name in Inter, progress bar, stars.
+    private var playerChip: some View {
+        Button { app.push(.profile) } label: {
+            HStack(spacing: 10) {
+                Text(String(match.playerName.prefix(1)).uppercased())
+                    .font(FFFont.name(20)).foregroundStyle(.white)
+                    .frame(width: 42, height: 42)
+                    .background(Circle().fill(LinearGradient(colors: [Color(hex: "#FF8A3D"), Color(hex: "#D9381A")], startPoint: .top, endPoint: .bottom)))
+                    .overlay(Circle().strokeBorder(save.hasCrownFrame ? PColor.sunGold : PColor.trimGold.opacity(0.7), lineWidth: save.hasCrownFrame ? 3.5 : 2))
+                VStack(alignment: .leading, spacing: 5) {
+                    // Name and stars on one line: the name may shrink or truncate, the stars never (R2-4).
+                    HStack(spacing: 8) {
+                        Text(match.playerName).font(FFFont.name(16)).foregroundStyle(FFColor.snow)
+                            .lineLimit(1).minimumScaleFactor(0.8).truncationMode(.tail)
+                        Spacer(minLength: 4)
+                        HStack(spacing: 3) {
+                            StarView(size: 18)
+                            Text("\(save.totalStars)").font(FFFont.display(18)).foregroundStyle(PColor.trimGoldLight)
+                        }
+                        .fixedSize().layoutPriority(1)
+                    }
+                    // Progress bar. XP and level-ups are not decided yet, so it shows the share of all
+                    // stars collected (premium hand-off: keep it static until then).
+                    GeometryReader { g in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.black.opacity(0.4))
+                            Capsule().fill(LinearGradient(colors: [Color(hex: "#FFC13B"), Color(hex: "#FFE38A")], startPoint: .leading, endPoint: .trailing))
+                                .frame(width: max(6, g.size.width * progress))
+                        }
+                    }
+                    .frame(height: 6)
+                }
+                .frame(width: small ? 130 : 160)
+            }
+            .padding(.leading, 5).padding(.trailing, 14).padding(.vertical, 5)
+            .glassPanel(radius: 30)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home.profile")
+        .accessibilityLabel("\(match.playerName), \(save.totalStars) stars")
+    }
+
+    private var progress: CGFloat {
+        let all = Catalog.shared.levels.count * 3
+        return all > 0 ? CGFloat(save.totalStars) / CGFloat(all) : 0
+    }
+
+    private func sideButton(_ icon: String, _ title: String, badge: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 4) {
-                Image(systemName: icon).font(.system(size: 20, weight: .semibold)).foregroundStyle(icon == "bag" ? FFColor.gold : FFColor.frost)
+                Image(systemName: icon).font(.system(size: 21, weight: .semibold)).foregroundStyle(icon == "bag" ? PColor.trimGold : FFColor.frost)
                 Text(title).font(FFFont.body(13, weight: .semibold)).foregroundStyle(FFColor.snow)
             }
-            .frame(width: 64, height: 64)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.black.opacity(0.35)))
+            .frame(width: 66, height: 66)
+            .glassPanel(radius: 20)
+            .overlay(alignment: .topTrailing) {
+                if badge {
+                    Circle().fill(Color(hex: "#FF4D6A")).frame(width: 14, height: 14)
+                        .overlay(Circle().stroke(Color(hex: "#1C1A38"), lineWidth: 2)).offset(x: 4, y: -4)
+                        .accessibilityLabel("New")
+                }
+            }
         }
+        .buttonStyle(.plain)
     }
 
     private var dailyCard: some View {
@@ -133,21 +205,30 @@ struct HomeView: View {
         let best = save.data.dailyBest[DailyKey.today]
         return Button { app.push(.daily) } label: {
             HStack(spacing: 12) {
-                Image(systemName: "calendar").font(.system(size: 20, weight: .semibold)).foregroundStyle(FFColor.gold)
-                    .frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: "#3A2A10")))
-                // Label, level name, time: three lines, no break after the dot (R2-10).
+                // Time ring: the share of today that is left.
+                ZStack {
+                    Circle().stroke(Color.black.opacity(0.35), lineWidth: 4)
+                    Circle().trim(from: 0, to: CGFloat(hoursLeft) / 24).stroke(PColor.sunGold, style: StrokeStyle(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(-90))
+                    Image(systemName: "clock").font(.system(size: 17, weight: .semibold)).foregroundStyle(FFColor.snow)
+                }
+                .frame(width: 42, height: 42)
+                // Label, level name, time: no break after the dot (R2-10).
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("DAILY CHALLENGE").font(FFFont.body(11, weight: .bold)).tracking(1.2).foregroundStyle(FFColor.gold).oneLine()
-                    Text(level?.name ?? "").font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.snow).oneLine(0.85)
-                    Text(best.map { "Your best today \(formatTime($0)) · \(hoursLeft) h left" } ?? "New level today · \(hoursLeft) h left")
-                        .font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary).lineLimit(1)
+                    Text("DAILY CHALLENGE · \(hoursLeft) H LEFT").font(FFFont.body(11, weight: .bold)).tracking(1.2).foregroundStyle(PColor.trimGold).oneLine()
+                    Text(level?.name ?? "").font(FFFont.display(18)).foregroundStyle(FFColor.snow).oneLine(0.85)
+                    if let best { Text("Your best today \(formatTime(best))").font(FFFont.body(12)).foregroundStyle(FFColor.textSecondary).oneLine() }
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").foregroundStyle(FFColor.textSecondary)
+                HStack(spacing: 4) {
+                    CoinIcon(size: 16)
+                    Text("+\(Progression.coinsPerLevel)").font(FFFont.display(15)).foregroundStyle(FFColor.snow)
+                }
+                .padding(.horizontal, 10).frame(height: 30)
+                .background(Capsule().fill(Color.black.opacity(0.35)))
+                .overlay(Capsule().strokeBorder(PColor.trimGold.opacity(0.4), lineWidth: 1))
             }
             .padding(10)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.black.opacity(0.4)))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(FFColor.stoneEdge, lineWidth: 1))
+            .glassPanel(radius: 20)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("home.daily")
@@ -187,39 +268,37 @@ struct WorldMapView: View {
     @EnvironmentObject var app: AppModel
     @EnvironmentObject var save: SaveStore
     @EnvironmentObject var store: StoreService
-    @State private var visibleWorld: Int? = 1
+    @State private var selected: Int?
+    @State private var chestOpened: Int?
 
     var body: some View {
         let maxStars = Catalog.shared.levels.count * 3
-        VStack(alignment: .leading, spacing: 18) {
-            ScreenHeader(title: "Worlds") {
-                Chip(fill: FFColor.stone) {
-                    Image(systemName: "star").foregroundStyle(FFColor.gold)
-                    Text("\(save.totalStars) / \(maxStars)").font(FFFont.display(18)).foregroundStyle(FFColor.snow)
+        let sel = selected ?? currentWorld
+        ZStack {
+            TempleBackground(mood: .split)
+            VStack(alignment: .leading, spacing: 10) {
+                ScreenHeader(title: "Worlds") {
+                    Chip {
+                        StarView(size: 22)
+                        Text("\(save.totalStars) / \(maxStars)").font(FFFont.display(20)).foregroundStyle(FFColor.snow)
+                    }
                 }
-            }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 16) {
-                    ForEach(WorldInfo.all) { w in card(w) }
+                GeometryReader { geo in
+                    let pts = points(in: geo.size)
+                    let d = medallionSize(geo.size)
+                    ZStack {
+                        pathView(pts)
+                        ForEach(Array(WorldInfo.all.enumerated()), id: \.offset) { i, w in
+                            medallion(w, size: d, selected: w.number == sel)
+                                .position(pts[i])
+                        }
+                    }
                 }
-                .padding(.leading, 56)
-                .padding(.trailing, 40)
-                .scrollTargetLayout()
+                bottomPanel(WorldInfo.named(sel))
             }
-            .scrollPosition(id: $visibleWorld)
-            .scrollTargetBehavior(.viewAligned)
-            .padding(.horizontal, -56)
-            HStack(spacing: 6) {
-                ForEach(WorldInfo.all) { w in
-                    Capsule().fill((visibleWorld ?? 1) == w.number ? FFColor.snow : FFColor.stoneEdge)
-                        .frame(width: (visibleWorld ?? 1) == w.number ? 22 : 7, height: 7)
-                }
-            }
-            .frame(maxWidth: .infinity)
+            .padding(.horizontal, FFLayout.side)
+            .padding(.vertical, 12)
         }
-        .padding(.horizontal, FFLayout.side)
-        .padding(.vertical, 16)
-        .background(FFColor.midnight.ignoresSafeArea())
     }
 
     private var currentWorld: Int {
@@ -227,58 +306,138 @@ struct WorldMapView: View {
         return 1
     }
 
-    private func card(_ w: WorldInfo) -> some View {
+    private func medallionSize(_ s: CGSize) -> CGFloat { min(s.width / 6.2, s.height * 0.5, 120) }
+
+    /// Medallion centres along a gentle wave across the screen.
+    private func points(in s: CGSize) -> [CGPoint] {
+        let n = WorldInfo.all.count
+        let d = medallionSize(s)
+        let ys: [CGFloat] = [0.62, 0.36, 0.56, 0.36, 0.50]
+        return (0..<n).map { i in
+            let x = d / 2 + 6 + (s.width - d - 12) * CGFloat(i) / CGFloat(n - 1)
+            return CGPoint(x: x, y: max(d / 2 + 18, min(s.height - d / 2 - 34, s.height * ys[i % ys.count])))
+        }
+    }
+
+    /// Solid gold path between opened worlds, dotted beyond.
+    private func pathView(_ pts: [CGPoint]) -> some View {
+        let opened = WorldInfo.all.filter { save.isWorldUnlocked($0.number, pro: store.isPro) && !$0.isPro }.count
+        return ZStack {
+            ForEach(0..<(pts.count - 1), id: \.self) { i in
+                let a = pts[i], b = pts[i + 1]
+                let lit = i + 1 < opened
+                Path { p in
+                    p.move(to: a)
+                    p.addQuadCurve(to: b, control: CGPoint(x: (a.x + b.x) / 2, y: min(a.y, b.y) - 50))
+                }
+                .stroke(lit ? PColor.trimGold.opacity(0.85) : PColor.trimGold.opacity(0.55),
+                        style: StrokeStyle(lineWidth: lit ? 6 : 5, lineCap: .round, dash: lit ? [] : [2, 14]))
+                .shadow(color: lit ? PColor.sunGold.opacity(0.6) : .clear, radius: 8)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func medallion(_ w: WorldInfo, size d: CGFloat, selected: Bool) -> some View {
         let levels = Catalog.shared.levels(inWorld: w.number)
         let unlocked = save.isWorldUnlocked(w.number, pro: store.isPro)
         let here = w.number == currentWorld
-        return Button {
-            if unlocked { app.push(.levels(w.number)) } else if w.isPro && !levels.isEmpty { app.push(.paywall) }
-        } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    if here {
-                        Text("YOU ARE HERE").font(FFFont.body(12, weight: .bold)).foregroundStyle(FFColor.warmBackground)
-                            .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(FFColor.gold))
-                    } else if w.isPro {
-                        Text("PRO").font(FFFont.body(12, weight: .bold)).foregroundStyle(FFColor.warmBackground)
-                            .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(FFColor.gold))
-                    }
-                    Spacer()
-                }
-                Spacer()
-                ZStack {
-                    Image(systemName: icon(w.number)).font(.system(size: 52, weight: .regular)).foregroundStyle(w.accent.opacity(unlocked ? 1 : 0.35))
-                    if !unlocked {
-                        Image(systemName: "lock").font(.system(size: 26, weight: .semibold)).foregroundStyle(FFColor.snow).offset(y: 44)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                if !unlocked {
-                    Text(lockText(w, levels: levels)).font(FFFont.display(17)).foregroundStyle(FFColor.snow).frame(maxWidth: .infinity).padding(.top, 34)
-                }
-                Spacer()
-                Text(w.name).font(FFFont.display(24)).foregroundStyle(FFColor.snow.opacity(unlocked ? 1 : 0.45)).oneLine()
-                Text("World \(w.number) · \(w.short)").font(FFFont.body(14)).foregroundStyle(FFColor.textSecondary).oneLine()
-                if unlocked {
-                    HStack(spacing: 4) {
-                        Image(systemName: "star").foregroundStyle(FFColor.gold)
-                        Text("\(save.stars(inWorld: w.number)) / \(levels.count * 3)").font(FFFont.display(17)).foregroundStyle(FFColor.gold)
-                    }
-                }
+        let colors: [Color] = {
+            switch w.number {
+            case 1: return [Color(hex: "#FF8A4A"), Color(hex: "#C8400F"), Color(hex: "#7A1E06")]
+            case 2: return [Color(hex: "#8EDCFF"), Color(hex: "#2E95E8"), Color(hex: "#1660B0")]
+            case 3: return [Color(hex: "#6A5A44"), Color(hex: "#3A2E20"), Color(hex: "#221A12")]
+            case 4: return [Color(hex: "#6A4AA8"), Color(hex: "#3A2470"), Color(hex: "#1E1240")]
+            default: return [Color(hex: "#9AA6D8"), Color(hex: "#5A64A0"), Color(hex: "#2E3466")]
             }
-            .padding(18)
-            .frame(width: 230, height: 262)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(LinearGradient(colors: [w.warm, w.warm.opacity(0.35)], startPoint: .top, endPoint: .bottom)))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(here ? FFColor.gold : w.accent.opacity(0.25), lineWidth: here ? 4 : 1))
+        }()
+        return Button {
+            if selected, unlocked { app.push(.levels(w.number)) }
+            else { withAnimation(.easeOut(duration: 0.2)) { self.selected = w.number } }
+        } label: {
+            VStack(spacing: 4) {
+                ZStack {
+                    Circle().fill(RadialGradient(colors: colors, center: UnitPoint(x: 0.4, y: 0.3), startRadius: 2, endRadius: d * 0.7))
+                    Circle().strokeBorder(unlocked || w.isPro ? PColor.trimGold : FFColor.stoneEdge, lineWidth: unlocked ? 5 : 4)
+                    Image(systemName: unlocked ? icon(w.number) : "lock")
+                        .font(.system(size: d * (unlocked ? 0.36 : 0.26), weight: .semibold))
+                        .foregroundStyle(.white.opacity(unlocked ? 0.95 : 0.55))
+                }
+                .frame(width: d, height: d)
+                .shadow(color: selected ? (w.number == 1 ? FFColor.ember : FFColor.glacier).opacity(0.7) : .black.opacity(0.4), radius: selected ? 18 : 8)
+                .overlay(alignment: .topTrailing) {
+                    if w.isPro {
+                        Text("PRO").font(FFFont.body(11, weight: .bold)).foregroundStyle(FFColor.warmBackground)
+                            .padding(.horizontal, 8).padding(.vertical, 3).background(Capsule().fill(PColor.sunGold))
+                            .offset(x: 6, y: -4)
+                    }
+                }
+                .overlay(alignment: .top) {
+                    if here {
+                        HStack(spacing: -6) {
+                            HeroArt(hero: .flare, mood: .happy, height: d * 0.5, glow: false, bob: true)
+                            HeroArt(hero: .frost, mood: .happy, height: d * 0.48, glow: false, bob: true)
+                        }
+                        .offset(y: -d * 0.36)
+                    }
+                }
+                Text(w.name).font(FFFont.display(min(20, d * 0.2))).goldTitle([FFColor.snow, FFColor.snow.opacity(unlocked ? 1 : 0.6)]).oneLine()
+                    .frame(width: d * 1.5)
+                Text(subtitle(w, levels: levels, unlocked: unlocked, here: here))
+                    .font(FFFont.body(min(15, d * 0.14))).foregroundStyle(w.isPro ? PColor.sunGold : (unlocked ? PColor.trimGold : FFColor.textSecondary))
+                    .oneLine(0.7).frame(width: d * 1.6)
+            }
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("world.\(w.number)")
+        .accessibilityLabel("\(w.name), \(subtitle(w, levels: levels, unlocked: unlocked, here: here))")
     }
 
-    private func lockText(_ w: WorldInfo, levels: [Level]) -> String {
-        if levels.isEmpty { return "Coming soon" }
-        if w.isPro { return "Pro world" }
-        return "Need \(Catalog.shared.starsToUnlock[w.number] ?? 0) stars"
+    private func subtitle(_ w: WorldInfo, levels: [Level], unlocked: Bool, here: Bool) -> String {
+        if levels.isEmpty { return w.isPro ? "Pro · coming soon" : "Coming soon" }
+        if !unlocked { return w.isPro ? "Pro world" : "Need \(Catalog.shared.starsToUnlock[w.number] ?? 0) stars" }
+        let s = "★ \(save.stars(inWorld: w.number)) / \(save.maxStars(inWorld: w.number))"
+        return here ? s + " · You are here" : s
+    }
+
+    /// World name, what it teaches, the stars bar with the chest, and Enter.
+    private func bottomPanel(_ w: WorldInfo) -> some View {
+        let unlocked = save.isWorldUnlocked(w.number, pro: store.isPro)
+        let stars = save.stars(inWorld: w.number), maxS = save.maxStars(inWorld: w.number)
+        return HStack(spacing: 18) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("WORLD \(w.number)").font(FFFont.body(12, weight: .bold)).tracking(1.5).foregroundStyle(w.number == 1 ? FFColor.emberText : FFColor.frost)
+                Text(w.name).font(FFFont.display(24)).foregroundStyle(FFColor.snow).oneLine()
+            }
+            .frame(width: FFLayout.isSmall ? 150 : 190, alignment: .leading)
+            if maxS > 0 {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(w.teaches).font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary).oneLine(0.8)
+                        Spacer(minLength: 6)
+                        Text(chestText(w.number, stars: stars, maxS: maxS)).font(FFFont.body(13, weight: .semibold)).foregroundStyle(PColor.trimGold).oneLine(0.8)
+                    }
+                    WorldStarsBar(world: w.number, stars: stars, maxStars: maxS, compact: true, opened: $chestOpened)
+                }
+            } else {
+                Text(w.teaches).font(FFFont.body(14)).foregroundStyle(FFColor.textSecondary).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Button { if unlocked { app.push(.levels(w.number)) } else if w.isPro && maxS > 0 { app.push(.paywall) } } label: {
+                Label(unlocked ? "Enter" : (w.isPro && maxS > 0 ? "Go Pro" : "Locked"), systemImage: unlocked ? "play.fill" : "lock.fill")
+            }
+            .buttonStyle(.gem(unlocked ? (w.number == 1 ? .fire : .ice) : (w.isPro && maxS > 0 ? .gold : .glass), height: 52))
+            .frame(width: FFLayout.isSmall ? 130 : 170)
+            .disabled(!unlocked && !(w.isPro && maxS > 0))
+            .accessibilityIdentifier("worlds.enter")
+        }
+        .padding(.horizontal, 18).padding(.vertical, 12)
+        .glassPanel(radius: 24)
+    }
+
+    private func chestText(_ world: Int, stars: Int, maxS: Int) -> String {
+        if save.data.claimedChests.contains(world) { return "\(stars) / \(maxS) stars · chest opened" }
+        if maxS < Progression.chestStars { return "\(stars) / \(maxS) stars" }
+        return "\(stars) / \(maxS) stars · chest at \(Progression.chestStars)"
     }
 
     private func icon(_ n: Int) -> String {
@@ -287,8 +446,80 @@ struct WorldMapView: View {
         case 2: return "snowflake"
         case 3: return "sun.max"
         case 4: return "lightbulb"
-        default: return "cloud.bolt"
+        default: return "bolt"
         }
+    }
+}
+
+/// A world's stars bar with its rewards: checkpoint at half, chest at 10 stars, crown at all stars
+/// (premium P2/P3). Tapping a ready chest opens it.
+struct WorldStarsBar: View {
+    @EnvironmentObject var save: SaveStore
+    let world: Int
+    let stars: Int
+    let maxStars: Int
+    var compact = false
+    @Binding var opened: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pulse = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let f = maxStars > 0 ? CGFloat(stars) / CGFloat(maxStars) : 0
+            let markerSize: CGFloat = compact ? 30 : 40
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.black.opacity(0.35)).frame(height: compact ? 12 : 16)
+                Capsule().fill(LinearGradient(colors: world == 2 ? [Color(hex: "#5BC8FF"), Color(hex: "#B8ECFF")] : [Color(hex: "#FFC13B"), Color(hex: "#FFE38A")], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: max(compact ? 12 : 16, w * f), height: compact ? 12 : 16)
+                    .shadow(color: (world == 2 ? FFColor.glacier : PColor.sunGold).opacity(0.5), radius: 6)
+                // Checkpoint at half.
+                marker(icon: "checkmark", fill: stars * 2 >= maxStars ? Color(hex: "#5A5480") : Color(hex: "#2C2A55"), size: markerSize)
+                    .position(x: w * 0.5, y: geo.size.height / 2)
+                    .accessibilityLabel("Halfway checkpoint")
+                if maxStars >= Progression.chestStars {
+                    let ready = save.chestReady(world: world)
+                    let claimed = save.data.claimedChests.contains(world)
+                    Button {
+                        if let coins = save.claimChest(world: world) {
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.5)) { opened = world }
+                            UINotificationFeedbackGenerator().notificationOccurred(.success)
+                            _ = coins
+                        }
+                    } label: {
+                        marker(icon: claimed ? "shippingbox.and.arrow.backward.fill" : "shippingbox.fill", fill: claimed ? Color(hex: "#5A5480") : PColor.sunGold, size: markerSize, dark: !claimed)
+                            .scaleEffect(ready && pulse && !reduceMotion ? 1.12 : 1)
+                            .shadow(color: ready ? PColor.sunGold.opacity(0.8) : .clear, radius: ready ? 10 : 0)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!ready)
+                    .position(x: w * CGFloat(Progression.chestStars) / CGFloat(maxStars), y: geo.size.height / 2)
+                    .accessibilityLabel(claimed ? "Chest opened" : (ready ? "Open chest: \(Progression.chestCoins) coins" : "Chest at \(Progression.chestStars) stars"))
+                    .accessibilityIdentifier("chest.\(world)")
+                    .overlay {
+                        if opened == world {
+                            HStack(spacing: 4) { CoinIcon(size: 16); Text("+\(Progression.chestCoins)").font(FFFont.display(16)).foregroundStyle(PColor.sunGold) }
+                                .padding(.horizontal, 8).padding(.vertical, 3).glassPanel(radius: 12)
+                                .position(x: w * CGFloat(Progression.chestStars) / CGFloat(maxStars), y: -14)
+                                .transition(.scale.combined(with: .opacity))
+                        }
+                    }
+                }
+                marker(icon: "crown.fill", fill: save.hasCrown(world: world) ? PColor.sunGold : Color(hex: "#7A4FD0"), size: markerSize, dark: save.hasCrown(world: world))
+                    .position(x: w - markerSize / 2, y: geo.size.height / 2)
+                    .accessibilityLabel(save.hasCrown(world: world) ? "Crown earned: gold profile frame" : "Crown at all stars: a gold profile frame")
+            }
+        }
+        .frame(height: compact ? 34 : 44)
+        .onAppear { if !reduceMotion { withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { pulse = true } } }
+    }
+
+    private func marker(icon: String, fill: Color, size: CGFloat, dark: Bool = false) -> some View {
+        Image(systemName: icon).font(.system(size: size * 0.42, weight: .bold))
+            .foregroundStyle(dark ? Color(hex: "#3A1E00") : .white)
+            .frame(width: size, height: size)
+            .background(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).fill(fill))
+            .overlay(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).strokeBorder(.white.opacity(0.35), lineWidth: 1.5))
     }
 }
 
@@ -299,47 +530,72 @@ struct LevelSelectView: View {
     @EnvironmentObject var save: SaveStore
     let world: Int
     @State private var online = false
+    @State private var chestOpened: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pulse = false
 
     var body: some View {
         let info = WorldInfo.named(world)
         let levels = Catalog.shared.levels(inWorld: world)
         let nextId = levels.first { !save.record($0.id).completed && save.isLevelUnlocked($0) }?.id
-        VStack(alignment: .leading, spacing: 16) {
-            ScreenHeader(title: info.name) {
-                HStack(spacing: 0) {
-                    toggle("Solo", selected: !online) { online = false }
-                    toggle("Online", selected: online) { online = true }
+        ZStack {
+            TempleBackground(mood: world == 1 ? .split : .cold)
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 16) {
+                    IconButton(systemName: "chevron.left", label: "Back") { app.pop() }
+                        .accessibilityIdentifier("back")
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("WORLD \(world)").font(FFFont.body(13, weight: .bold)).tracking(1.8).foregroundStyle(world == 1 ? FFColor.emberText : FFColor.frost)
+                        ScreenTitle(text: info.name)
+                    }
+                    Spacer()
+                    HStack(spacing: 0) {
+                        toggle("Solo", selected: !online) { online = false }
+                        toggle("Online", selected: online) { online = true }
+                    }
+                    .padding(4)
+                    .glassPanel(radius: 24)
                 }
-                .padding(4)
-                .background(Capsule().fill(FFColor.stone))
-                Chip(fill: .clear) {
-                    Image(systemName: "star").foregroundStyle(FFColor.gold)
-                    Text("\(save.stars(inWorld: world)) / \(levels.count * 3)").font(FFFont.display(18)).foregroundStyle(FFColor.snow)
+                FitHeight {
+                    VStack(spacing: 14) {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 16) {
+                                ForEach(levels, id: \.id) { l in tile(l, next: l.id == nextId) }
+                                if levels.count < Progression.levelsPerWorld { comingSoonTile }
+                            }
+                            .padding(.vertical, 12).padding(.horizontal, 4)
+                        }
+                        Spacer(minLength: 0)
+                        starsPanel(levels: levels)
+                    }
                 }
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 5), spacing: 14) {
-                ForEach(levels, id: \.id) { l in tile(l, next: l.id == nextId) }
-                if levels.count < Progression.levelsPerWorld { lockedTile(comingSoon: true) }
-            }
-            Spacer(minLength: 0)
+            .padding(.horizontal, FFLayout.side)
+            .padding(.vertical, 12)
         }
-        .padding(.horizontal, FFLayout.side)
-        .padding(.vertical, 16)
-        .background(LinearGradient(colors: [Color(hex: "#0C1A30"), FFColor.midnight], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+        .onAppear { if !reduceMotion { withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { pulse = true } } }
     }
+
+    private var tileSize: CGFloat { FFLayout.isSmall ? 118 : 150 }
 
     private func toggle(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(FFFont.display(17)).foregroundStyle(selected ? FFColor.midnight : FFColor.textSecondary)
-                .padding(.horizontal, 18).frame(height: 38)
-                .background(Capsule().fill(selected ? FFColor.glacier : .clear))
+            Text(title).font(FFFont.display(18)).foregroundStyle(selected ? .white : FFColor.textSecondary)
+                .padding(.horizontal, 20).frame(height: 40)
+                .background(Capsule().fill(selected ? LinearGradient(colors: [Color(hex: "#8EDCFF"), Color(hex: "#2E95E8")], startPoint: .top, endPoint: .bottom) : LinearGradient(colors: [.clear], startPoint: .top, endPoint: .bottom)))
         }
         .accessibilityIdentifier("levels.\(title.lowercased())")
+    }
+
+    private var tileColors: [Color] {
+        world == 1 ? [Color(hex: "#C8541E"), Color(hex: "#8A2A0C"), Color(hex: "#5A1A08")]
+                   : [Color(hex: "#5AA8E8"), Color(hex: "#1E5AA8"), Color(hex: "#123A78")]
     }
 
     @ViewBuilder
     private func tile(_ level: Level, next: Bool) -> some View {
         let rec = save.record(level.id)
+        let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
         if save.isLevelUnlocked(level) {
             Button {
                 if online {
@@ -349,40 +605,74 @@ struct LevelSelectView: View {
                     app.play(level)
                 }
             } label: {
-                VStack(spacing: 4) {
-                    Text(level.id).font(FFFont.display(26)).foregroundStyle(FFColor.snow).oneLine()
+                VStack(spacing: 8) {
+                    Text(level.id).font(FFFont.display(tileSize * 0.26)).foregroundStyle(FFColor.snow)
+                        .shadow(color: .black.opacity(0.35), radius: 0, y: 3).oneLine()
                     HStack(spacing: 2) {
-                        ForEach(0..<3, id: \.self) { s in
-                            Image(systemName: s < rec.stars ? "star.fill" : "star").font(.system(size: 13, weight: .bold))
-                                .foregroundStyle(s < rec.stars ? FFColor.gold : FFColor.stoneEdge)
-                        }
+                        ForEach(0..<3, id: \.self) { i in StarView(filled: i < rec.stars, size: i == 1 ? tileSize * 0.2 : tileSize * 0.17) }
                     }
-                    Text(next ? "Play next" : rec.bestTime.map { formatTime($0) } ?? level.name)
-                        .font(FFFont.body(13, weight: next ? .semibold : .regular))
-                        .foregroundStyle(next ? FFColor.gold : FFColor.textSecondary).lineLimit(1)
+                    if next {
+                        Text("Play next").font(FFFont.display(tileSize * 0.13)).foregroundStyle(PColor.trimGoldLight).oneLine()
+                    } else if let t = rec.bestTime {
+                        Label(formatTime(t), systemImage: "clock").font(FFFont.body(tileSize * 0.11, weight: .semibold)).foregroundStyle(FFColor.snow).oneLine()
+                    } else {
+                        Text(level.name).font(FFFont.body(tileSize * 0.1)).foregroundStyle(FFColor.textSecondary).oneLine(0.7)
+                    }
                 }
-                .frame(maxWidth: .infinity, minHeight: 84)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(FFColor.levelCard))
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(next ? FFColor.gold : FFColor.levelCardEdge, lineWidth: next ? 3 : 1))
+                .padding(8)
+                .frame(width: tileSize, height: tileSize * 0.98)
+                .background(shape.fill(LinearGradient(colors: tileColors, startPoint: .top, endPoint: .bottom)))
+                .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.18), .clear], startPoint: .top, endPoint: .center)))
+                .overlay(shape.strokeBorder(next ? PColor.trimGoldLight : .white.opacity(0.22), lineWidth: next ? 5 : 1.5))
+                .shadow(color: next ? PColor.sunGold.opacity(pulse ? 0.75 : 0.4) : .black.opacity(0.4), radius: next ? 16 : 8, y: next ? 0 : 6)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("level.\(level.id)")
+            .accessibilityLabel("\(level.id) \(level.name), \(rec.stars) stars\(next ? ", play next" : "")")
         } else {
-            lockedTile(comingSoon: false)
+            VStack(spacing: 6) {
+                Text(level.id).font(FFFont.display(tileSize * 0.22)).foregroundStyle(FFColor.textSecondary.opacity(0.6))
+                Image(systemName: "lock.fill").font(.system(size: tileSize * 0.16)).foregroundStyle(FFColor.textSecondary.opacity(0.6))
+            }
+            .frame(width: tileSize, height: tileSize * 0.98)
+            .background(shape.fill(Color.black.opacity(0.35)))
+            .overlay(shape.strokeBorder(.white.opacity(0.08), lineWidth: 1))
+            .accessibilityLabel("\(level.id) locked")
         }
     }
 
-    private func lockedTile(comingSoon: Bool) -> some View {
-        VStack(spacing: 4) {
-            Image(systemName: comingSoon ? "sparkles" : "lock").font(.system(size: 20, weight: .semibold)).foregroundStyle(comingSoon ? FFColor.textSecondary : FFColor.stoneEdge)
-            if comingSoon {
-                Text("More levels coming soon").font(FFFont.body(12, weight: .semibold)).foregroundStyle(FFColor.textSecondary)
-                    .multilineTextAlignment(.center).padding(.horizontal, 6)
-            }
+    private var comingSoonTile: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "sparkle").font(.system(size: tileSize * 0.16)).foregroundStyle(FFColor.frost)
+            Text("More levels coming soon").font(FFFont.body(tileSize * 0.11, weight: .semibold)).foregroundStyle(FFColor.textSecondary)
+                .multilineTextAlignment(.center).padding(.horizontal, 10)
         }
-        .frame(maxWidth: .infinity, minHeight: 84)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(FFColor.locked))
-        .accessibilityLabel(comingSoon ? "Coming soon" : "Locked")
+        .frame(width: tileSize, height: tileSize * 0.98)
+        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(FFColor.frost.opacity(0.45), style: StrokeStyle(lineWidth: 2.5, dash: [9, 7])))
+        .accessibilityLabel("More levels coming soon")
+    }
+
+    private func starsPanel(levels: [Level]) -> some View {
+        let stars = save.stars(inWorld: world), maxS = levels.count * 3
+        return HStack(spacing: 16) {
+            StarView(size: 40)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("World stars").font(FFFont.body(17, weight: .semibold)).foregroundStyle(FFColor.snow)
+                    Spacer()
+                    Text("\(stars) / \(maxS)").font(FFFont.display(18)).foregroundStyle(PColor.trimGold)
+                }
+                WorldStarsBar(world: world, stars: stars, maxStars: maxS, opened: $chestOpened)
+            }
+            (Text(maxS >= Progression.chestStars ? "Chest at \(Progression.chestStars) stars: " : "")
+             + Text(maxS >= Progression.chestStars ? "\(Progression.chestCoins) coins" : "").foregroundColor(PColor.trimGold).bold()
+             + Text(maxS >= Progression.chestStars ? ". " : "") + Text("Crown at \(maxS): a frame for your profile."))
+                .font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary)
+                .lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                .frame(width: FFLayout.isSmall ? 150 : 210, alignment: .leading)
+        }
+        .padding(.horizontal, 18).padding(.vertical, 12)
+        .glassPanel(radius: 24)
     }
 }
 
@@ -392,64 +682,80 @@ struct ResultsView: View {
     @EnvironmentObject var app: AppModel
     let result: LevelResult
     @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let earned = result.starFlags.filter { $0 }.count
         ZStack {
-            SplitBackground()
-            HStack {
-                HeroImage(hero: .flare, height: 96).padding(.leading, 24)
+            TempleBackground(mood: .split, particles: false)
+            Sunburst().fill(PColor.trimGold.opacity(0.10)).rotationEffect(.degrees(shown && !reduceMotion ? 8 : 0))
+                .animation(reduceMotion ? nil : .linear(duration: 20).repeatForever(autoreverses: false), value: shown)
+                .ignoresSafeArea()
+            if earned > 0 { Confetti(running: !reduceMotion).ignoresSafeArea() }
+            // Happy heroes on pedestals at the sides (premium P5).
+            HStack(alignment: .bottom) {
+                VStack(spacing: -8) { HeroArt(hero: .flare, mood: .happy, height: 110, bob: true); Pedestal(hero: .flare, width: 110) }
                 Spacer()
-                HeroImage(hero: .frost, height: 92).padding(.trailing, 24)
+                VStack(spacing: -8) { HeroArt(hero: .frost, mood: .happy, height: 104, bob: true); Pedestal(hero: .frost, width: 110) }
             }
+            .padding(.horizontal, 20)
             .frame(maxHeight: .infinity, alignment: .bottom)
-            .padding(.bottom, 16)
+            .padding(.bottom, 8)
             FitHeight { VStack(spacing: 12) {
                 Text("\(result.levelId) \(result.levelName.uppercased())\(result.partnerName.map { " · WITH \($0.uppercased())" } ?? "")")
-                    .font(FFFont.body(15, weight: .semibold)).tracking(1.5).foregroundStyle(FFColor.textSecondary)
+                    .font(FFFont.body(15, weight: .semibold)).tracking(2).foregroundStyle(FFColor.textSecondary)
                     .oneLine()
                     .accessibilityIdentifier("results.top")
-                Text(result.time == 0 ? "Level skipped" : "Level complete!").font(FFFont.display(46)).foregroundStyle(FFColor.snow)
-                let earned = result.starFlags.filter { $0 }.count
-                HStack(alignment: .bottom, spacing: 18) {
+                // Ribbon title.
+                Text(result.time == 0 ? "Level skipped" : "Level complete!")
+                    .font(FFFont.display(40)).foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.3), radius: 0, y: 3)
+                    .padding(.horizontal, 34).padding(.vertical, 6)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(LinearGradient(colors: [Color(hex: "#FFA162"), Color(hex: "#F2601F"), Color(hex: "#C9400F")], startPoint: .top, endPoint: .bottom))
+                            .shadow(color: Color(hex: "#7E2406"), radius: 0, y: 5)
+                            .shadow(color: FFColor.ember.opacity(0.5), radius: 14, y: 8)
+                    )
+                    .oneLine(0.7)
+                HStack(alignment: .bottom, spacing: 14) {
                     ForEach(0..<3, id: \.self) { i in
-                        Image(systemName: i < earned ? "star.fill" : "star")
-                            .font(.system(size: i == 1 ? 50 : 40, weight: .bold))
-                            .foregroundStyle(i < earned ? FFColor.gold : FFColor.stoneEdge)
+                        StarView(filled: i < earned, size: i == 1 ? 74 : 60)
                             .scaleEffect(shown ? 1 : 0.3)
                             .opacity(shown ? 1 : 0)
-                            .animation(.spring(response: 0.4, dampingFraction: 0.55).delay(Double(i) * 0.15), value: shown)
+                            .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.55).delay(Double(i) * 0.15), value: shown)
                     }
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(earned) stars")
-                Text("Finish \(mark(result.starFlags[0])) · All gems \(mark(result.starFlags[1])) · Under par \(mark(result.starFlags[2]))")
-                    .font(FFFont.body(14, weight: .semibold)).foregroundStyle(FFColor.textSecondary)
                 HStack(spacing: 12) {
-                    stat(Text(formatTime(result.time)).foregroundColor(FFColor.snow), "par \(formatTime(Double(result.par)))")
-                    stat(Text("\(result.gemsFlare)").foregroundColor(FFColor.emberText) + Text(" + ").foregroundColor(FFColor.snow) + Text("\(result.gemsFrost)").foregroundColor(FFColor.frost),
-                         result.gemsFlare + result.gemsFrost == result.gemsTotal ? "all gems" : "of \(result.gemsTotal) gems")
-                    stat(Text("+\(result.coins)").foregroundColor(FFColor.gold), "coins")
+                    card(icon: AnyView(Image(systemName: "clock").font(.system(size: 18, weight: .semibold)).foregroundStyle(FFColor.snow)),
+                         value: Text(formatTime(result.time)).foregroundColor(FFColor.snow),
+                         label: "\(result.starFlags[2] ? "under par" : "par") \(formatTime(Double(result.par)))")
+                    card(icon: AnyView(HStack(spacing: 2) { GemIcon(hero: .flare, size: 18) }),
+                         value: Text("\(result.gemsFlare) ").foregroundColor(FFColor.snow) + Text("+ \(result.gemsFrost)").foregroundColor(FFColor.snow),
+                         label: result.gemsFlare + result.gemsFrost == result.gemsTotal ? "all gems" : "of \(result.gemsTotal) gems",
+                         trailing: AnyView(GemIcon(hero: .frost, size: 18)))
+                    card(icon: AnyView(CoinIcon(size: 24)), value: Text("+\(result.coins)").foregroundColor(PColor.trimGoldLight), label: "coins", gold: true)
                 }
                 .frame(maxWidth: 560)
                 HStack(spacing: 14) {
                     if result.partnerName != nil {
-                        Button("Play again together") { app.backToLobby() }
-                            .buttonStyle(.ffOnline)
+                        Button { app.backToLobby() } label: { Label("Play again together", systemImage: "arrow.counterclockwise") }
+                            .buttonStyle(.gem(.ice))
                             .accessibilityIdentifier("results.again")
                     } else {
-                        Button("Replay") { replay() }
-                            .buttonStyle(FFButtonStyle(fill: FFColor.stoneLight, edge: FFColor.stone))
+                        Button { replay() } label: { Label("Replay", systemImage: "arrow.counterclockwise") }
+                            .buttonStyle(.gem(.glass))
                             .accessibilityIdentifier("results.replay")
                     }
                     if let nextId = result.nextLevelId, result.partnerName == nil {
-                        Button("Next level") {
-                            if let l = Catalog.shared.level(nextId) { app.play(l) }
-                        }
-                        .buttonStyle(.ffPrimary)
-                        .accessibilityIdentifier("results.next")
+                        Button { if let l = Catalog.shared.level(nextId) { app.play(l) } } label: { Label("Next level", systemImage: "forward.end.fill") }
+                            .buttonStyle(.gem(.fire))
+                            .accessibilityIdentifier("results.next")
                     } else {
-                        Button("Levels") { app.endGame() }
-                            .buttonStyle(.ffPrimary)
+                        Button { app.endGame() } label: { Label("Levels", systemImage: "square.grid.2x2.fill") }
+                            .buttonStyle(.gem(.fire))
                             .accessibilityIdentifier("results.levels")
                     }
                 }
@@ -460,32 +766,83 @@ struct ResultsView: View {
                         Button("Block") { app.push(.report) }
                         Button("Leave") { app.endGame() }
                     }
-                    .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.textSecondary).underline()
+                    .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.textSecondary)
                 } else if result.nextLevelId != nil {
                     Button("Back to levels") { app.endGame() }
-                        .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.textSecondary).underline()
+                        .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.textSecondary)
                 }
             }
-            .padding(.horizontal, 120)
+            .padding(.horizontal, 130)
             }
-            .padding(.vertical, 12)
+            .padding(.vertical, 10)
         }
         .onAppear { shown = true }
     }
-
-    private func mark(_ ok: Bool) -> String { ok ? "✓" : "✗" }
 
     private func replay() {
         if let l = Catalog.shared.level(result.levelId) { app.play(l) }
     }
 
-    private func stat(_ value: Text, _ label: String) -> some View {
+    private func card(icon: AnyView, value: Text, label: String, gold: Bool = false, trailing: AnyView? = nil) -> some View {
         VStack(spacing: 2) {
-            value.font(FFFont.display(28))
+            HStack(spacing: 8) {
+                icon
+                value.font(FFFont.display(28))
+                if let trailing { trailing }
+            }
             Text(label).font(FFFont.body(14)).foregroundStyle(FFColor.textSecondary)
         }
         .frame(maxWidth: .infinity, minHeight: 74)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.black.opacity(0.45)))
+        .glassPanel(radius: 20)
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(gold ? PColor.trimGold.opacity(0.8) : .clear, lineWidth: 2))
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(gold ? PColor.sunGold.opacity(0.10) : .clear))
+    }
+}
+
+/// Light rays from the centre behind the stars.
+struct Sunburst: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        let c = CGPoint(x: r.midX, y: r.height * 0.36)
+        let len = max(r.width, r.height)
+        for i in 0..<18 {
+            let a = Double(i) / 18 * 2 * .pi
+            let a1 = a - 0.07, a2 = a + 0.07
+            p.move(to: c)
+            p.addLine(to: CGPoint(x: c.x + cos(a1) * len, y: c.y + sin(a1) * len))
+            p.addLine(to: CGPoint(x: c.x + cos(a2) * len, y: c.y + sin(a2) * len))
+            p.closeSubpath()
+        }
+        return p
+    }
+}
+
+/// Confetti in fire, ice and gold colours, falling once. Shows its end state with Reduce Motion.
+struct Confetti: View {
+    var running: Bool
+    @State private var start = Date()
+    var body: some View {
+        TimelineView(.animation(paused: !running)) { tl in
+            Canvas { ctx, size in
+                let t = running ? tl.date.timeIntervalSince(start) : 6
+                let colors: [Color] = [Color(hex: "#FFC13B"), Color(hex: "#3FA9F5"), Color(hex: "#FF8A3D"), Color(hex: "#8FD8FF"), Color(hex: "#FFE38A")]
+                for i in 0..<36 {
+                    let seed = Double(i) * 7.31
+                    let side: Double = i % 2 == 0 ? 0.18 : 0.82
+                    let w = Double(size.width), h = Double(size.height)
+                    let x = w * (side + sin(seed) * 0.14) + sin(t * 1.3 + seed) * 14
+                    let speed = 40 + (cos(seed) * 0.5 + 0.5) * 50
+                    let fall = (t * speed).truncatingRemainder(dividingBy: h * 1.2)
+                    let y = min(h * 0.85, -20 + fall + (sin(seed * 3) * 0.5 + 0.5) * h * 0.4)
+                    var c = ctx
+                    c.translateBy(x: CGFloat(x), y: CGFloat(y))
+                    c.rotate(by: .radians(t * 2 + seed))
+                    c.fill(Path(roundedRect: CGRect(x: -5, y: -3, width: 10, height: 6), cornerRadius: 2), with: .color(colors[i % colors.count]))
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

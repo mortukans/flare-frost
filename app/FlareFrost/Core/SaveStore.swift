@@ -30,6 +30,17 @@ struct Skin: Identifiable, Hashable {
     /// A light rim so a dark skin reads on a dark card (review R2-11).
     var outline: Bool = false
 
+    /// Premium redesign: rarity tier shown as the card border and label. Legendary = Pro skins.
+    enum Rarity: String { case common = "Common", rare = "Rare", epic = "Epic", legendary = "Legendary" }
+    var rarity: Rarity {
+        if proOnly { return .legendary }
+        if glow { return .epic }
+        if price == 0 { return .common }
+        return .rare
+    }
+    /// Drawn by the designer (brand/heroes); the others are tinted classic art for now.
+    var hasArt: Bool { ["flare.classic", "frost.classic", "flare.lavaknight", "flare.gold", "frost.aurora"].contains(id) }
+
     /// Tinted copies of the base heroes until the artist draws them. Each differs in colour and brightness.
     static let all: [Skin] = [
         Skin(id: "flare.classic", hero: .flare, name: "Ember", tint: .clear, price: 0, pack: nil, proOnly: false),
@@ -100,6 +111,7 @@ struct SaveData: Codable {
     var settings = SettingsData()
     var isProDebug = false                  // TestFlight-only switch in Settings
     var seenWorldUnlock: Set<Int> = [1]
+    var claimedChests: Set<Int> = []
     init() {}
 
     /// Missing or changed fields fall back to defaults, so a save from an older build still loads.
@@ -123,9 +135,10 @@ struct SaveData: Codable {
         settings = (try? c.decodeIfPresent(SettingsData.self, forKey: .settings)) ?? d.settings
         isProDebug = (try? c.decodeIfPresent(Bool.self, forKey: .isProDebug)) ?? d.isProDebug
         seenWorldUnlock = (try? c.decodeIfPresent(Set<Int>.self, forKey: .seenWorldUnlock)) ?? d.seenWorldUnlock
+        claimedChests = (try? c.decodeIfPresent(Set<Int>.self, forKey: .claimedChests)) ?? d.claimedChests
     }
 
-    private enum CodingKeys: String, CodingKey { case records, failedTries, coins, ownedSkins, equipped, tutorialDone, consentAsked, completions, onlineGames, onlineWins, partners, deaths, dailyBest, blockedPlayers, settings, isProDebug, seenWorldUnlock }
+    private enum CodingKeys: String, CodingKey { case records, failedTries, coins, ownedSkins, equipped, tutorialDone, consentAsked, completions, onlineGames, onlineWins, partners, deaths, dailyBest, blockedPlayers, settings, isProDebug, seenWorldUnlock, claimedChests }
 }
 
 final class SaveStore: ObservableObject {
@@ -154,6 +167,25 @@ final class SaveStore: ObservableObject {
     func stars(inWorld world: Int) -> Int {
         Catalog.shared.levels(inWorld: world).reduce(0) { $0 + record($1.id).stars }
     }
+
+    func maxStars(inWorld world: Int) -> Int { Catalog.shared.levels(inWorld: world).count * 3 }
+
+    /// The world's chest can be opened: enough stars and not opened yet.
+    func chestReady(world: Int) -> Bool {
+        maxStars(inWorld: world) >= Progression.chestStars && stars(inWorld: world) >= Progression.chestStars && !data.claimedChests.contains(world)
+    }
+
+    /// Opens the chest and pays out its coins. Returns the coins, or nil if it was not ready.
+    @discardableResult
+    func claimChest(world: Int) -> Int? {
+        guard chestReady(world: world) else { return nil }
+        update { $0.claimedChests.insert(world); $0.coins += Progression.chestCoins }
+        return Progression.chestCoins
+    }
+
+    /// A crown for every world with all its stars; any crown gives the gold profile frame.
+    func hasCrown(world: Int) -> Bool { maxStars(inWorld: world) > 0 && stars(inWorld: world) == maxStars(inWorld: world) }
+    var hasCrownFrame: Bool { WorldInfo.all.contains { hasCrown(world: $0.number) } }
 
     func isWorldUnlocked(_ world: Int, pro: Bool) -> Bool {
         let info = WorldInfo.named(world)

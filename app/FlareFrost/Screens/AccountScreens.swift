@@ -74,7 +74,7 @@ struct DailyView: View {
         }
         .padding(.horizontal, FFLayout.side)
         .padding(.vertical, 16)
-        .background(FFColor.midnight.ignoresSafeArea())
+        .background(TempleBackground(mood: .night))
     }
 
     private func tab(_ t: String, _ on: Bool, action: @escaping () -> Void) -> some View {
@@ -163,7 +163,7 @@ struct ProfileView: View {
         }
         .padding(.horizontal, FFLayout.side)
         .padding(.vertical, 16)
-        .background(FFColor.midnight.ignoresSafeArea())
+        .background(TempleBackground(mood: .night))
     }
 
     private func stat(_ value: String, _ label: String, _ color: Color) -> some View {
@@ -255,7 +255,7 @@ struct SettingsView: View {
         }
         .padding(.horizontal, FFLayout.side)
         .padding(.vertical, 12)
-        .background(FFColor.midnight.ignoresSafeArea())
+        .background(TempleBackground(mood: .night))
     }
 
     private func section(_ t: String) -> some View {

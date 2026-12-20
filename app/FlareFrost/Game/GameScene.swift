@@ -21,9 +21,11 @@ final class GameScene: SKScene {
     private var platformNodes: [SKNode] = []
     private var blockNodes: [SKNode] = []
     private var gemNodes: [SKNode] = []
-    private var doorNodes: [Hero: SKShapeNode] = [:]
+    private var doorNodes: [Hero: SKSpriteNode] = [:]
+    private var doorGlows: [Hero: SKSpriteNode] = [:]
+    private var floorLights: [Hero: SKSpriteNode] = [:]
     private var heroNodes: [Hero: SKSpriteNode] = [:]
-    private var glowNodes: [Hero: SKShapeNode] = [:]
+    private var glowNodes: [Hero: SKSpriteNode] = [:]
     private var ringNodes: [Hero: SKShapeNode] = [:]
     private var tagNodes: [Hero: SKLabelNode] = [:]
     private var landSquash: [Hero: Double] = [:]
@@ -69,7 +71,7 @@ final class GameScene: SKScene {
         root.removeAllChildren()
         iceNodes = [:]; frozenNodes = [:]; plateNodes = []; leverNodes = []; gateNodes = []
         platformNodes = []; blockNodes = []; gemNodes = []; doorNodes = [:]; heroNodes = [:]
-        glowNodes = [:]; ringNodes = [:]; tagNodes = [:]
+        glowNodes = [:]; ringNodes = [:]; tagNodes = [:]; doorGlows = [:]; floorLights = [:]
         build()
         layoutRoot()
         accumulator = 0
@@ -102,25 +104,26 @@ final class GameScene: SKScene {
     private func build() {
         backgroundColor = UIColor(world.level.world == 2 ? Color(hex: "#070F1A") : Color(hex: "#100B09"))
         let ts = world.ts
-        // The floor colour and the faint grid run on past the level edges, under the safe-area bars
-        // and the HUD, so the level is not boxed in (review R2-12). Nothing interactive is out there.
+        let warm = world.level.world != 2
+        // Cave backdrop (premium P4): dark gradient, far arches and icicles. It runs on past the level
+        // edges, under the safe-area bars and the HUD, so the level is not boxed in (review R2-12).
         let m = ts * 12
-        let floor = SKSpriteNode(color: UIColor(world.level.world == 2 ? Color(hex: "#0A1626") : Color(hex: "#181210")),
-                                 size: CGSize(width: world.size.width + 2 * m, height: world.size.height + 2 * m))
-        floor.anchorPoint = .zero
-        floor.position = CGPoint(x: -m, y: -m)
-        floor.zPosition = -11
-        root.addChild(floor)
-        // Faint tile grid, as in the gameplay screens.
-        let grid = CGMutablePath()
-        let extra = 12
-        for c in -extra...(world.cols + extra) { grid.move(to: CGPoint(x: CGFloat(c) * ts, y: -m)); grid.addLine(to: CGPoint(x: CGFloat(c) * ts, y: world.size.height + m)) }
-        for r in -extra...(world.rows + extra) { grid.move(to: CGPoint(x: -m, y: CGFloat(r) * ts)); grid.addLine(to: CGPoint(x: world.size.width + m, y: CGFloat(r) * ts)) }
-        let gridNode = SKShapeNode(path: grid)
-        gridNode.strokeColor = UIColor.white.withAlphaComponent(0.035)
-        gridNode.lineWidth = 1
-        gridNode.zPosition = -10
-        root.addChild(gridNode)
+        let caveSize = CGSize(width: world.size.width + 2 * m, height: world.size.height + 2 * m)
+        let cave = SKSpriteNode(texture: SceneArt.cave(size: CGSize(width: caveSize.width / 2, height: caveSize.height / 2), warm: warm), size: caveSize)
+        cave.anchorPoint = .zero
+        cave.position = CGPoint(x: -m, y: -m)
+        cave.zPosition = -11
+        root.addChild(cave)
+        // Warm light from the left, cold from the right.
+        let warmLight = SceneArt.glowSprite(UIColor(red: 1, green: 0.43, blue: 0.16, alpha: 1), size: CGSize(width: world.size.width * 0.9, height: world.size.height * 1.3), alpha: warm ? 0.22 : 0.10)
+        warmLight.position = CGPoint(x: world.size.width * 0.1, y: world.size.height * 0.35); warmLight.zPosition = -10
+        root.addChild(warmLight)
+        let coldLight = SceneArt.glowSprite(UIColor(red: 0.27, green: 0.67, blue: 1, alpha: 1), size: CGSize(width: world.size.width * 0.9, height: world.size.height * 1.3), alpha: warm ? 0.10 : 0.22)
+        coldLight.position = CGPoint(x: world.size.width * 0.9, y: world.size.height * 0.6); coldLight.zPosition = -10
+        root.addChild(coldLight)
+        if !(session?.reducedMotion ?? false) {
+            root.addChild(SceneArt.ambient(warm: warm, width: world.size.width, height: world.size.height))
+        }
 
         buildTiles()
         buildObjects()
@@ -131,7 +134,6 @@ final class GameScene: SKScene {
 
     private func buildTiles() {
         let ts = world.ts
-        let stone = UIColor(FFColor.stoneLight), edge = UIColor(FFColor.stoneEdge)
         for r in 0..<world.rows {
             var c = 0
             while c < world.cols {
@@ -142,26 +144,19 @@ final class GameScene: SKScene {
                 let rect = CGRect(x: CGFloat(c) * ts, y: CGFloat(world.rows - 1 - r) * ts, width: CGFloat(run) * ts, height: ts)
                 switch t {
                 case .stone:
-                    let n = SKSpriteNode(color: stone, size: rect.size)
-                    n.anchorPoint = .zero; n.position = rect.origin; n.zPosition = 1
-                    root.addChild(n)
-                    // Top edge where open air is above.
-                    for cc in c...end where world.tile(cc, r - 1) != .stone && r > 0 {
-                        let e = SKSpriteNode(color: edge, size: CGSize(width: ts, height: 4))
-                        e.anchorPoint = .zero; e.position = CGPoint(x: CGFloat(cc) * ts, y: rect.maxY - 4); e.zPosition = 2
-                        root.addChild(e)
+                    // Stone bricks with a light top edge where open air is above (premium P4).
+                    for cc in c...end {
+                        let open = r > 0 && world.tile(cc, r - 1) != .stone
+                        let n = SKSpriteNode(texture: SceneArt.brick(ts: ts, topEdge: open, warm: world.level.world != 2), size: CGSize(width: ts, height: ts))
+                        n.anchorPoint = .zero; n.position = CGPoint(x: CGFloat(cc) * ts, y: rect.minY); n.zPosition = 1
+                        root.addChild(n)
                     }
                 case .water, .lava, .ooze:
                     addLiquid(t, rect: rect, surface: world.tile(c, r - 1) != t, firstCol: c, row: r, count: run)
                 case .iceWall:
-                    let n = SKShapeNode(rect: rect.insetBy(dx: 1, dy: 1), cornerRadius: 3)
-                    n.fillColor = UIColor(FFColor.frost).withAlphaComponent(0.85)
-                    n.strokeColor = UIColor(FFColor.iceWhite)
-                    n.lineWidth = 1.5
+                    let n = SKSpriteNode(texture: SceneArt.iceWall(ts: ts), size: rect.size)
+                    n.anchorPoint = .zero; n.position = rect.origin
                     n.zPosition = 2
-                    let shine = SKShapeNode(rect: CGRect(x: rect.minX + 6, y: rect.maxY - 12, width: 10, height: 3), cornerRadius: 1.5)
-                    shine.fillColor = .white; shine.strokeColor = .clear; shine.alpha = 0.7
-                    n.addChild(shine)
                     root.addChild(n)
                     iceNodes[world.key(c, r)] = n
                 case .empty:
@@ -180,10 +175,24 @@ final class GameScene: SKScene {
         case .lava: fill = UIColor(Color(hex: "#FF4D1F")); pattern = UIColor(FFColor.gold)
         default: fill = UIColor(Color(hex: "#7A3FE0")); pattern = UIColor(Color(hex: "#B88CFF"))
         }
-        let body = SKSpriteNode(color: fill, size: CGSize(width: rect.width, height: surface ? rect.height - 4 : rect.height))
+        let kind = t == .water ? "water" : (t == .lava ? "lava" : "ooze")
+        let bodySize = CGSize(width: rect.width, height: surface ? rect.height - 4 : rect.height)
+        let body = SKSpriteNode(texture: SceneArt.liquid(kind, size: CGSize(width: 32, height: 32)), size: bodySize)
+        if !surface { body.color = fill; body.colorBlendFactor = 0.55 }
         body.anchorPoint = .zero; body.position = rect.origin; body.zPosition = 3
         root.addChild(body)
         guard surface else { return }
+        // Lava lights its surroundings: a large additive glow above the surface (premium P4).
+        if t == .lava || t == .ooze {
+            let g = SceneArt.glowSprite(t == .lava ? UIColor(Color(hex: "#FF5A14")) : UIColor(Color(hex: "#9B5CFF")),
+                                        size: CGSize(width: rect.width + ts * 2, height: ts * 3.2), alpha: t == .lava ? 0.55 : 0.35)
+            g.position = CGPoint(x: rect.midX, y: rect.maxY)
+            g.zPosition = 2
+            root.addChild(g)
+            if !(session?.reducedMotion ?? false) {
+                g.run(.repeatForever(.sequence([.fadeAlpha(to: g.alpha * 0.6, duration: 1.2), .fadeAlpha(to: g.alpha, duration: 1.2)])))
+            }
+        }
         let top = rect.maxY - 4
         switch t {
         case .water:
@@ -197,6 +206,12 @@ final class GameScene: SKScene {
             let wave = SKShapeNode(path: path)
             wave.strokeColor = pattern; wave.lineWidth = 3; wave.zPosition = 4
             root.addChild(wave)
+            // Caustic lines inside the water.
+            let caustic = SKShapeNode(path: path)
+            caustic.strokeColor = UIColor.white.withAlphaComponent(0.22); caustic.lineWidth = 2; caustic.zPosition = 4
+            caustic.position = CGPoint(x: 0, y: -ts * 0.45)
+            root.addChild(caustic)
+            caustic.run(.repeatForever(.sequence([.moveBy(x: -5, y: 0, duration: 1.1), .moveBy(x: 5, y: 0, duration: 1.1)])))
             wave.run(.repeatForever(.sequence([.moveBy(x: 4, y: 0, duration: 0.8), .moveBy(x: -4, y: 0, duration: 0.8)])))
             let cap = SKSpriteNode(color: fill, size: CGSize(width: rect.width, height: 4))
             cap.anchorPoint = .zero; cap.position = CGPoint(x: rect.minX, y: top); cap.zPosition = 3; cap.alpha = 0.6
@@ -234,11 +249,12 @@ final class GameScene: SKScene {
         if t == .water {
             for c in firstCol..<(firstCol + count) {
                 let tr = world.tileRect(c, row)
-                let ice = SKSpriteNode(color: UIColor(FFColor.iceWhite), size: CGSize(width: ts, height: ts))
+                // Sparkling ice bridge (premium P4).
+                let ice = SKSpriteNode(texture: SceneArt.ice(ts: ts), size: CGSize(width: ts, height: ts))
                 ice.anchorPoint = .zero; ice.position = tr.origin; ice.zPosition = 5; ice.isHidden = true
-                let edge = SKSpriteNode(color: UIColor(FFColor.frost), size: CGSize(width: ts, height: 4))
-                edge.anchorPoint = .zero; edge.position = CGPoint(x: 0, y: ts - 4)
-                ice.addChild(edge)
+                let shine = SceneArt.glowSprite(.white, size: CGSize(width: ts * 1.4, height: ts * 0.9), alpha: 0.35)
+                shine.position = CGPoint(x: ts / 2, y: ts * 0.8)
+                ice.addChild(shine)
                 root.addChild(ice)
                 frozenNodes[world.key(c, row)] = ice
             }
@@ -247,7 +263,9 @@ final class GameScene: SKScene {
 
     private func buildObjects() {
         for p in world.plates {
-            let n = SKSpriteNode(color: UIColor(FFColor.gold), size: p.rect.size)
+            let n = SKSpriteNode(texture: SceneArt.goldBar(size: CGSize(width: p.rect.width, height: 8)), size: p.rect.size)
+            n.color = UIColor(FFColor.success)
+            n.colorBlendFactor = 0
             n.anchorPoint = .zero; n.position = p.rect.origin; n.zPosition = 6
             root.addChild(n)
             plateNodes.append(n)
@@ -289,26 +307,16 @@ final class GameScene: SKScene {
             gateNodes.append(n)
         }
         for p in world.platforms {
-            let n = SKShapeNode(rect: CGRect(origin: .zero, size: p.size), cornerRadius: 4)
-            n.fillColor = UIColor(FFColor.stoneEdge)
-            n.strokeColor = UIColor(FFColor.gold)
-            n.lineWidth = 2
+            let n = SKSpriteNode(texture: SceneArt.slab(size: p.size), size: p.size)
+            n.anchorPoint = .zero
             n.zPosition = 7
             root.addChild(n)
             platformNodes.append(n)
         }
         for _ in world.blocks {
-            let n = SKShapeNode(rect: CGRect(x: 0, y: 0, width: 32, height: 32), cornerRadius: 4)
-            n.fillColor = UIColor(Color(hex: "#6B5A48"))
-            n.strokeColor = UIColor(Color(hex: "#A08868"))
-            n.lineWidth = 2
+            let n = SKSpriteNode(texture: SceneArt.crate(ts: 32), size: CGSize(width: 32, height: 32))
+            n.anchorPoint = .zero
             n.zPosition = 7
-            let cross = CGMutablePath()
-            cross.move(to: CGPoint(x: 6, y: 6)); cross.addLine(to: CGPoint(x: 26, y: 26))
-            cross.move(to: CGPoint(x: 26, y: 6)); cross.addLine(to: CGPoint(x: 6, y: 26))
-            let x = SKShapeNode(path: cross)
-            x.strokeColor = UIColor(Color(hex: "#A08868")); x.lineWidth = 2
-            n.addChild(x)
             root.addChild(n)
             blockNodes.append(n)
         }
@@ -321,39 +329,38 @@ final class GameScene: SKScene {
         }
     }
 
+    /// Rune doors with gold frames and a glow in the hero colour (premium P4).
     private func buildDoors() {
         for (h, rect) in world.doors {
-            let path = CGMutablePath()
-            let r = rect.insetBy(dx: 1, dy: 0)
-            path.move(to: CGPoint(x: r.minX, y: r.minY))
-            path.addLine(to: CGPoint(x: r.minX, y: r.maxY - r.width / 2))
-            path.addArc(center: CGPoint(x: r.midX, y: r.maxY - r.width / 2), radius: r.width / 2, startAngle: .pi, endAngle: 0, clockwise: true)
-            path.addLine(to: CGPoint(x: r.maxX, y: r.minY))
-            path.closeSubpath()
-            let n = SKShapeNode(path: path)
-            n.fillColor = UIColor(h == .flare ? Color(hex: "#5A2412") : Color(hex: "#0E3356"))
-            n.strokeColor = UIColor(h.color)
-            n.lineWidth = 3
+            let glow = SceneArt.glowSprite(UIColor(h.color), size: CGSize(width: rect.width * 3, height: rect.height * 2), alpha: 0.45)
+            glow.position = CGPoint(x: rect.midX, y: rect.midY)
+            glow.zPosition = 4
+            root.addChild(glow)
+            doorGlows[h] = glow
+            let n = SKSpriteNode(texture: SceneArt.door(hero: h, size: CGSize(width: rect.width, height: rect.height)), size: rect.size)
+            n.anchorPoint = .zero
+            n.position = rect.origin
             n.zPosition = 5
-            n.glowWidth = 0
             root.addChild(n)
             doorNodes[h] = n
         }
     }
 
+    /// Glowing faceted gems (premium P4).
     private func buildGems() {
+        let still = session?.reducedMotion ?? false
         for g in world.gems {
-            let path = CGMutablePath()
-            let c = CGPoint(x: g.rect.midX, y: g.rect.midY)
-            path.move(to: CGPoint(x: c.x, y: c.y + 9)); path.addLine(to: CGPoint(x: c.x + 8, y: c.y + 1))
-            path.addLine(to: CGPoint(x: c.x, y: c.y - 10)); path.addLine(to: CGPoint(x: c.x - 8, y: c.y + 1)); path.closeSubpath()
-            let n = SKShapeNode(path: path)
-            n.fillColor = UIColor(g.hero == .flare ? FFColor.ember : FFColor.frost)
-            n.strokeColor = UIColor.white.withAlphaComponent(0.5)
-            n.lineWidth = 1
+            let n = SKSpriteNode(texture: SceneArt.gem(hero: g.hero), size: CGSize(width: 17, height: 21))
+            n.position = CGPoint(x: g.rect.midX, y: g.rect.midY)
             n.zPosition = 8
+            let glow = SceneArt.glowSprite(UIColor(g.hero == .flare ? FFColor.ember : FFColor.glacier), size: CGSize(width: 46, height: 46), alpha: 0.55)
+            glow.zPosition = -1
+            n.addChild(glow)
             root.addChild(n)
-            n.run(.repeatForever(.sequence([.moveBy(x: 0, y: 3, duration: 0.7), .moveBy(x: 0, y: -3, duration: 0.7)])))
+            if !still {
+                n.run(.repeatForever(.sequence([.moveBy(x: 0, y: 3, duration: 0.7), .moveBy(x: 0, y: -3, duration: 0.7)])))
+                glow.run(.repeatForever(.sequence([.fadeAlpha(to: 0.3, duration: 0.9), .fadeAlpha(to: 0.6, duration: 0.9)])))
+            }
             gemNodes.append(n)
         }
     }
@@ -361,12 +368,19 @@ final class GameScene: SKScene {
     private func buildHeroes() {
         for h in Hero.allCases {
             guard let b = world.heroes[h] else { continue }
-            let glow = SKShapeNode(circleOfRadius: 32)
-            glow.fillColor = UIColor(h.color).withAlphaComponent(0.16)
-            glow.strokeColor = .clear
+            // Aura behind the hero and a coloured light on the floor under it (premium P4), both
+            // additive sprites so they can pulse without blur.
+            let glow = SceneArt.glowSprite(UIColor(h.color), size: CGSize(width: 84, height: 84), alpha: 0.42)
             glow.zPosition = 9
             root.addChild(glow)
             glowNodes[h] = glow
+            if !(session?.reducedMotion ?? false) {
+                glow.run(.repeatForever(.sequence([.fadeAlpha(to: 0.28, duration: 1.2), .fadeAlpha(to: 0.45, duration: 1.2)])))
+            }
+            let floor = SceneArt.glowSprite(UIColor(h.color), size: CGSize(width: 70, height: 18), alpha: 0.6)
+            floor.zPosition = 9
+            root.addChild(floor)
+            floorLights[h] = floor
 
             let ring = SKShapeNode(ellipseOf: CGSize(width: 50, height: 58))
             ring.strokeColor = UIColor(h.color).withAlphaComponent(0.55)
@@ -376,11 +390,14 @@ final class GameScene: SKScene {
             root.addChild(ring)
             ringNodes[h] = ring
 
-            let sprite = SKSpriteNode(imageNamed: h == .flare ? "flare" : "frost")
-            sprite.size = CGSize(width: 38, height: 46)   // ~1.4 tiles; the hitbox stays 22 x 28 (review G9)
-            sprite.anchorPoint = CGPoint(x: 0.5, y: 0)
+            let skin = session?.skin(for: h)
+            let art = HeroArt.assetName(hero: h, skinId: skin?.hasArt == true ? skin?.id : nil, mood: .classic, glow: false)
+            let sprite = SKSpriteNode(imageNamed: art)
+            // Heroes v2 canvas is 120 x 140 with a little air at the bottom; the hitbox stays 22 x 28 (review G9).
+            sprite.size = CGSize(width: 44, height: 51)
+            sprite.anchorPoint = CGPoint(x: 0.5, y: 0.035)
             sprite.zPosition = 10
-            if let skin = session?.skin(for: h), skin.tint != .clear {
+            if let skin, !skin.hasArt, skin.tint != .clear {
                 sprite.color = UIColor(skin.tint)
                 sprite.colorBlendFactor = 0.45
             }
@@ -417,7 +434,7 @@ final class GameScene: SKScene {
         }
         for (i, p) in world.plates.enumerated() where i < plateNodes.count {
             plateNodes[i].size.height = p.pressed ? 2.5 : 6
-            plateNodes[i].color = UIColor(p.pressed ? FFColor.success : FFColor.gold)
+            plateNodes[i].colorBlendFactor = p.pressed ? 0.7 : 0
         }
         for (i, l) in world.levers.enumerated() where i < leverNodes.count {
             leverNodes[i].childNode(withName: "stick")?.zRotation = l.on ? -0.5 : 0.5
@@ -445,6 +462,8 @@ final class GameScene: SKScene {
             if b.onGround && (landSquash[h] ?? 0) <= 0 && b.vel.dy == 0 && abs(b.vel.dx) < 1 { s.yScale = 1 }
             if b.vel.dy > 200 { s.yScale = reduce ? 1 : 1.08 } else if b.vel.dy < -300 { s.yScale = reduce ? 1 : 1.05 } else if b.onGround { s.yScale = 1 }
             glowNodes[h]?.position = CGPoint(x: b.pos.x, y: b.pos.y + 22)
+            floorLights[h]?.position = CGPoint(x: b.pos.x, y: b.pos.y + (b.onGround ? 1 : -8))
+            floorLights[h]?.alpha = b.onGround ? 0.6 : 0.25
             ringNodes[h]?.position = CGPoint(x: b.pos.x, y: b.pos.y + 23)
             ringNodes[h]?.isHidden = !(solo ? h == active : !(b.remote))
             if let tag = tagNodes[h] {
@@ -467,7 +486,7 @@ final class GameScene: SKScene {
                 }
                 tag.position = CGPoint(x: b.pos.x, y: b.pos.y + 52)
             }
-            if let door = doorNodes[h] { door.glowWidth = b.atDoor ? 6 : 0 }
+            doorGlows[h]?.setScale(b.atDoor ? 1.35 : 1)
         }
     }
 

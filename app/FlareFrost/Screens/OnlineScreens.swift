@@ -73,7 +73,7 @@ struct OnlineHubView: View {
         }
         .padding(.horizontal, FFLayout.side)
         .padding(.vertical, 16)
-        .background(FFColor.midnight.ignoresSafeArea())
+        .background(TempleBackground(mood: .night))
         .onAppear {
             if !match.authenticated { match.authenticate() }
             quickWorld = unlockedWorlds.last ?? 1
@@ -183,7 +183,7 @@ struct JoinCodeView: View {
         }
         .padding(.horizontal, FFLayout.side)
         .padding(.vertical, 16)
-        .background(FFColor.midnight.ignoresSafeArea())
+        .background(TempleBackground(mood: .night))
         .onChange(of: match.status) { _, s in if s == .lobby { app.replaceTop(.lobby) } }
     }
 }
@@ -244,7 +244,7 @@ struct QuickMatchView: View {
         }
         .padding(.horizontal, FFLayout.side)
         .padding(.vertical, 16)
-        .background(FFColor.midnight.ignoresSafeArea())
+        .background(TempleBackground(mood: .night))
         .onAppear { withAnimation(.linear(duration: 1.2).repeatForever(autoreverses: false)) { spin = true } }
         .onReceive(timer) { now = $0 }
         .onChange(of: match.status) { _, s in if s == .lobby { app.replaceTop(.lobby) } }
@@ -432,6 +432,6 @@ struct ReportPlayerView: View {
         }
         .padding(.horizontal, FFLayout.side)
         .padding(.vertical, 16)
-        .background(FFColor.midnight.ignoresSafeArea())
+        .background(TempleBackground(mood: .night))
     }
 }

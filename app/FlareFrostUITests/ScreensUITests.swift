@@ -119,6 +119,25 @@ final class ScreensUITests: XCTestCase {
         }
     }
 
+    /// About 15 seconds of play in 2-4 while CI records the simulator screen (premium hand-off: check
+    /// glow, particles and frame rate). Not a check; it only drives the controls.
+    func test50_PlayLevelForRecording() {
+        let app = open("game", ["-level", "2-4"], wait: 2)
+        let jump = app.descendants(matching: .any)["game.jump"]
+        let power = app.descendants(matching: .any)["game.power"]
+        let move = app.descendants(matching: .any)["game.move"]
+        for i in 0..<6 {
+            if move.exists {
+                let a = move.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.75))
+                a.press(forDuration: 0.05, thenDragTo: move.coordinate(withNormalizedOffset: CGVector(dx: i % 2 == 0 ? 0.75 : 0.15, dy: 0.75)), withVelocity: .slow, thenHoldForDuration: 0.9)
+            }
+            if jump.exists { jump.tap() }
+            Thread.sleep(forTimeInterval: 0.5)
+            if i % 2 == 1, power.exists { power.tap() }
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+    }
+
     /// Level 1-1 on its own, for the Pro Max and iPad passes (R2-1).
     func test31_LevelOne() { Shot.save(open("game", ["-level", "1-1"], wait: 2.2), "L1-1_level") }
 
@@ -130,7 +149,10 @@ final class ScreensUITests: XCTestCase {
         play.tap()
         let w1 = app.buttons["world.1"]
         XCTAssertTrue(w1.waitForExistence(timeout: 5))
-        w1.tap()
+        w1.tap()   // premium world map: a tap selects the world, Enter opens it
+        let enter = app.buttons["worlds.enter"]
+        XCTAssertTrue(enter.waitForExistence(timeout: 5))
+        enter.tap()
         let l1 = app.buttons["level.1-1"]
         XCTAssertTrue(l1.waitForExistence(timeout: 5))
         l1.tap()
