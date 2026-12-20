@@ -79,8 +79,12 @@ struct SettingsData: Codable, Equatable {
         assistMode = (try? c.decodeIfPresent(Bool.self, forKey: .assistMode)) ?? d.assistMode
         shakeToReport = (try? c.decodeIfPresent(Bool.self, forKey: .shakeToReport)) ?? d.shakeToReport
         layout = (try? c.decodeIfPresent(ControlLayout.self, forKey: .layout)) ?? d.layout
+        soloCompanion = (try? c.decodeIfPresent(Bool.self, forKey: .soloCompanion)) ?? d.soloCompanion
+        soloHero = (try? c.decodeIfPresent(Hero.self, forKey: .soloHero)) ?? d.soloHero
+        chatter = (try? c.decodeIfPresent(String.self, forKey: .chatter)) ?? d.chatter
+        heroChosen = (try? c.decodeIfPresent(Bool.self, forKey: .heroChosen)) ?? d.heroChosen
     }
-    private enum CodingKeys: String, CodingKey { case sound, music, haptics, leftHanded, reducedMotion, lessShake, assistMode, shakeToReport, layout }
+    private enum CodingKeys: String, CodingKey { case sound, music, haptics, leftHanded, reducedMotion, lessShake, assistMode, shakeToReport, layout, soloCompanion, soloHero, chatter, heroChosen }
 
     var sound = true
     var music = true
@@ -91,6 +95,13 @@ struct SettingsData: Codable, Equatable {
     var assistMode = false
     var shakeToReport = true
     var layout = ControlLayout.standard
+    /// Solo companion (designer hand-off): you play one hero, the game plays the other. Off = swap heroes.
+    var soloCompanion = true
+    var soloHero: Hero = .flare
+    /// Buddy chatter: "lots", "normal" or "quiet".
+    var chatter = "normal"
+    /// The player picked a hero on the Choose hero screen (C1).
+    var heroChosen = false
 }
 
 struct SaveData: Codable {

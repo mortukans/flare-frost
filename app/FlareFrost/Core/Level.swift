@@ -83,6 +83,8 @@ struct Level: Codable, Sendable {
     var gems: [Gem]
     var objects: [LevelObject]
     var hints: [String]?
+    /// Solo companion scripts (level format v2, optional).
+    var companion: CompanionScript?
 
     /// Tile at a grid position. Outside the map counts as stone.
     func tile(atX x: Int, y: Int) -> Tile {
@@ -109,7 +111,7 @@ enum LevelError: Error {
 }
 
 enum LevelLoader {
-    static let supportedVersion = 1
+    static let supportedVersion = 2
 
     static func load(named fileName: String, bundle: Bundle = .main) throws -> Level {
         guard let url = bundle.url(forResource: fileName, withExtension: "json") else {

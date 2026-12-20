@@ -1,0 +1,257 @@
+{
+  "_about": "Companion line book v1 (English). Keys: '<hero>.<moment>'. Max 32 characters. Rules: COMPANION-SPEC section 6.2. Lines starting with * are actions: show them in italics in the bubble.",
+  "_moments": {
+    "start": "level start",
+    "idle": "player idle 4 s, or tap on the portrait",
+    "playerGem": "player collects a gem (Normal: 1 in 3)",
+    "ownGem": "companion collects its gem",
+    "nearMiss": "player within 0.3 tile of a deadly tile",
+    "bigJump": "jump of 3+ tiles up or a 4+ tile fall survived",
+    "playerDeath": "player dies (1st-2nd time)",
+    "playerDeathMany": "player dies 3+ times in a row",
+    "teleport": "catch-up teleport",
+    "oops": "companion died (level bug)",
+    "atDoorWaiting": "companion at its door, player still away",
+    "highFive": "both at doors",
+    "results*": "Results screen, pick by priority: newBest > 3 stars > all gems > first clear",
+    "job keys": "used by level jobs ('say')",
+    "hint.*": "stuck nudges ('hint')"
+  },
+  "flare": {
+    "start": [
+      "Let's light this place up!",
+      "Race you to the doors!",
+      "Ready? I was born ready.",
+      "Ooh, I like this one."
+    ],
+    "idle": [
+      "*juggles a spark*",
+      "Psst. The doors are that way.",
+      "I could do this all day.",
+      "Is it hot in here? Oh, it's me."
+    ],
+    "playerGem": [
+      "Shiny!",
+      "Ooh, sparkly!",
+      "Pocket it!",
+      "Nice grab!"
+    ],
+    "ownGem": [
+      "Mine! Mine-mine-mine.",
+      "Got one!",
+      "Flare: 1, gems: 0."
+    ],
+    "nearMiss": [
+      "Whoa! Careful!",
+      "Too close, too close!",
+      "Eek! Watch the water!"
+    ],
+    "bigJump": [
+      "What a jump!",
+      "Showing off? I approve.",
+      "Big air!"
+    ],
+    "playerDeath": [
+      "Oof. Again!",
+      "Shake it off!",
+      "Didn't happen. Go!"
+    ],
+    "playerDeathMany": [
+      "You've got this. Really.",
+      "Take a breath. Then go.",
+      "We'll crack it together."
+    ],
+    "teleport": [
+      "Shortcut!",
+      "Ta-da!",
+      "Missed me?"
+    ],
+    "oops": [
+      "Oops! I'm fine!",
+      "Ow! Still hot, still here."
+    ],
+    "atDoorWaiting": [
+      "Over here!",
+      "Door's warm. Come on!",
+      "Waiting... in style."
+    ],
+    "highFive": [
+      "Up top!",
+      "Teamwork!"
+    ],
+    "results3Stars": [
+      "Three stars! Obviously.",
+      "Perfect! Like me."
+    ],
+    "resultsAllGems": [
+      "Every gem! Who's rich now?"
+    ],
+    "resultsNewBest": [
+      "New record! Feel the heat!"
+    ],
+    "resultsFirstClear": [
+      "Cleared! Next one?",
+      "We make a fiery team."
+    ],
+    "waitFreeze": [
+      "Freeze it? I'll wait here.",
+      "Ice bridge, please!",
+      "I don't swim. Ice?"
+    ],
+    "plateMine": [
+      "Plate's mine. Go, go!",
+      "I've got the plate!",
+      "Lava? Comfy. Go on!"
+    ],
+    "lever": [
+      "Lever? Leave it to me!",
+      "Click! Gate's open."
+    ],
+    "offerMelt": [
+      "Ice wall? Watch this!",
+      "Melting time!"
+    ],
+    "pushBlock": [
+      "Heave... ho!",
+      "I'll move it!"
+    ],
+    "hint.playerFreeze": [
+      "Hmm. What if you froze this?",
+      "Your ice + this water?"
+    ],
+    "hint.lift": [
+      "Platform under the lava. Hmm.",
+      "Stand here, see what rises?"
+    ],
+    "hint.lever": [
+      "That lever looks lonely.",
+      "Bet this opens something."
+    ],
+    "hint.plate": [
+      "What does this plate do?",
+      "Somebody stand on this?"
+    ],
+    "hint.generic": [
+      "Try over here?",
+      "I think it's this way!"
+    ]
+  },
+  "frost": {
+    "start": [
+      "Shall we?",
+      "Stay cool. We've got this.",
+      "Ah. A puzzle. Lovely.",
+      "Let's be clever about this."
+    ],
+    "idle": [
+      "*builds a tiny snowman*",
+      "Take your time. I'm patient.",
+      "The doors are up there.",
+      "Hm. Nice architecture."
+    ],
+    "playerGem": [
+      "Well spotted.",
+      "Nicely done.",
+      "That's a good one."
+    ],
+    "ownGem": [
+      "One for me.",
+      "Collected. Calmly.",
+      "Ice gem. My favourite."
+    ],
+    "nearMiss": [
+      "Careful. Please.",
+      "That was close.",
+      "Lava. Not friendly."
+    ],
+    "bigJump": [
+      "Impressive.",
+      "Graceful. Mostly.",
+      "Lovely jump."
+    ],
+    "playerDeath": [
+      "Again. Slower this time.",
+      "No harm done.",
+      "We'll get it."
+    ],
+    "playerDeathMany": [
+      "You're closer than you think.",
+      "Breathe. Try once more.",
+      "We'll solve it together."
+    ],
+    "teleport": [
+      "Shortcut.",
+      "I'm back.",
+      "Don't mind me."
+    ],
+    "oops": [
+      "Oops. I'm fine.",
+      "Slight melt. All good."
+    ],
+    "atDoorWaiting": [
+      "I'll be here.",
+      "No rush.",
+      "Door's ready when you are."
+    ],
+    "highFive": [
+      "Cool teamwork.",
+      "Well played."
+    ],
+    "results3Stars": [
+      "Three stars. Calm and clean.",
+      "Flawless. Quietly proud."
+    ],
+    "resultsAllGems": [
+      "Every gem. Very tidy."
+    ],
+    "resultsNewBest": [
+      "New best time. Brisk."
+    ],
+    "resultsFirstClear": [
+      "Solved. Nicely done.",
+      "Good teamwork, partner."
+    ],
+    "offerFreeze": [
+      "Water? Leave it to me.",
+      "Allow me. Ice bridge.",
+      "Freezing it. Cross quick."
+    ],
+    "offerFreezeBack": [
+      "Ice again? Coming up.",
+      "One more bridge."
+    ],
+    "waitLift": [
+      "Hold that plate for me?",
+      "I'll wait for the lift.",
+      "Lava's your thing. I'll wait."
+    ],
+    "lever": [
+      "I'll get the lever.",
+      "Lever. Done."
+    ],
+    "pushBlock": [
+      "I'll push this one.",
+      "Nudging it over."
+    ],
+    "hint.freeze": [
+      "What if I froze this?",
+      "Water... and me. Hmm."
+    ],
+    "hint.plate": [
+      "Lava doesn't hurt you...",
+      "You could stand on that plate."
+    ],
+    "hint.lever": [
+      "That lever looks important.",
+      "Pull that, perhaps?"
+    ],
+    "hint.lift": [
+      "Something rests under the lava.",
+      "A plate makes it rise, I think."
+    ],
+    "hint.generic": [
+      "Maybe over here?",
+      "I think this is the way."
+    ]
+  }
+}

@@ -575,6 +575,24 @@ struct LevelSelectView: View {
                         ScreenTitle(text: info.name)
                     }
                     Spacer()
+                    // C2: who you play in solo; tap to switch (the buddy plays the other hero).
+                    if save.settings.soloCompanion && !online {
+                        let me = save.settings.soloHero
+                        Button { save.update { $0.settings.soloHero = me.other; $0.settings.heroChosen = true } } label: {
+                            HStack(spacing: 6) {
+                                Text("You: ").foregroundColor(FFColor.textSecondary) + Text(me.displayName).foregroundColor(me.textColor).bold()
+                                if !FFLayout.isSmall {
+                                    Text("· Buddy: ").foregroundColor(FFColor.textSecondary) + Text(me.other.displayName).foregroundColor(me.other.textColor).bold()
+                                }
+                                Image(systemName: "arrow.left.arrow.right").foregroundStyle(FFColor.snow)
+                            }
+                            .font(FFFont.body(14)).oneLine(0.7)
+                            .padding(.horizontal, 14).frame(height: 40)
+                            .glassPanel(radius: 20)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("levels.hero")
+                    }
                     HStack(spacing: 0) {
                         toggle("Solo", selected: !online) { online = false }
                         toggle("Online", selected: online) { online = true }

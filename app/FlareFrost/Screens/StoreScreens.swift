@@ -49,7 +49,10 @@ struct PaywallView: View {
                             VStack(alignment: .leading, spacing: 0) {
                                 Text(title).font(FFFont.body(16, weight: .semibold)).foregroundStyle(FFColor.snow)
                                     .lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
-                                Text(sub).font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary).oneLine(0.85)
+                                // iPhone SE: titles only, so the page fits without scaling (R3-1 edge check).
+                                if !FFLayout.isSmall {
+                                    Text(sub).font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary).oneLine(0.85)
+                                }
                             }
                         }
                     }

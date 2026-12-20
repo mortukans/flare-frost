@@ -28,6 +28,9 @@ final class GameScene: SKScene {
     private var glowNodes: [Hero: SKSpriteNode] = [:]
     private var ringNodes: [Hero: SKSpriteNode] = [:]
     private var tagNodes: [Hero: SKLabelNode] = [:]
+    /// Companion speech bubble (spec §6.2): white rounded box, coloured edge, tail toward the buddy.
+    private var speech: (node: SKNode, box: SKShapeNode, label: SKLabelNode, text: String)?
+    private var hintRing: SKShapeNode?
     private var landSquash: [Hero: Double] = [:]
 
     /// Space (in view points) kept clear around the level: the HUD on top, safe-area insets at the sides.
@@ -71,7 +74,7 @@ final class GameScene: SKScene {
         root.removeAllChildren()
         iceNodes = [:]; frozenNodes = [:]; plateNodes = []; leverNodes = []; gateNodes = []
         platformNodes = []; blockNodes = []; gemNodes = []; doorNodes = [:]; heroNodes = [:]
-        glowNodes = [:]; ringNodes = [:]; tagNodes = [:]; doorGlows = [:]; floorLights = [:]
+        glowNodes = [:]; ringNodes = [:]; tagNodes = [:]; doorGlows = [:]; floorLights = [:]; speech = nil; hintRing = nil
         build()
         layoutRoot()
         accumulator = 0
@@ -423,6 +426,62 @@ final class GameScene: SKScene {
         }
     }
 
+    private func updateSpeech(_ text: String?, buddy: HeroBody) {
+        guard let text else { speech?.node.isHidden = true; return }
+        if speech == nil {
+            let node = SKNode(); node.zPosition = 30
+            let box = SKShapeNode(); box.fillColor = .white; box.lineWidth = 2
+            let label = SKLabelNode(fontNamed: "Fredoka-SemiBold")
+            label.fontSize = 13; label.fontColor = UIColor(FFColor.midnight)
+            label.verticalAlignmentMode = .center; label.horizontalAlignmentMode = .center
+            node.addChild(box); node.addChild(label)
+            root.addChild(node)
+            speech = (node, box, label, "")
+        }
+        guard var sp = speech else { return }
+        if sp.text != text {
+            // "*waves*" lines are actions: shown without the stars, in a softer colour.
+            let action = text.hasPrefix("*")
+            sp.label.text = action ? text.trimmingCharacters(in: CharacterSet(charactersIn: "*")) : text
+            sp.label.fontColor = UIColor(action ? Color(hex: "#6B6F8E") : FFColor.midnight)
+            let w = max(40, sp.label.frame.width + 20), h: CGFloat = 26
+            let path = CGMutablePath()
+            path.addRoundedRect(in: CGRect(x: -w / 2, y: 0, width: w, height: h), cornerWidth: 12, cornerHeight: 12)
+            path.move(to: CGPoint(x: -6, y: 0)); path.addLine(to: CGPoint(x: 0, y: -7)); path.addLine(to: CGPoint(x: 6, y: 0))
+            sp.box.path = path
+            sp.box.strokeColor = UIColor(buddy.hero == .flare ? FFColor.ember : FFColor.glacier)
+            sp.label.position = CGPoint(x: 0, y: h / 2)
+            sp.text = text
+            speech = sp
+            sp.node.setScale(0.6)
+            sp.node.run(.scale(to: 1, duration: 0.12))
+        }
+        sp.node.isHidden = false
+        // Keep the bubble inside the level horizontally.
+        let half = (sp.box.frame.width) / 2 + 4
+        sp.node.position = CGPoint(x: min(max(buddy.pos.x, half), world.size.width - half), y: buddy.pos.y + 44)
+    }
+
+    /// Soft gold ring on what the buddy points at during a stuck nudge (C5).
+    private func updateHintRing(_ tile: TilePoint?) {
+        guard let tile else { hintRing?.removeFromParent(); hintRing = nil; return }
+        if hintRing == nil {
+            let r = SKShapeNode(circleOfRadius: world.ts * 0.8)
+            r.strokeColor = UIColor(FFColor.gold); r.lineWidth = 3; r.glowWidth = 4; r.fillColor = UIColor(FFColor.gold).withAlphaComponent(0.12)
+            r.zPosition = 25
+            root.addChild(r)
+            if !(session?.reducedMotion ?? false) { r.run(.repeatForever(.sequence([.scale(to: 1.15, duration: 0.6), .scale(to: 1, duration: 0.6)]))) }
+            hintRing = r
+        }
+        let rect = world.tileRect(tile.x, tile.y)
+        hintRing?.position = CGPoint(x: rect.midX, y: rect.midY)
+    }
+
+    /// Catch-up teleport: ember puff for Flare, snow puff for Frost.
+    func poof(at p: CGPoint, hero: Hero) {
+        burst(at: CGPoint(x: p.x, y: p.y + 14), color: hero == .flare ? FFColor.ember : FFColor.iceWhite, count: 12)
+    }
+
     // MARK: Sync
 
     private func sync(_ dt: Double) {
@@ -462,6 +521,9 @@ final class GameScene: SKScene {
         }
         let active = session?.activeHero
         let solo = session?.isSolo ?? true
+        let buddy = session?.buddyHero
+        if let buddy, let bb = world.heroes[buddy] { updateSpeech(session?.bubble(for: buddy), buddy: bb) }
+        updateHintRing(session?.brain?.hintTarget)
         for h in Hero.allCases {
             guard let b = world.heroes[h], let s = heroNodes[h] else { continue }
             s.position = b.pos
@@ -476,6 +538,8 @@ final class GameScene: SKScene {
             ringNodes[h]?.isHidden = !(solo ? h == active : !(b.remote))
             if let tag = tagNodes[h] {
                 if !showsTags {
+                    tag.isHidden = true
+                } else if h == buddy {
                     tag.isHidden = true
                 } else if let emote = session?.bubble(for: h) {
                     tag.text = emote

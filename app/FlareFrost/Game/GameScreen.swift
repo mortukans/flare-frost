@@ -98,7 +98,7 @@ struct GameScreen: View {
                     }
                 }
                 Spacer()
-                if session.isOnline { partnerChip } else { swapControl }
+                if session.isOnline { partnerChip } else if session.isCompanion { buddyChip } else { swapControl }
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)
@@ -142,6 +142,46 @@ struct GameScreen: View {
             .accessibilityLabel("Swap to \(session.activeHero.other.displayName)")
             .accessibilityIdentifier("game.swap")
         }
+    }
+
+    /// C3: the buddy status chip (portrait + badge). Tapping waves and says an idle line; it is not
+    /// a command and not a swap button.
+    private var buddyChip: some View {
+        let buddy = session.buddyHero ?? .frost
+        let (icon, text): (String, String) = {
+            switch session.buddyStatus {
+            case .following: return ("shoeprints.fill", "Following")
+            case .working: return ("gearshape.fill", "On it")
+            case .idea: return ("lightbulb.fill", "Has an idea")
+            case .atDoor: return ("door.left.hand.open", "At the door")
+            }
+        }()
+        return Button { session.pokeBuddy() } label: {
+            HStack(spacing: 10) {
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text("Buddy").font(FFFont.body(11, weight: .bold)).foregroundStyle(FFColor.textSecondary)
+                    Text(text).font(FFFont.body(14, weight: .semibold)).foregroundStyle(FFColor.snow).oneLine()
+                }
+                ZStack(alignment: .bottomTrailing) {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(buddy == .flare ? FFColor.warmBackground : FFColor.coldBackground)
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(buddy.color, lineWidth: 3))
+                        .overlay(HeroImage(hero: buddy, height: 38))
+                        .frame(width: 56, height: 56)
+                    Image(systemName: icon)
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(FFColor.midnight)
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(session.buddyStatus == .idea ? FFColor.gold : FFColor.snow))
+                        .offset(x: 6, y: 6)
+                }
+            }
+            .padding(.leading, 12)
+            .glassPanel(radius: 18)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Buddy \(buddy.displayName): \(text)")
+        .accessibilityIdentifier("game.buddy")
     }
 
     private var partnerChip: some View {

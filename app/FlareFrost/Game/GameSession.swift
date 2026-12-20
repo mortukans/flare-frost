@@ -70,6 +70,11 @@ final class GameSession: ObservableObject {
     @Published private(set) var hintIndex = 0
     @Published private(set) var connectionBars = 4
     let partnerName: String?
+    /// Solo companion: the hero the game plays (nil = swap mode or online).
+    let buddyHero: Hero?
+    @Published private(set) var buddyStatus: CompanionBrain.Status = .following
+    private(set) var brain: CompanionBrain?
+    private let lineBook = LineBook.shared.copy()
 
     private(set) var world: GameWorld
     let scene: GameScene
@@ -104,9 +109,19 @@ final class GameSession: ObservableObject {
         self.mode = mode
         self.transport = transport
         self.partnerName = partnerName
+        // Companion mode: solo and daily play on levels that have a buddy script for the other hero
+        // (prototype: 1-1, 1-3, 2-4). The tutorial keeps swap mode for now.
+        let settings = SaveStore.shared.settings
+        let player = settings.soloHero
+        if settings.soloCompanion, mode == .solo || mode == .daily, !(level.companion?.jobs(for: player.other).isEmpty ?? true) {
+            buddyHero = player.other
+        } else {
+            buddyHero = nil
+        }
         let w = GameWorld(level: level)
         world = w
         scene = GameScene(world: w)
+        if let buddy = buddyHero { activeHero = buddy.other }
         scene.session = self
         scene.load(w)          // rebuild now that the scene can read the equipped skins
         configureWorld()
@@ -114,7 +129,26 @@ final class GameSession: ObservableObject {
         if LaunchConfig.screen == "stuck" { store.update { $0.failedTries[level.id] = AdRules.skipOfferAfterFailedTries } }
         if case .online(_, let h) = mode { activeHero = h }
         hookTransport()
+        makeBrain()
         publish(force: true)
+    }
+
+    var isCompanion: Bool { buddyHero != nil }
+
+    private func makeBrain() {
+        guard let buddy = buddyHero else { brain = nil; return }
+        lineBook.chatter = store.settings.chatter
+        let b = CompanionBrain(buddy: buddy, script: level.companion, lines: lineBook)
+        b.onSay = { [weak self] text in self?.show(bubble: text, for: buddy, seconds: LineBook.duration(for: text)) }
+        b.onTeleport = { [weak self] from, to in self?.scene.poof(at: from, hero: buddy); self?.scene.poof(at: to, hero: buddy) }
+        brain = b
+        b.levelStarted(time: world.time)
+    }
+
+    /// Tap on the buddy chip: a wave and an idle line (not a command).
+    func pokeBuddy() {
+        guard let buddy = buddyHero else { return }
+        if let l = lineBook.pick("\(buddy.rawValue).idle", now: world.time + 1000, kind: .idle) { show(bubble: l, for: buddy, seconds: LineBook.duration(for: l)) }
     }
 
     func skin(for hero: Hero) -> Skin { store.equippedSkin(for: hero) }
@@ -142,6 +176,7 @@ final class GameSession: ObservableObject {
             input.jumpPressed = controls.jumpQueued
             input.powerPressed = controls.powerQueued
             inputs[controlled] = input
+            if let brain, let buddy = buddyHero { inputs[buddy] = brain.tick(world: world) }
         }
         controls.jumpQueued = false
         controls.powerQueued = false
@@ -166,6 +201,13 @@ final class GameSession: ObservableObject {
     private func handle(_ events: [GameEvent]) {
         let s = store.settings
         for e in events {
+            brain?.note(e, time: world.time)
+            if case .died(let h) = e, h == buddyHero, let brain {
+                // The buddy never makes you fail: it pops back next to you (spec §4.5).
+                scene.deathEffect(h)
+                brain.revive(world, world.time)
+                continue
+            }
             switch e {
             case .jumped(let h):
                 if s.haptics { HapticsPlayer.light() }
@@ -174,6 +216,13 @@ final class GameSession: ObservableObject {
                 if s.haptics { HapticsPlayer.soft() }
             case .died(let h):
                 scene.deathEffect(h)
+                if let brain, let t = world.heroTile(h) {
+                    brain.playerDied(x: t.x, time: world.time)
+                    let many = store.data.failedTries[level.id, default: 0] >= 2
+                    if let buddy = buddyHero, let l = lineBook.pick("\(buddy.rawValue).\(many ? "playerDeathMany" : "playerDeath")", now: world.time, kind: .reaction) {
+                        show(bubble: l, for: buddy, seconds: LineBook.duration(for: l))
+                    }
+                }
                 if s.haptics { HapticsPlayer.death() }
                 if isOnline {
                     if h == localHero { send(.death(hero: h, tick: tick)) }
@@ -213,6 +262,7 @@ final class GameSession: ObservableObject {
         guard force || now - lastPublish > 0.1 else { return }
         lastPublish = now
         clock = world.time
+        if let brain, brain.status != buddyStatus { buddyStatus = brain.status }
         let g = world.gemsCollected
         gems = (g.flare, g.frost, g.flareTotal, g.frostTotal)
         if let b = world.heroes[isOnline ? localHero : activeHero] {
@@ -230,7 +280,7 @@ final class GameSession: ObservableObject {
     // MARK: Player actions
 
     func swap() {
-        guard isSolo, phase == .playing else { return }
+        guard isSolo, !isCompanion, phase == .playing else { return }
         activeHero = activeHero.other
         controls.moveX = 0
         if store.settings.haptics { HapticsPlayer.light() }
@@ -256,6 +306,9 @@ final class GameSession: ObservableObject {
         scene.load(w)
         bubbles = [:]
         phase = .playing
+        let oldBrain = brain
+        makeBrain()
+        if let oldBrain, let brain { brain.carryOver(from: oldBrain) }
         if mode == .tutorial { coachDone = []; coach = .move; coachStart = w.heroes[activeHero]?.pos ?? .zero }
         lastSnapshotTime = -1
         if isOnline && sendToPartner { send(.restart) }
@@ -288,9 +341,9 @@ final class GameSession: ObservableObject {
         send(.ping(x: Float(p.x), y: Float(p.y)))
     }
 
-    private func show(bubble text: String, for hero: Hero) {
+    private func show(bubble text: String, for hero: Hero, seconds: Double = 2.5) {
         bubbles[hero] = text
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
             if self?.bubbles[hero] == text { self?.bubbles[hero] = nil }
         }
     }

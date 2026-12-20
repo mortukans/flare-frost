@@ -228,6 +228,14 @@ struct SettingsView: View {
                     toggle("Sound effects", \.sound)
                     toggle("Music", \.music)
                     toggle("Haptics", \.haptics)
+                    // C8: solo mode, your hero, buddy chatter (solo companion hand-off).
+                    section("Solo play")
+                    segmented("Solo mode", ["Buddy", "Swap"], selected: save.settings.soloCompanion ? 0 : 1) { i in save.update { $0.settings.soloCompanion = i == 0 } }
+                        .accessibilityIdentifier("settings.soloMode")
+                    if save.settings.soloCompanion {
+                        segmented("You play", ["Flare", "Frost"], selected: save.settings.soloHero == .flare ? 0 : 1) { i in save.update { $0.settings.soloHero = i == 0 ? .flare : .frost; $0.settings.heroChosen = true } }
+                        segmented("Buddy chatter", ["Lots", "Normal", "Quiet"], selected: ["lots", "normal", "quiet"].firstIndex(of: save.settings.chatter) ?? 1) { i in save.update { $0.settings.chatter = ["lots", "normal", "quiet"][i] } }
+                    }
                     section("Controls")
                     row("Button layout", icon: "hand.tap") { app.push(.layoutEditor) }
                         .accessibilityIdentifier("settings.layout")
@@ -289,6 +297,26 @@ struct SettingsView: View {
         }
         .tint(FFColor.success)
         .padding(.horizontal, 14).padding(.vertical, 4).frame(minHeight: 42)
+        .background(RoundedRectangle(cornerRadius: 14).fill(FFColor.stone))
+    }
+
+    private func segmented(_ title: String, _ options: [String], selected: Int, set: @escaping (Int) -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.snow).oneLine()
+            HStack(spacing: 4) {
+                ForEach(Array(options.enumerated()), id: \.offset) { i, o in
+                    Button { set(i) } label: {
+                        Text(o).font(FFFont.body(13, weight: .bold)).oneLine(0.7)
+                            .foregroundStyle(i == selected ? FFColor.midnight : FFColor.textSecondary)
+                            .frame(maxWidth: .infinity).frame(height: 30)
+                            .background(Capsule().fill(i == selected ? FFColor.glacier : Color.clear))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(3).background(Capsule().fill(FFColor.midnight))
+        }
+        .padding(.horizontal, 14).padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: 14).fill(FFColor.stone))
     }
 

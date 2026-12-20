@@ -1,0 +1,838 @@
+// Companion.swift
+// Solo companion ("buddy"), designer hand-off FlareAndFrost-Solo-Companion (COMPANION-SPEC.md).
+// You play one hero; the game plays the other with the same physics: the brain produces a HeroInput
+// that goes into GameWorld.step exactly like the player's.
+//
+// Pieces:
+//  - CompanionScript / CompanionJob / CompanionCondition: the level JSON `companion` block (format v2).
+//  - CompanionNav: a tile graph for the buddy's hero. Walk edges between standable tiles; jump and
+//    fall edges found by simulating the real jump arc (Physics constants) and kept only if they land
+//    without touching a tile that kills that hero. Rebuilt when the world changes (ice, gates, lifts).
+//  - CompanionBrain: job runner (when / until / after), follow, catch-up teleport, stuck nudges,
+//    line picking with cooldowns.
+//  - LineBook: Resources/companion-lines.json.
+
+import Foundation
+import CoreGraphics
+
+// MARK: - Level JSON (v2)
+
+struct CompanionScript: Codable, Sendable {
+    var version: Int
+    var flare: [CompanionJob]?   // used when Flare is the buddy (the player plays Frost)
+    var frost: [CompanionJob]?   // used when Frost is the buddy (the player plays Flare)
+
+    func jobs(for buddy: Hero) -> [CompanionJob] { (buddy == .flare ? flare : frost) ?? [] }
+}
+
+struct CompanionJob: Codable, Sendable {
+    enum Action: String, Codable, Sendable { case usePower, holdPlate, pullLever, pushBlock, collectGem, waitAt, goTo, goToDoor }
+    enum Facing: String, Codable, Sendable { case left, right }
+
+    var id: String
+    var `do`: Action
+    var at: TilePoint?
+    var face: Facing?
+    var target: String?
+    var gem: Int?
+    var to: TilePoint?
+    var when: CompanionCondition?
+    var until: CompanionCondition
+    var say: String?
+    var hint: String?
+    var hintAt: TilePoint?
+    var hintPoint: TilePoint?
+    var optional: Bool?
+}
+
+struct CompanionCondition: Codable, Sendable {
+    struct Near: Codable, Sendable { var x: Int; var y: Int; var r: Int }
+    struct Past: Codable, Sendable { var x: Int; var dir: CompanionJob.Facing? }
+    struct ObjectAt: Codable, Sendable { var id: String; var end: String }
+
+    var after: [String]?
+    var playerNear: Near?
+    var playerPast: Past?
+    var playerDirection: CompanionJob.Facing?
+    /// waterFrozen, iceMelted, leverPulled, platePressed, gem. In `until` it means "since this job started".
+    var event: String?
+    var objectOn: String?
+    var objectAt: ObjectAt?
+    var gemCollected: Int?
+    var atDoor: Bool?
+    var seconds: Double?
+}
+
+/// Tuning (spec §12). Kept together so they can move to remote config later.
+enum CompanionTuning {
+    static let followMinTiles = 2, followMaxTiles = 3
+    static let reactionDelay: ClosedRange<Double> = 0.25...0.45
+    static let replanInterval = 0.25
+    static let catchUpDistanceTiles = 9
+    static let noPathSeconds = 3.0
+    static let frozenWaterMinSecondsLeft = 2.5
+    static let stuckSeconds = 60.0, stuckDeaths = 3
+    static let hintLevel2Delay = 45.0
+    static let maxNudgesPerAttempt = 3
+    static let lineCooldown = 8.0, sameLineCooldown = 300.0, reactionCooldown = 20.0
+    static let idleFunAfter = 4.0
+    static let usePowerRetry = 1.5
+    static let maxGemDetour = 12
+}
+
+// MARK: - Navigation
+
+/// A frozen copy of what the graph needs, so it can be built off the main thread.
+struct NavSnapshot {
+    let hero: Hero
+    let cols: Int, rows: Int, ts: CGFloat
+    let tiles: [[Tile]]
+    /// Water tiles that are frozen with enough time left to stand on.
+    let solidIce: Set<Int>
+    /// Solid rectangles of objects: closed gates, element gates the hero can't pass, blocks, lifts.
+    let objectSolids: [CGRect]
+    /// Lever tiles that are already on (avoid walking through them: touching toggles them back).
+    let avoid: Set<Int>
+    let signature: String
+
+    func key(_ c: Int, _ r: Int) -> Int { r * cols + c }
+    func tile(_ c: Int, _ r: Int) -> Tile {
+        guard r >= 0, r < rows, c >= 0, c < cols else { return .stone }
+        return tiles[r][c]
+    }
+    func tileRect(_ c: Int, _ r: Int) -> CGRect { CGRect(x: CGFloat(c) * ts, y: CGFloat(rows - 1 - r) * ts, width: ts, height: ts) }
+    func col(_ x: CGFloat) -> Int { Int(floor(x / ts)) }
+    func row(_ y: CGFloat) -> Int { rows - 1 - Int(floor(y / ts)) }
+
+    func tileSolid(_ c: Int, _ r: Int) -> Bool {
+        let t = tile(c, r)
+        return t.isSolid || (t == .water && solidIce.contains(key(c, r)))
+    }
+    func lethal(_ c: Int, _ r: Int) -> Bool {
+        let t = tile(c, r)
+        return t.kills(hero) && !(t == .water && solidIce.contains(key(c, r)))
+    }
+    func safeLiquid(_ c: Int, _ r: Int) -> Bool {
+        let t = tile(c, r)
+        return (t == .water && hero == .frost && !solidIce.contains(key(c, r))) || (t == .lava && hero == .flare)
+    }
+
+    func solid(_ rect: CGRect) -> Bool {
+        let c0 = col(rect.minX), c1 = col(rect.maxX - 0.001)
+        let r0 = row(rect.maxY - 0.001), r1 = row(rect.minY)
+        if r0 <= r1 && c0 <= c1 {
+            for r in r0...r1 { for c in c0...c1 where tileSolid(c, r) { return true } }
+        }
+        return objectSolids.contains { $0.intersects(rect) }
+    }
+    /// Conservative: any lethal tile touching the hero (no "surface brush" leniency).
+    func touchesLethal(_ rect: CGRect) -> Bool {
+        let r = rect.insetBy(dx: 2, dy: 2)
+        let c0 = col(r.minX), c1 = col(r.maxX), r0 = row(r.maxY), r1 = row(r.minY)
+        guard r0 <= r1, c0 <= c1 else { return false }
+        for rr in r0...r1 { for c in c0...c1 where lethal(c, rr) { return true } }
+        return false
+    }
+
+    /// Where a hero standing on this tile is (bottom-centre).
+    func standPoint(_ c: Int, _ r: Int) -> CGPoint { CGPoint(x: (CGFloat(c) + 0.5) * ts, y: CGFloat(rows - 1 - r) * ts) }
+
+    func heroRect(_ p: CGPoint) -> CGRect { CGRect(x: p.x - HeroBody.width / 2, y: p.y, width: HeroBody.width, height: HeroBody.height) }
+
+    /// A hero can stand here: room for the body, no lethal tile, and support below (ground, ice, a lift
+    /// top, or the floor under a liquid the hero is safe in).
+    func standable(_ c: Int, _ r: Int) -> Bool {
+        guard c >= 0, c < cols, r >= 0, r < rows else { return false }
+        let p = standPoint(c, r)
+        let body = heroRect(p)
+        if solid(body.insetBy(dx: 1, dy: 1)) || touchesLethal(body) { return false }
+        let feet = CGRect(x: body.minX + 2, y: body.minY - 3, width: body.width - 4, height: 3)
+        return solid(feet)
+    }
+}
+
+/// Inputs to follow one edge. The steering replays exactly what the simulation did.
+struct NavMove: Equatable {
+    enum Kind { case walk, air }
+    let kind: Kind
+    let from: Int
+    let to: Int
+    let jump: Bool
+    let hold: Double        // seconds jump is held (0 = released at once)
+    let moveDelay: Double   // seconds before steering sideways (jump straight up first)
+    let cost: Double
+}
+
+final class CompanionNav {
+    let snap: NavSnapshot
+    private(set) var nodes: Set<Int> = []
+    private(set) var edges: [Int: [NavMove]] = [:]
+
+    init(snapshot: NavSnapshot) {
+        snap = snapshot
+        build()
+    }
+
+    static let holds: [Double] = [0.05, 0.14, 0.26, 1.0]
+    static let delays: [Double] = [0, 0.22]
+
+    private func build() {
+        let s = snap
+        for r in 0..<s.rows { for c in 0..<s.cols where s.standable(c, r) { nodes.insert(s.key(c, r)) } }
+        for k in nodes {
+            let c = k % s.cols, r = k / s.cols
+            var out: [NavMove] = []
+            var reached: Set<Int> = [k]
+            for dc in [-1, 1] where nodes.contains(s.key(c + dc, r)) {
+                out.append(NavMove(kind: .walk, from: k, to: s.key(c + dc, r), jump: false, hold: 0, moveDelay: 0, cost: 1 + avoidCost(c + dc, r)))
+                reached.insert(s.key(c + dc, r))
+            }
+            // Walking off a ledge (fall), then jumps toward each column within 5.
+            for dc in [-1, 1] {
+                if let land = simulate(c, r, toCol: c + dc, jump: false, hold: 0, delay: 0), !reached.contains(land) {
+                    reached.insert(land)
+                    out.append(NavMove(kind: .air, from: k, to: land, jump: false, hold: 0, moveDelay: 0, cost: cost(k, land) + 0.5))
+                }
+            }
+            for dc in -5...5 {
+                for delay in Self.delays where !(delay > 0 && dc == 0) {
+                    for hold in Self.holds {
+                        guard let land = simulate(c, r, toCol: c + dc, jump: true, hold: hold, delay: delay) else { continue }
+                        if reached.contains(land) { continue }
+                        reached.insert(land)
+                        out.append(NavMove(kind: .air, from: k, to: land, jump: true, hold: hold, moveDelay: delay, cost: cost(k, land) + 1.5))
+                    }
+                }
+            }
+            edges[k] = out
+        }
+    }
+
+    private func avoidCost(_ c: Int, _ r: Int) -> Double { snap.avoid.contains(snap.key(c, r)) ? 30 : 0 }
+
+    private func cost(_ a: Int, _ b: Int) -> Double {
+        let ca = a % snap.cols, ra = a / snap.cols, cb = b % snap.cols, rb = b / snap.cols
+        return Double(abs(ca - cb)) + Double(abs(ra - rb)) * 0.7 + avoidCost(cb, rb)
+    }
+
+    /// Steering rule shared by the simulation and the real buddy: after `delay`, run toward the target
+    /// column's centre, ease off in the last tile.
+    static func steer(x: CGFloat, targetX: CGFloat, t: Double, delay: Double) -> CGFloat {
+        guard t >= delay else { return 0 }
+        let dx = targetX - x
+        if abs(dx) < 3 { return 0 }
+        return max(-1, min(1, dx / 20))
+    }
+
+    /// Simulates one move from rest at the centre of (c, r). Returns the node it settles on, or nil if
+    /// it touches a lethal tile, leaves the level or never lands.
+    func simulate(_ c: Int, _ r: Int, toCol tc: Int, jump: Bool, hold: Double, delay: Double) -> Int? {
+        let s = snap
+        guard tc >= 0, tc < s.cols else { return nil }
+        var p = s.standPoint(c, r)
+        var v = CGVector.zero
+        var onGround = true
+        var cut = jump
+        let targetX = (CGFloat(tc) + 0.5) * s.ts
+        let dt = Physics.fixedStep
+        if jump { v.dy = Physics.jumpVelocity; onGround = false }
+        var t = 0.0
+        var left = false
+        var settled = 0.0
+        var blocked = 0.0
+        while t < 2.4 {
+            let body = s.heroRect(p)
+            let liquid = s.safeLiquid(s.col(body.midX), s.row(body.midY))
+            let moveX = Self.steer(x: p.x, targetX: targetX, t: t, delay: delay)
+            let accel = onGround ? Physics.groundAcceleration : Physics.airAcceleration
+            let target = moveX * Physics.runSpeed * (liquid ? 0.75 : 1)
+            let dv = accel * CGFloat(dt)
+            if v.dx < target { v.dx = min(target, v.dx + dv) } else if v.dx > target { v.dx = max(target, v.dx - dv) }
+            if cut && t >= hold && v.dy > 0 { v.dy *= Physics.jumpCutMultiplier; cut = false }
+            if v.dy <= 0 { cut = false }
+            v.dy = max(-Physics.maxFallSpeed, v.dy - Physics.gravity * (liquid ? 0.8 : 1) * CGFloat(dt))
+            // Horizontal, then vertical, stopping at solids (as GameWorld does).
+            var nb = body.offsetBy(dx: v.dx * CGFloat(dt), dy: 0)
+            if s.solid(nb.insetBy(dx: 0, dy: 0.5)) { nb = body; v.dx = 0 }
+            var vb = nb.offsetBy(dx: 0, dy: v.dy * CGFloat(dt))
+            onGround = false
+            if s.solid(vb.insetBy(dx: 0.5, dy: 0)) {
+                if v.dy < 0 {
+                    // Snap onto the top of what is below.
+                    var y = vb.minY
+                    for _ in 0..<40 where s.solid(CGRect(x: vb.minX + 0.5, y: y, width: vb.width - 1, height: vb.height)) { y += 1 }
+                    vb.origin.y = y
+                    onGround = true
+                } else {
+                    vb = nb
+                }
+                v.dy = 0
+            }
+            p = CGPoint(x: vb.midX, y: vb.minY)
+            if s.touchesLethal(vb) || p.y < 0 { return nil }
+            if !onGround { left = true }
+            t += dt
+            // Pressing against a wall on the ground: this move does not go anywhere new.
+            if onGround && abs(v.dx) < 1 && Self.steer(x: p.x, targetX: targetX, t: t, delay: delay) != 0 {
+                blocked += dt
+                if blocked > 0.15 && (left || !jump) { return nil }
+            } else { blocked = 0 }
+            if onGround && (left || !jump) {
+                let home = s.col(p.x) == c && s.row(p.y + 1) == r
+                if abs(v.dx) < 8 && Self.steer(x: p.x, targetX: targetX, t: t, delay: delay) == 0 {
+                    settled += dt
+                    if settled > 0.05 {
+                        let k = s.key(s.col(p.x), s.row(p.y + 1))
+                        return home || !nodes.contains(k) ? nil : k
+                    }
+                }
+            }
+        }
+        return nil
+    }
+
+    /// Cheapest moves from `start` to `goal` (Dijkstra; the graph has a few hundred nodes).
+    func path(from start: Int, to goal: Int) -> [NavMove]? {
+        guard nodes.contains(start), nodes.contains(goal) else { return nil }
+        if start == goal { return [] }
+        var dist: [Int: Double] = [start: 0]
+        var prev: [Int: NavMove] = [:]
+        var open: Set<Int> = [start]
+        var closed: Set<Int> = []
+        while let u = open.min(by: { dist[$0, default: .infinity] < dist[$1, default: .infinity] }) {
+            open.remove(u)
+            if u == goal { break }
+            closed.insert(u)
+            for e in edges[u] ?? [] where !closed.contains(e.to) {
+                let d = dist[u, default: .infinity] + e.cost
+                if d < dist[e.to, default: .infinity] { dist[e.to] = d; prev[e.to] = e; open.insert(e.to) }
+            }
+        }
+        guard prev[goal] != nil else { return nil }
+        var out: [NavMove] = []
+        var n = goal
+        while n != start, let e = prev[n] { out.append(e); n = e.from }
+        return out.reversed()
+    }
+
+    /// The standable node nearest to a tile (for goals that sit in the air).
+    func nearestNode(to c: Int, _ r: Int, within: Int = 4) -> Int? {
+        var best: (Int, Int)?
+        for k in nodes {
+            let d = abs(k % snap.cols - c) * 2 + abs(k / snap.cols - r)
+            if d <= within * 2, best == nil || d < best!.1 { best = (k, d) }
+        }
+        return best?.0
+    }
+}
+
+extension GameWorld {
+    /// What the buddy's graph needs, copied from the live world.
+    func navSnapshot(for hero: Hero) -> NavSnapshot {
+        var ice: Set<Int> = []
+        for r in 0..<rows { for c in 0..<cols where tile(c, r) == .water && frozenTimeLeft(c, r) >= CompanionTuning.frozenWaterMinSecondsLeft { ice.insert(key(c, r)) } }
+        var solids: [CGRect] = []
+        for g in gates where g.amount < 0.9 { solids.append(g.rect) }
+        for e in elementGates where e.allows != hero { solids.append(e.rect) }
+        for b in blocks { solids.append(b.rect) }
+        for p in platforms { solids.append(p.rect) }
+        var avoid: Set<Int> = []
+        for l in levers where l.on { avoid.insert(key(col(l.rect.midX), row(l.rect.midY))) }
+        let grid = (0..<rows).map { r in (0..<cols).map { c in tile(c, r) } }
+        var sig = "\(ice.sorted())|\(gates.map { $0.amount < 0.9 })|\(melted.count)|\(avoid.sorted())|"
+        sig += platforms.map { "\(Int($0.origin.x / 8)),\(Int($0.origin.y / 8))" }.joined(separator: ";")
+        sig += "|" + blocks.map { "\(Int($0.origin.x / 16)),\(Int($0.origin.y / 16))" }.joined(separator: ";")
+        return NavSnapshot(hero: hero, cols: cols, rows: rows, ts: ts, tiles: grid, solidIce: ice, objectSolids: solids, avoid: avoid, signature: sig)
+    }
+
+    /// The tile a hero stands in (x from the left, y from the top, as in the level files).
+    func heroTile(_ hero: Hero) -> TilePoint? {
+        guard let b = heroes[hero] else { return nil }
+        return TilePoint(x: col(b.pos.x), y: row(b.pos.y + 1))
+    }
+}
+
+// MARK: - Line book
+
+final class LineBook {
+    enum Kind { case job, reaction, hint, idle }
+    private var lines: [String: [String]] = [:]
+    private var lastAny = -Double.infinity
+    private var lastReaction = -Double.infinity
+    private var lastUse: [String: Double] = [:]
+    var chatter = "normal"
+
+    static let shared = LineBook()
+
+    init(data: Data? = nil) {
+        let d = data ?? Bundle.main.url(forResource: "companion-lines", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
+        guard let d, let root = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return }
+        for hero in ["flare", "frost"] {
+            for (moment, value) in root[hero] as? [String: Any] ?? [:] {
+                if let list = value as? [String] { lines["\(hero).\(moment)"] = list }
+            }
+        }
+    }
+
+    func has(_ key: String) -> Bool { lines[key] != nil }
+
+    /// A fresh session keeps the book but forgets cooldowns.
+    func copy() -> LineBook { let b = LineBook(); b.lines = lines; b.chatter = chatter; return b }
+
+    /// A line to show now, or nil when cooldowns or the chatter setting say no (spec §6.2).
+    func pick(_ key: String, now: Double, kind: Kind) -> String? {
+        guard let options = lines[key], !options.isEmpty else { return nil }
+        if kind != .hint {
+            if chatter == "quiet" { return nil }
+            let gap = chatter == "lots" ? CompanionTuning.lineCooldown / 2 : CompanionTuning.lineCooldown
+            if now - lastAny < gap { return nil }
+            if kind == .reaction, now - lastReaction < (chatter == "lots" ? 10 : CompanionTuning.reactionCooldown) { return nil }
+        }
+        let fresh = options.filter { now - (lastUse[$0] ?? -.infinity) > CompanionTuning.sameLineCooldown }
+        guard let line = (fresh.isEmpty ? options : fresh).randomElement() else { return nil }
+        lastAny = now
+        lastUse[line] = now
+        if kind == .reaction { lastReaction = now }
+        return line
+    }
+
+    static func duration(for line: String) -> Double { 2.2 + 0.05 * Double(line.count) }
+}
+
+// MARK: - Brain
+
+final class CompanionBrain {
+    enum Status: Equatable { case following, working, idea, atDoor }
+    enum State: Equatable { case follow, job(String), hint(String), door }
+
+    let buddy: Hero
+    var player: Hero { buddy.other }
+    private(set) var state: State = .follow
+    private let jobs: [CompanionJob]
+    private var done: Set<String> = []
+    private var startedAt: [String: Double] = [:]
+    private var lastPower: [String: Double] = [:]
+    private var pendingJob: (id: String, at: Double)?
+    private var events: [(name: String, time: Double)] = []
+    private var lastProgress: Double = 0
+    private var deaths: [(x: Int, time: Double)] = []
+    private var nudges = 0
+    private var hintSince: Double = 0
+    private var noPathSince: Double?
+    private var dirSince: (dir: Int, time: Double) = (0, 0)
+    private var playerIdleSince: Double = 0
+    private var lastPlayerTile = TilePoint(x: -1, y: -1)
+
+    private var nav: CompanionNav?
+    private var navSignature = ""
+    private var navBuilding = false
+    private var lastNavCheck = -1.0
+    /// Tests build the graph on the calling thread.
+    var synchronousNav = false
+
+    // Steering along the current path.
+    private var move: (NavMove, start: Double)?
+    /// The current air move has left the ground (a fall starts by walking to the edge).
+    private var moveAirborne = false
+
+    let lines: LineBook
+    var onSay: ((String) -> Void)?
+    var onTeleport: ((CGPoint, CGPoint) -> Void)?
+    /// Job ids started, for the debug overlay and tests.
+    private(set) var log: [String] = []
+
+    init(buddy: Hero, script: CompanionScript?, lines: LineBook) {
+        self.buddy = buddy
+        self.jobs = script?.jobs(for: buddy) ?? []
+        self.lines = lines
+    }
+
+    var status: Status {
+        switch state {
+        case .follow: return .following
+        case .job: return .working
+        case .hint: return .idea
+        case .door: return .atDoor
+        }
+    }
+
+    var currentJobId: String? { if case .job(let id) = state { return id }; if case .hint(let id) = state { return id }; return nil }
+    var hintTarget: TilePoint? {
+        guard case .hint(let id) = state, let j = jobs.first(where: { $0.id == id }) else { return nil }
+        return j.hintPoint ?? j.at
+    }
+
+    // MARK: Events from the session
+
+    func note(_ e: GameEvent, time: Double) {
+        switch e {
+        case .power(.frost, hit: true): events.append((name: "waterFrozen", time: time)); progress(time)
+        case .power(.flare, hit: true): events.append((name: "iceMelted", time: time)); progress(time)
+        case .lever(_, true): events.append((name: "leverPulled", time: time)); progress(time)
+        case .plate(_, true): events.append((name: "platePressed", time: time))
+        case .gem: events.append((name: "gem", time: time)); progress(time)
+        case .atDoor(_, true): progress(time)
+        default: break
+        }
+    }
+
+    /// After a restart the new brain remembers deaths and nudges (the stuck detector spans attempts).
+    func carryOver(from old: CompanionBrain) {
+        deaths = old.deaths.map { (x: $0.x, time: 0.0) }
+        nudges = 0
+    }
+
+    func playerDied(x: Int, time: Double) {
+        deaths = deaths.filter { abs($0.x - x) <= 6 } + [(x: x, time: time)]
+    }
+
+    func levelStarted(time: Double) {
+        lastProgress = time
+        playerIdleSince = time
+        if let l = lines.pick("\(buddy.rawValue).start", now: time, kind: .reaction) { onSay?(l) }
+    }
+
+    private func progress(_ t: Double) { lastProgress = t; if case .hint = state { state = .follow } }
+
+    // MARK: Tick (60 Hz)
+
+    func tick(world w: GameWorld) -> HeroInput {
+        let t = w.time
+        guard let me = w.heroes[buddy], me.alive, let pTile = w.heroTile(player), let pb = w.heroes[player] else { return HeroInput() }
+        refreshNav(w, t)
+        trackPlayer(pb, tile: pTile, t)
+        markDone(w, pTile, t)
+        if let input = catchUpIfNeeded(w, me: me, pTile: pTile, t) { return input }
+        chooseJob(w, pTile, t)
+        checkStuck(t)
+
+        switch state {
+        case .job(let id):
+            if let job = jobs.first(where: { $0.id == id }) { return perform(job, w, me, t) }
+            state = .follow
+        case .hint(let id):
+            if let job = jobs.first(where: { $0.id == id }) {
+                let spot = job.hintAt ?? job.at ?? pTile
+                // Hint level 1: go there; then do the job if the buddy can (spec §5).
+                if let input = go(to: spot, w, me, t, face: job.face) { return input }
+                return perform(job, w, me, t)
+            }
+            state = .follow
+        case .door:
+            if let d = w.level.door(for: buddy) { return go(to: TilePoint(x: d.x, y: d.y + 1), w, me, t, face: nil) ?? HeroInput() }
+        case .follow:
+            break
+        }
+        return follow(w, me, pTile, pb, t)
+    }
+
+    // MARK: Navigation upkeep
+
+    private func refreshNav(_ w: GameWorld, _ t: Double) {
+        guard t - lastNavCheck >= CompanionTuning.replanInterval || nav == nil else { return }
+        lastNavCheck = t
+        guard !navBuilding else { return }
+        let snap = w.navSnapshot(for: buddy)
+        guard snap.signature != navSignature else { return }
+        navSignature = snap.signature
+        if synchronousNav || nav == nil {
+            nav = CompanionNav(snapshot: snap)
+            return
+        }
+        navBuilding = true
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let n = CompanionNav(snapshot: snap)
+            DispatchQueue.main.async { self?.nav = n; self?.navBuilding = false }
+        }
+    }
+
+    private func trackPlayer(_ pb: HeroBody, tile: TilePoint, _ t: Double) {
+        let dir = pb.vel.dx > 20 ? 1 : (pb.vel.dx < -20 ? -1 : 0)
+        if dir != dirSince.dir { dirSince = (dir: dir, time: t) }
+        if tile != lastPlayerTile { lastPlayerTile = tile; playerIdleSince = t }
+    }
+
+    // MARK: Jobs
+
+    private func markDone(_ w: GameWorld, _ p: TilePoint, _ t: Double) {
+        for job in jobs where !done.contains(job.id) {
+            let started = startedAt[job.id]
+            if job.until.event != nil && started == nil { continue }
+            if evaluate(job.until, w, p, since: started ?? 0, t) {
+                done.insert(job.id)
+                progress(t)
+                if currentJobId == job.id { state = .follow; move = nil }
+            }
+        }
+        // Once the buddy has reached its door it stays there (and waves) until the level ends.
+        if state != .door, jobs.contains(where: { $0.do == .goToDoor && done.contains($0.id) }) {
+            state = .door
+            move = nil
+        }
+    }
+
+    private func chooseJob(_ w: GameWorld, _ p: TilePoint, _ t: Double) {
+        if case .hint = state { return }
+        if state == .door { return }
+        guard let job = jobs.first(where: { j in
+            !done.contains(j.id) && (j.when?.after ?? []).allSatisfy(done.contains) && evaluate(j.when, w, p, since: 0, t)
+        }) else { pendingJob = nil; return }
+        if currentJobId == job.id { return }
+        if pendingJob?.id != job.id { pendingJob = (id: job.id, at: t + Double.random(in: CompanionTuning.reactionDelay)) }
+        guard let pj = pendingJob, t >= pj.at else { return }
+        pendingJob = nil
+        // collectGem only if the detour is short and safe; otherwise skip it.
+        if job.do == .collectGem {
+            guard let spot = gemSpot(job, w), let n = pathLength(from: w.heroTile(buddy), to: spot), n <= CompanionTuning.maxGemDetour else {
+                done.insert(job.id)
+                return
+            }
+        }
+        startedAt[job.id] = t
+        state = .job(job.id)
+        move = nil
+        log.append(job.id)
+        if let key = job.say, let l = lines.pick(key, now: t, kind: .job) { onSay?(l) }
+    }
+
+    private func perform(_ job: CompanionJob, _ w: GameWorld, _ me: HeroBody, _ t: Double) -> HeroInput {
+        // Optional jobs (gems) never hold the buddy up for long.
+        if job.optional == true, t - (startedAt[job.id] ?? t) > 6 {
+            done.insert(job.id); state = .follow; move = nil
+            return HeroInput()
+        }
+        var spot = job.at
+        if job.do == .collectGem { spot = gemSpot(job, w) }
+        if job.do == .goToDoor, let d = w.level.door(for: buddy) { spot = TilePoint(x: d.x, y: d.y + 1) }
+        if job.do == .holdPlate, spot == nil, let o = w.level.objects.first(where: { $0.id == job.target }), let x = o.x, let y = o.y {
+            spot = TilePoint(x: x, y: y)
+        }
+        if let spot, let input = go(to: spot, w, me, t, face: job.face) { return input }
+        var input = HeroInput()
+        switch job.do {
+        case .usePower:
+            input.moveX = job.face == .left ? -0.05 : (job.face == .right ? 0.05 : 0)
+            if t - (lastPower[job.id] ?? -.infinity) >= CompanionTuning.usePowerRetry && me.cooldown <= 0 {
+                input.powerPressed = true
+                lastPower[job.id] = t
+            }
+        case .pullLever:
+            // Lean into the lever only until it is on (never toggle it back).
+            if let id = job.target, w.isActive(id) { break }
+            input.moveX = job.face == .left ? -1 : 1
+        case .pushBlock:
+            input.moveX = job.face == .left ? -1 : 1
+        case .collectGem:
+            // The gem floats above the spot: hop for it.
+            if me.onGround, let g = job.gem, g < w.gems.count, !w.gems[g].collected {
+                input.jumpPressed = true
+                input.jumpHeld = true
+            }
+        case .waitAt, .goTo, .holdPlate, .goToDoor:
+            input.moveX = job.face == .left ? -0.05 : (job.face == .right ? 0.05 : 0)
+        }
+        return input
+    }
+
+    // MARK: Following and moving
+
+    /// Input toward a tile, or nil once the buddy stands on it (centred). Records "no path" time.
+    private func go(to tile: TilePoint, _ w: GameWorld, _ me: HeroBody, _ t: Double, face: CompanionJob.Facing?) -> HeroInput? {
+        guard let nav else { return HeroInput() }
+        let s = nav.snap
+        let goal = nav.nodes.contains(s.key(tile.x, tile.y)) ? s.key(tile.x, tile.y) : nav.nearestNode(to: tile.x, tile.y)
+        // In the middle of a jump or fall: finish it first.
+        if let current = move, current.0.kind == .air {
+            if !me.onGround { moveAirborne = true }
+            let landed = me.onGround && moveAirborne && t - current.start > 0.1
+            if !landed && t - current.start < 2.6 { return drive(current.0, current.start, me, t) }
+            move = nil
+        }
+        guard me.onGround else { return HeroInput() }
+        let here = s.key(s.col(me.pos.x), s.row(me.pos.y + 1))
+        guard let goal else { noPath(t); return HeroInput() }
+        if here == goal {
+            noPathSince = nil
+            let cx = s.standPoint(goal % s.cols, goal / s.cols).x
+            if abs(cx - me.pos.x) > 4 { var i = HeroInput(); i.moveX = max(-1, min(1, (cx - me.pos.x) / 20)); return i }
+            return nil
+        }
+        guard let path = nav.path(from: here, to: goal), let first = path.first else {
+            // Off the graph (on melting ice, mid-slope): head for the goal's column.
+            noPath(t)
+            var i = HeroInput()
+            let gx = s.standPoint(goal % s.cols, goal / s.cols).x
+            i.moveX = max(-1, min(1, (gx - me.pos.x) / 20)) * 0.6
+            return i
+        }
+        noPathSince = nil
+        if first.kind == .walk {
+            // Run through consecutive walk moves; stop at the start of an air move.
+            var last = first.to
+            for m in path.dropFirst() { if m.kind == .walk { last = m.to } else { break } }
+            let tx = s.standPoint(last % s.cols, last / s.cols).x
+            var i = HeroInput()
+            i.moveX = max(-1, min(1, (tx - me.pos.x) / 20))
+            if abs(tx - me.pos.x) < 3 { i.moveX = 0 }
+            return i
+        }
+        // Air move: start from rest at the centre of the start tile, as the simulation did.
+        let cx = s.standPoint(here % s.cols, here / s.cols).x
+        if abs(cx - me.pos.x) > 3 || abs(me.vel.dx) > 25 {
+            var i = HeroInput()
+            i.moveX = abs(cx - me.pos.x) > 3 ? max(-1, min(1, (cx - me.pos.x) / 20)) : 0
+            return i
+        }
+        move = (first, start: t)
+        moveAirborne = false
+        return drive(first, t, me, t)
+    }
+
+    private func drive(_ m: NavMove, _ start: Double, _ me: HeroBody, _ t: Double) -> HeroInput {
+        guard let nav else { return HeroInput() }
+        let s = nav.snap
+        let tx = s.standPoint(m.to % s.cols, m.to / s.cols).x
+        let e = t - start
+        var i = HeroInput()
+        i.moveX = CompanionNav.steer(x: me.pos.x, targetX: tx, t: e, delay: m.moveDelay)
+        if m.jump {
+            i.jumpPressed = e < Physics.fixedStep * 0.5
+            i.jumpHeld = e < m.hold
+        }
+        if e > 2.6 { move = nil }
+        return i
+    }
+
+    /// Where to stand for a gem: its own tile if standable, else up to 2 tiles below it.
+    private func gemSpot(_ job: CompanionJob, _ w: GameWorld) -> TilePoint? {
+        guard let g = job.gem, g < w.level.gems.count, let nav else { return nil }
+        let gem = w.level.gems[g]
+        for dy in 0...2 where nav.nodes.contains(nav.snap.key(gem.x, gem.y + dy)) { return TilePoint(x: gem.x, y: gem.y + dy) }
+        return nil
+    }
+
+    private func noPath(_ t: Double) { if noPathSince == nil { noPathSince = t } }
+
+    private func pathLength(from a: TilePoint?, to b: TilePoint) -> Int? {
+        guard let nav, let a else { return nil }
+        let s = nav.snap
+        guard let goal = nav.nodes.contains(s.key(b.x, b.y)) ? s.key(b.x, b.y) : nav.nearestNode(to: b.x, b.y, within: 1) else { return nil }
+        return nav.path(from: s.key(a.x, a.y), to: goal)?.count
+    }
+
+    private func follow(_ w: GameWorld, _ me: HeroBody, _ p: TilePoint, _ pb: HeroBody, _ t: Double) -> HeroInput {
+        guard let myTile = w.heroTile(buddy) else { return HeroInput() }
+        let dx = p.x - myTile.x
+        let sameLevel = abs(p.y - myTile.y) <= 1
+        if sameLevel && abs(dx) >= CompanionTuning.followMinTiles && abs(dx) <= CompanionTuning.followMaxTiles && move == nil {
+            noPathSince = nil
+            var i = HeroInput()
+            i.moveX = dx > 0 ? 0.05 : -0.05   // face the player
+            return i
+        }
+        if sameLevel && abs(dx) < CompanionTuning.followMinTiles && move == nil { noPathSince = nil; return HeroInput() }
+        let behind = pb.facingRight ? -CompanionTuning.followMinTiles : CompanionTuning.followMinTiles
+        let goal = TilePoint(x: max(0, min(w.cols - 1, p.x + behind)), y: p.y)
+        return go(to: goal, w, me, t, face: nil) ?? HeroInput()
+    }
+
+    // MARK: Catch-up teleport (spec §4.4)
+
+    private func catchUpIfNeeded(_ w: GameWorld, me: HeroBody, pTile: TilePoint, _ t: Double) -> HeroInput? {
+        guard let myTile = w.heroTile(buddy) else { return nil }
+        // Only when following: a buddy at a job spot may be far away on purpose.
+        let following = state == .follow
+        let far = following && abs(pTile.x - myTile.x) + abs(pTile.y - myTile.y) > CompanionTuning.catchUpDistanceTiles
+        let stuck = noPathSince.map { t - $0 > CompanionTuning.noPathSeconds } ?? false
+        guard far || stuck, let target = teleportTile(w, near: pTile) else { return nil }
+        teleport(w, me: me, to: target, t)
+        if let l = lines.pick("\(buddy.rawValue).teleport", now: t, kind: .reaction) { onSay?(l) }
+        return HeroInput()
+    }
+
+    /// A standable tile about 2 behind the player, never the player's own tile.
+    func teleportTile(_ w: GameWorld, near p: TilePoint) -> TilePoint? {
+        guard let nav else { return nil }
+        let s = nav.snap
+        let facingRight = w.heroes[player]?.facingRight ?? true
+        let prefer = TilePoint(x: p.x + (facingRight ? -2 : 2), y: p.y)
+        let candidates = nav.nodes.filter { $0 != s.key(p.x, p.y) && abs($0 / s.cols - p.y) <= 2 && abs($0 % s.cols - p.x) <= 4 }
+        let best = candidates.min { a, b in
+            let da = abs(a % s.cols - prefer.x) * 2 + abs(a / s.cols - prefer.y)
+            let db = abs(b % s.cols - prefer.x) * 2 + abs(b / s.cols - prefer.y)
+            return da < db
+        }
+        return best.map { TilePoint(x: $0 % s.cols, y: $0 / s.cols) }
+    }
+
+    func teleport(_ w: GameWorld, me: HeroBody, to tile: TilePoint, _ t: Double) {
+        let from = me.pos
+        me.pos = CGPoint(x: (CGFloat(tile.x) + 0.5) * w.ts, y: CGFloat(w.rows - 1 - tile.y) * w.ts)
+        me.vel = .zero
+        me.alive = true
+        me.onGround = true
+        move = nil
+        noPathSince = nil
+        onTeleport?(from, me.pos)
+    }
+
+    /// The buddy died (a level bug): back next to the player, no restart (spec §4.5).
+    func revive(_ w: GameWorld, _ t: Double) {
+        guard let me = w.heroes[buddy], let p = w.heroTile(player), let tile = teleportTile(w, near: p) else { return }
+        teleport(w, me: me, to: tile, t)
+        if let l = lines.pick("\(buddy.rawValue).oops", now: t, kind: .hint) { onSay?(l) }
+    }
+
+    // MARK: Stuck nudge (spec §5)
+
+    private func checkStuck(_ t: Double) {
+        if case .hint = state {
+            if t - hintSince > 5 + CompanionTuning.hintLevel2Delay { state = .follow }
+            return
+        }
+        guard nudges < CompanionTuning.maxNudgesPerAttempt, state != .door else { return }
+        let idle = t - lastProgress > (nudges == 0 ? CompanionTuning.stuckSeconds : CompanionTuning.hintLevel2Delay)
+        let died = deaths.count >= CompanionTuning.stuckDeaths
+        guard idle || died, let job = jobs.first(where: { !done.contains($0.id) && $0.optional != true && $0.do != .goToDoor }) else { return }
+        nudges += 1
+        hintSince = t
+        lastProgress = t
+        deaths.removeAll()
+        state = .hint(job.id)
+        startedAt[job.id] = startedAt[job.id] ?? t
+        move = nil
+        let key = job.hint ?? "\(buddy.rawValue).hint.generic"
+        if let l = lines.pick(lines.has(key) ? key : "\(buddy.rawValue).hint.generic", now: t, kind: .hint) { onSay?(l) }
+    }
+
+    // MARK: Conditions
+
+    private func evaluate(_ c: CompanionCondition?, _ w: GameWorld, _ p: TilePoint, since: Double, _ t: Double) -> Bool {
+        guard let c else { return true }
+        if let n = c.playerNear, abs(p.x - n.x) > n.r || abs(p.y - n.y) > n.r { return false }
+        if let past = c.playerPast { if past.dir == .left ? p.x > past.x : p.x < past.x { return false } }
+        if let d = c.playerDirection {
+            let want = d == .left ? -1 : 1
+            if dirSince.dir != want || t - dirSince.time < 0.5 { return false }
+        }
+        if let e = c.event, !events.contains(where: { $0.name == e && $0.time >= since }) { return false }
+        if let id = c.objectOn {
+            let on = w.isActive(id) || w.gates.contains { $0.id == id && $0.open }
+            if !on { return false }
+        }
+        if let oa = c.objectAt {
+            guard let pl = w.platforms.first(where: { $0.id == oa.id }) else { return false }
+            let end = oa.end == "from" ? pl.from : pl.to
+            let target = CGPoint(x: end.x, y: end.y + w.ts - pl.size.height)
+            if hypot(pl.origin.x - target.x, pl.origin.y - target.y) > 2 { return false }
+        }
+        if let g = c.gemCollected, g >= w.gems.count || !w.gems[g].collected { return false }
+        if c.atDoor == true, !(w.heroes[buddy]?.atDoor ?? false) { return false }
+        if let s = c.seconds, t - since < s { return false }
+        return true
+    }
+
+    // MARK: Reactions (spec §6.3)
+
+    func playerIdle(_ t: Double) -> Bool { t - playerIdleSince > CompanionTuning.idleFunAfter }
+}

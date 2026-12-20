@@ -58,6 +58,26 @@ for (const f of readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
       }
     }
   }
+  // Solo companion (LEVEL-FORMAT-companion.md): targets, gems and line keys exist; scripts end at the door.
+  if (l.companion) {
+    const book = JSON.parse(readFileSync('app/FlareFrost/Resources/companion-lines.json', 'utf8'));
+    const hasLine = (k) => { const [h, ...m] = k.split('.'); return Array.isArray(book[h]?.[m.join('.')]); };
+    for (const hero of ['flare', 'frost']) {
+      const jobs = l.companion[hero] ?? [];
+      if (!jobs.length) { err(id, `companion: no script for ${hero}`); continue; }
+      const jids = new Set(jobs.map((j) => j.id));
+      if (!jobs.some((j) => j.do === 'goToDoor')) err(id, `companion ${hero}: no goToDoor job`);
+      for (const j of jobs) {
+        if (j.target && !ids.has(j.target)) err(id, `companion ${hero} ${j.id}: no object ${j.target}`);
+        if (j.gem != null && !l.gems[j.gem]) err(id, `companion ${hero} ${j.id}: no gem ${j.gem}`);
+        if (j.gem != null && l.gems[j.gem].hero !== hero) err(id, `companion ${hero} ${j.id}: gem ${j.gem} is not ${hero}'s`);
+        for (const k of [j.say, j.hint]) if (k && !hasLine(k)) err(id, `companion ${hero} ${j.id}: no line ${k}`);
+        for (const a of j.when?.after ?? []) if (!jids.has(a)) err(id, `companion ${hero} ${j.id}: after unknown ${a}`);
+        if (j.at && (j.at.x < 0 || j.at.x >= l.width || j.at.y < 0 || j.at.y >= l.height)) err(id, `companion ${hero} ${j.id}: at outside the level`);
+        if (j.at && t(j.at.x, j.at.y) === '#') err(id, `companion ${hero} ${j.id}: at ${j.at.x},${j.at.y} is inside stone`);
+      }
+    }
+  }
   if (!l.gems.some((g) => g.hero === 'flare') || !l.gems.some((g) => g.hero === 'frost')) err(id, 'needs gems for both heroes');
   console.log(`✓ ${id} ${l.name} (${l.objects.length} objects, ${l.gems.length} gems)`);
 }

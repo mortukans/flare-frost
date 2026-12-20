@@ -52,8 +52,9 @@ enum Progression {
     static let coinsPerStar = 10
     /// World-star rewards (premium hand-off, values confirmed by the owner 2026-12-20): a chest at 10 stars in a
     /// world, a crown (gold profile frame) at all of a world's stars.
-    static let chestStars = 10
-    static let chestCoins = 150
+    /// Tunable in Resources/config.json (designer R3: keep both remotely tunable); these are the fallbacks.
+    static var chestStars: Int { Catalog.shared.tunable("chestStars") ?? 10 }
+    static var chestCoins: Int { Catalog.shared.tunable("chestCoins") ?? 150 }
 }
 
 enum AdRules {

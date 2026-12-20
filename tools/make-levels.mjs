@@ -1,6 +1,7 @@
 // Source of the hand-made levels (except 2-4, which is the designer's file). Writes app/FlareFrost/Resources/Levels/<id>.json.
 // Run: node tools/make-levels.mjs && node tools/validate-levels.mjs
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, readFileSync } from 'node:fs';
+import { companionScripts } from './companion-scripts.mjs';
 const D = '.'.repeat(26);
 const rep = (s, n) => Array(n).fill(s);
 const base = (id, world, worldName, name, par, tiles, rest) => ({
@@ -174,5 +175,15 @@ const levels = [
     hints: ['The block waits at the edge of the water.', 'Freeze the water, then push the block across onto the plate before the ice melts.', "Climb the step and let Flare melt the ice in front of Frost's door."],
   }),
 ];
-for (const l of levels) writeFileSync(`app/FlareFrost/Resources/Levels/${l.id}.json`, JSON.stringify(l, null, 1) + '\n');
+for (const l of levels) {
+  if (companionScripts[l.id]) { l.version = 2; l.companion = companionScripts[l.id]; }
+  writeFileSync(`app/FlareFrost/Resources/Levels/${l.id}.json`, JSON.stringify(l, null, 1) + '\n');
+}
+// 2-4 is the designer's file: only its companion block comes from here.
+{
+  const p = 'app/FlareFrost/Resources/Levels/2-4.json';
+  const l = JSON.parse(readFileSync(p, 'utf8'));
+  if (companionScripts['2-4']) { l.version = 2; l.companion = companionScripts['2-4']; }
+  writeFileSync(p, JSON.stringify(l, null, 1) + '\n');
+}
 console.log('wrote', levels.map((l) => l.id).join(' '));

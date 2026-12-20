@@ -61,6 +61,15 @@ final class Catalog {
         for (k, v) in c.starsToUnlock { if let n = Int(k) { out[n] = v } }
         return out.isEmpty ? Progression.starsToUnlock : out
     }()
+    /// Plain numbers from Resources/config.json, e.g. "chestCoins".
+    private(set) lazy var tunables: [String: Int] = {
+        guard let url = Bundle.main.url(forResource: "config", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
+        return obj.compactMapValues { $0 as? Int }
+    }()
+    func tunable(_ key: String) -> Int? { tunables[key] }
+
     func levels(inWorld world: Int) -> [Level] { levels.filter { $0.world == world } }
 
     /// The level after this one, in the same world.
