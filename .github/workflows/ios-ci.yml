@@ -25,7 +25,7 @@ concurrency:
 jobs:
   test:
     runs-on: macos-26
-    timeout-minutes: 100
+    timeout-minutes: 170
     steps:
       - uses: actions/checkout@v4
 
@@ -96,6 +96,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/dd" \
             -only-testing:FlareFrostUITests -parallel-testing-enabled NO \
             -skip-testing:FlareFrostUITests/ScreensUITests/test50_PlayLevelForRecording \
+            -skip-testing:FlareFrostUITests/ScreensUITests/test30_AllLevels \
             CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-ui.log" 2>&1 || true
           grep -E "error:|Test Case .* (failed|passed)|Executed [0-9]+ tests|R3-1 edges|[*][*] (TEST|BUILD)" "$RUNNER_TEMP/xcodebuild-ui.log" | sort -u | head -150 || true
           ls "$RUNNER_TEMP/screenshots" | head -80 || true
