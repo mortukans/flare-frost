@@ -14,6 +14,10 @@ on:
         description: "Take App Store screenshots on the largest iPhone (6.9-inch)"
         type: boolean
         default: false
+      designer_only:
+        description: "Skip unit tests (already green) and only make screenshots + recordings"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -65,6 +69,7 @@ jobs:
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
       - name: Build + unit tests
+        if: ${{ !inputs.designer_only }}
         working-directory: app
         run: |
           xcodebuild test \
@@ -102,6 +107,16 @@ jobs:
           grep -E "error:|Test Case .* (failed|passed)|Executed [0-9]+ tests|R3-1 edges|[*][*] (TEST|BUILD)" "$RUNNER_TEMP/xcodebuild-ui.log" | sort -u | head -150 || true
           ls "$RUNNER_TEMP/screenshots" | head -80 || true
           grep -qF "** TEST SUCCEEDED **" "$RUNNER_TEMP/xcodebuild-ui.log"
+
+      - name: Keep screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/screenshots
+          retention-days: 14
+          if-no-files-found: ignore
+
 
       - name: Screen recording of one level
         if: always()
@@ -173,6 +188,16 @@ jobs:
           grep -E "error:|Test Case .* failed|Executed [0-9]+ tests|R3-1 edges" "$RUNNER_TEMP/xcodebuild-se.log" | sort -u | head -60 || true
           ls "$RUNNER_TEMP/screenshots-se" | head -80 || true
 
+      - name: Keep iPhone SE screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-se
+          path: ${{ runner.temp }}/screenshots-se
+          retention-days: 14
+          if-no-files-found: ignore
+
+
       - name: Largest iPhone and an iPad — Home and one level
         if: always()
         continue-on-error: true
@@ -208,30 +233,12 @@ jobs:
             ls "$OUT" || true
           done
 
-      - name: Keep iPhone SE screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: screenshots-se
-          path: ${{ runner.temp }}/screenshots-se
-          retention-days: 14
-          if-no-files-found: ignore
-
       - name: Keep Pro Max and iPad screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: screenshots-devices
           path: ${{ runner.temp }}/screenshots-devices
-          retention-days: 14
-          if-no-files-found: ignore
-
-      - name: Keep screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: screenshots
-          path: ${{ runner.temp }}/screenshots
           retention-days: 14
           if-no-files-found: ignore
 
@@ -243,5 +250,7 @@ jobs:
           path: |
             ${{ runner.temp }}/xcodebuild.log
             ${{ runner.temp }}/xcodebuild-ui.log
+            ${{ runner.temp }}/xcodebuild-se.log
+            ${{ runner.temp }}/xcodebuild-rec*.log
           retention-days: 7
           if-no-files-found: ignore
