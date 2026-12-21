@@ -213,6 +213,7 @@ struct SettingsView: View {
     @EnvironmentObject var app: AppModel
     @EnvironmentObject var save: SaveStore
     @EnvironmentObject var store: StoreService
+    @ObservedObject private var ads = Ads.shared
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -255,8 +256,14 @@ struct SettingsView: View {
                     row("Report a bug", icon: "ladybug") { mail("Flare & Frost bug report") }
                     row("Request a feature", icon: "lightbulb") { mail("Flare & Frost feature request") }
                     toggle("Shake to report", \.shakeToReport)
+                    if ads.privacyOptionsRequired && !store.isPro {
+                        row("Ad privacy choices", icon: "hand.raised") { ads.presentPrivacyOptions() }
+                    }
                     if LaunchConfig.isTestBuild {
                         section("Test build only")
+                        Text("Ads: \(store.isPro ? "off (Pro)" : ads.status)")
+                            .font(.system(size: 11, design: .monospaced)).foregroundStyle(FFColor.textSecondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         row("Max out everything", icon: "bolt.fill") { save.maxOutForTesting() }
                         Toggle(isOn: Binding(get: { save.data.unlockAllDebug }, set: { v in save.update { $0.unlockAllDebug = v } })) {
                             Text("Unlock all levels").font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.snow).oneLine()

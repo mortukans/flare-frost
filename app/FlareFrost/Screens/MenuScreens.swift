@@ -742,8 +742,11 @@ struct LevelSelectView: View {
 
 struct ResultsView: View {
     @EnvironmentObject var app: AppModel
+    @EnvironmentObject var save: SaveStore
+    @EnvironmentObject var store: StoreService
     let result: LevelResult
     @State private var shown = false
+    @State private var doubled = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -798,7 +801,7 @@ struct ResultsView: View {
                          value: Text("\(result.gemsFlare) ").foregroundColor(FFColor.snow) + Text("+ \(result.gemsFrost)").foregroundColor(FFColor.snow),
                          label: result.gemsFlare + result.gemsFrost == result.gemsTotal ? "all gems" : "of \(result.gemsTotal) gems",
                          trailing: AnyView(GemIcon(hero: .frost, size: 18)))
-                    card(icon: AnyView(CoinIcon(size: 24)), value: Text("+\(result.coins)").foregroundColor(PColor.trimGoldLight), label: "coins", gold: true)
+                    card(icon: AnyView(CoinIcon(size: 24)), value: Text("+\(result.coins * (doubled ? 2 : 1))").foregroundColor(PColor.trimGoldLight), label: "coins", gold: true)
                 }
                 .frame(maxWidth: 560)
                 HStack(spacing: 14) {
@@ -807,16 +810,16 @@ struct ResultsView: View {
                             .buttonStyle(.gem(.ice))
                             .accessibilityIdentifier("results.again")
                     } else {
-                        Button { replay() } label: { Label("Replay", systemImage: "arrow.counterclockwise") }
+                        Button { leave { replay() } } label: { Label("Replay", systemImage: "arrow.counterclockwise") }
                             .buttonStyle(.gem(.glass))
                             .accessibilityIdentifier("results.replay")
                     }
                     if let nextId = result.nextLevelId, result.partnerName == nil {
-                        Button { if let l = Catalog.shared.level(nextId) { app.play(l) } } label: { Label("Next level", systemImage: "forward.end.fill") }
+                        Button { leave { if let l = Catalog.shared.level(nextId) { app.play(l) } } } label: { Label("Next level", systemImage: "forward.end.fill") }
                             .buttonStyle(.gem(.fire))
                             .accessibilityIdentifier("results.next")
                     } else {
-                        Button { app.endGame() } label: { Label("Levels", systemImage: "square.grid.2x2.fill") }
+                        Button { leave { app.endGame() } } label: { Label("Levels", systemImage: "square.grid.2x2.fill") }
                             .buttonStyle(.gem(.fire))
                             .accessibilityIdentifier("results.levels")
                     }
@@ -829,9 +832,29 @@ struct ResultsView: View {
                         Button("Leave") { app.endGame() }
                     }
                     .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.textSecondary)
-                } else if result.nextLevelId != nil {
-                    Button("Back to levels") { app.endGame() }
-                        .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.textSecondary)
+                } else if canDouble || result.nextLevelId != nil {
+                    HStack(spacing: 28) {
+                        if canDouble {
+                            // Rewarded ad (player chooses): double this level's coins. Free for Pro.
+                            Button {
+                                Ads.shared.showRewarded { ok in
+                                    guard ok, !doubled else { return }
+                                    save.update { $0.coins += result.coins }
+                                    withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { doubled = true }
+                                }
+                            } label: {
+                                Label(store.isPro ? "Double coins" : "Watch ad: double coins",
+                                      systemImage: store.isPro ? "sparkles" : "play.rectangle.fill")
+                            }
+                            .foregroundStyle(PColor.trimGoldLight)
+                            .accessibilityIdentifier("results.double")
+                        }
+                        if result.nextLevelId != nil {
+                            Button("Back to levels") { leave { app.endGame() } }
+                                .foregroundStyle(FFColor.textSecondary)
+                        }
+                    }
+                    .font(FFFont.body(15, weight: .semibold))
                 }
             }
             .padding(.horizontal, 130)
@@ -839,6 +862,13 @@ struct ResultsView: View {
             .padding(.vertical, 10)
         }
         .onAppear { shown = true }
+    }
+
+    private var canDouble: Bool { result.partnerName == nil && result.time > 0 && result.coins > 0 && !doubled }
+
+    /// Leaving results: an interstitial may play first (every 3rd solo level, at most every 4 min; never online or Pro).
+    private func leave(_ next: @escaping () -> Void) {
+        Ads.shared.showInterstitialIfDue(online: result.partnerName != nil || store.isPro, then: next)
     }
 
     private func replay() {

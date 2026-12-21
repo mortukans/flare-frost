@@ -42,7 +42,13 @@ struct RootView: View {
         }
         .tint(FFColor.glacier)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .onAppear { app.match.authenticate() }
+        .onAppear {
+            app.match.authenticate()
+            let store = app.store
+            Ads.shared.isPro = { store.isPro }
+            // Returning players: consent was already asked after their tutorial, so start ads at launch.
+            if save.data.consentAsked { Ads.shared.start() }
+        }
     }
 
     @ViewBuilder

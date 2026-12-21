@@ -86,9 +86,11 @@ final class AppModel: ObservableObject {
             push(.worldUnlocked(w))
             break
         }
-        // The plan shows the ad consent and tracking prompts after the tutorial. This build has no ads,
-        // so it only records that the moment has passed.
+        // Ads: count finished solo levels for the interstitial rule (never the tutorial, a skip or online).
+        if let s = session, !s.isOnline, s.mode != .tutorial, r.time > 0 { Ads.shared.noteCompletion() }
+        // The ad consent form comes after the tutorial (plan § First launch), then the SDK starts.
         if !save.data.consentAsked { save.update { $0.consentAsked = true } }
+        Ads.shared.start()
     }
 
     func endGame() {

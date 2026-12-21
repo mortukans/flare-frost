@@ -232,15 +232,21 @@ struct GameScreen: View {
 
     // MARK: Overlays
 
+    /// Hints and skips: free for Pro and online (an ad would stall the partner); otherwise a rewarded ad first.
+    private func rewarded(_ give: @escaping () -> Void) {
+        if store.isPro || session.isOnline { give(); return }
+        Ads.shared.showRewarded { ok in if ok { give() } }
+    }
+
     @ViewBuilder private var overlays: some View {
         switch session.phase {
         case .paused:
-            PauseOverlay(session: session, onHint: { hintText = session.useHint(); session.resume() },
+            PauseOverlay(session: session, onHint: { rewarded { hintText = session.useHint(); session.resume() } },
                          onSettings: { app.push(.settings) }, onQuit: { session.leave() })
         case .stuck:
             StuckOverlay(session: session, isPro: store.isPro,
-                         onHint: { hintText = session.useHint(); session.resume() },
-                         onSkip: { session.skipLevel() },
+                         onHint: { rewarded { hintText = session.useHint(); session.resume() } },
+                         onSkip: { rewarded { session.skipLevel() } },
                          onPro: { app.push(.paywall) })
         case .partnerLost:
             DisconnectedOverlay(session: session)
@@ -470,7 +476,7 @@ struct PauseOverlay: View {
                         .buttonStyle(.ffPrimary)
                         .accessibilityIdentifier("pause.resume")
                     MenuRow(icon: "arrow.counterclockwise", title: "Restart level") { session.restart() }
-                    MenuRow(icon: "lightbulb", title: "Hint", badge: store.isPro ? "Pro" : "Free in beta", action: onHint)
+                    MenuRow(icon: "lightbulb", title: "Hint", badge: store.isPro ? "Pro" : (session.isOnline ? "Free" : "Watch ad"), action: onHint)
                     MenuRow(icon: "gearshape", title: "Settings", action: onSettings)
                     MenuRow(icon: "rectangle.portrait.and.arrow.right", title: session.isOnline ? "Leave game" : "Quit to level select", action: onQuit)
                         .accessibilityIdentifier("pause.quit")
@@ -612,7 +618,10 @@ struct StuckOverlay: View {
                             .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.gold)
                     }
                 }
-                Text("Test build: hints and skips are free.").font(FFFont.body(12)).foregroundStyle(FFColor.textSecondary)
+                if !isPro && !session.isOnline {
+                    Label("Either one plays a short ad first.", systemImage: "play.rectangle")
+                        .font(FFFont.body(12)).foregroundStyle(FFColor.textSecondary)
+                }
             }
             .padding(22)
             .frame(width: 600)
