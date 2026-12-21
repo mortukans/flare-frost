@@ -4,14 +4,15 @@
 //   Rewarded:     the player chooses it — a hint, a skip after 5 failed tries, or double coins on results.
 //                 If no ad is ready, the reward is given anyway: a player is never punished for a missing ad.
 //   No banners.
-// Consent: Google UMP (GDPR form in the EEA/UK/CH) after the tutorial, then the SDK starts. No Apple tracking
-// prompt: the app never asks for the advertising ID.
+// Consent: Google UMP (GDPR form in the EEA/UK/CH) after the tutorial, then Apple's tracking prompt (ATT, once;
+// the owner chose to ask, 2026-12-22), then the SDK starts. Ads work either way; "Allow" gives better-paying ads.
 // Debug and TestFlight builds use Google's sample ad units, so no tester ever taps a real ad.
 // UI and unit tests never load the SDK; rewarded actions are granted at once there.
 
 import SwiftUI
 import GoogleMobileAds
 import UserMessagingPlatform
+import AppTrackingTransparency
 
 enum AdsConfig {
     static let testInterstitial = "ca-app-pub-3940256099942544/4411468910"
@@ -74,7 +75,20 @@ final class Ads: NSObject, ObservableObject, FullScreenContentDelegate {
     private func finishConsent() {
         gathering = false
         privacyOptionsRequired = ConsentInformation.shared.privacyOptionsRequirementStatus == .required
-        startIfAllowed()
+        guard ConsentInformation.shared.canRequestAds, ATTrackingManager.trackingAuthorizationStatus == .notDetermined else {
+            startIfAllowed()
+            return
+        }
+        // Let the consent form finish closing, then ask once.
+        status = "asking tracking"
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            ATTrackingManager.requestTrackingAuthorization { result in
+                DispatchQueue.main.async {
+                    self.status = "tracking \(result == .authorized ? "allowed" : "not allowed")"
+                    self.startIfAllowed()
+                }
+            }
+        }
     }
 
     func presentPrivacyOptions() {
@@ -199,5 +213,20 @@ final class Ads: NSObject, ObservableObject, FullScreenContentDelegate {
             .compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.first
         while let presented = vc?.presentedViewController { vc = presented }
         return vc
+    }
+}
+
+/// Designer R5: a small gold pill (play triangle + "Ad") next to anything that plays a rewarded ad.
+struct AdTag: View {
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "play.fill").font(.system(size: 9, weight: .bold))
+            Text("Ad").font(FFFont.body(12, weight: .bold))
+        }
+        .foregroundStyle(FFColor.warmBackground)
+        .padding(.horizontal, 9).padding(.vertical, 3)
+        .background(Capsule().fill(FFColor.gold))
+        .fixedSize()
+        .accessibilityLabel("Plays an ad")
     }
 }

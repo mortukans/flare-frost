@@ -113,8 +113,10 @@ struct GameScreen: View {
     private func gemCount(_ hero: Hero, _ n: Int, _ total: Int) -> some View {
         HStack(spacing: 4) {
             GemIcon(hero: hero, size: 16)
-            Text("\(n)/\(total)").font(FFFont.display(16)).foregroundStyle(FFColor.snow)
+            Text("\(n)/\(total)").font(FFFont.display(16)).foregroundStyle(FFColor.snow).monospacedDigit()
+                .lineLimit(1).fixedSize()   // R4-1: never wrap "0/" above "2"
         }
+        .fixedSize()
         .accessibilityLabel("\(hero.displayName) gems \(n) of \(total)")
     }
 
@@ -476,7 +478,7 @@ struct PauseOverlay: View {
                         .buttonStyle(.ffPrimary)
                         .accessibilityIdentifier("pause.resume")
                     MenuRow(icon: "arrow.counterclockwise", title: "Restart level") { session.restart() }
-                    MenuRow(icon: "lightbulb", title: "Hint", badge: store.isPro ? "Pro" : (session.isOnline ? "Free" : "Watch ad"), action: onHint)
+                    MenuRow(icon: "lightbulb", title: "Hint", badge: store.isPro ? "Pro" : (session.isOnline ? "Free" : "Ad"), action: onHint)
                     MenuRow(icon: "gearshape", title: "Settings", action: onSettings)
                     MenuRow(icon: "rectangle.portrait.and.arrow.right", title: session.isOnline ? "Leave game" : "Quit to level select", action: onQuit)
                         .accessibilityIdentifier("pause.quit")
@@ -504,8 +506,12 @@ struct MenuRow: View {
                 Text(title).font(FFFont.body(17, weight: .semibold))
                 Spacer()
                 if let badge {
-                    Text(badge).font(FFFont.body(12, weight: .bold)).foregroundStyle(FFColor.warmBackground)
-                        .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(FFColor.gold))
+                    HStack(spacing: 4) {
+                        if badge == "Ad" { Image(systemName: "play.fill").font(.system(size: 9, weight: .bold)) }
+                        Text(badge).font(FFFont.body(12, weight: .bold))
+                    }
+                    .foregroundStyle(FFColor.warmBackground)
+                    .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(FFColor.gold))
                 }
             }
             .foregroundStyle(FFColor.snow)
@@ -536,17 +542,16 @@ struct CoachPointers: View {
             let jumpW = Self.width(jumpText), moveW = Self.width(moveText), powerW = Self.width(powerText) + 12
             let jumpY = geometry.jump.y - geometry.jumpSize / 2 - 24
             let jumpX = min(W - 8 - jumpW / 2, geometry.jump.x)
-            let powerRight = geometry.power.x - geometry.powerSize / 2 - 6
-            let powerX = max(8 + powerW / 2, powerRight - powerW / 2)
             ZStack {
                 pointer(moveText, active: step == .move, arrow: .down)
                     .position(x: max(8 + moveW / 2, min(W - 8 - moveW / 2, geometry.stickRest.x)),
                               y: geometry.stickRest.y - geometry.stickSize / 2 - 24)
                 pointer(jumpText, active: step == .jump, arrow: .down)
                     .position(x: jumpX, y: jumpY)
-                pointer(powerText, active: step == .freeze || step == .melt, arrow: geometry.power.x < geometry.jump.x ? .right : .left)
-                    .position(x: geometry.power.x < geometry.jump.x ? powerX : min(W - 8 - powerW / 2, geometry.power.x + geometry.powerSize / 2 + 6 + powerW / 2),
-                              y: geometry.power.y)
+                // R4-5: Power's label sits above Power (beside it, it covered Flare's door in 1-1).
+                pointer(powerText, active: step == .freeze || step == .melt, arrow: .down)
+                    .position(x: max(8 + powerW / 2, min(W - 8 - powerW / 2, geometry.power.x)),
+                              y: geometry.power.y - geometry.powerSize / 2 - 24)
                 pointer("Swap", active: step == .swap || step == .cross, arrow: .up)
                     .position(x: swapCenter.x, y: swapCenter.y + 28 + 30)
             }
@@ -619,8 +624,7 @@ struct StuckOverlay: View {
                     }
                 }
                 if !isPro && !session.isOnline {
-                    Label("Either one plays a short ad first.", systemImage: "play.rectangle")
-                        .font(FFFont.body(12)).foregroundStyle(FFColor.textSecondary)
+                    Text("Either one plays a short ad first.").font(FFFont.body(12)).foregroundStyle(FFColor.textSecondary)
                 }
             }
             .padding(22)
@@ -635,6 +639,7 @@ struct StuckOverlay: View {
             HStack(spacing: 8) {
                 Image(systemName: icon).font(.system(size: 18, weight: .bold)).foregroundStyle(tint)
                 Text(title).font(FFFont.display(19)).foregroundStyle(FFColor.snow).oneLine()
+                if !isPro && !session.isOnline { Spacer(minLength: 4); AdTag() }
             }
             Text(text).font(FFFont.body(14)).foregroundStyle(FFColor.textSecondary).fixedSize(horizontal: false, vertical: true)
             Button(button, action: action).buttonStyle(FFButtonStyle(fill: style.fill, edge: style.edge, textColor: style.textColor, height: 48))
@@ -704,7 +709,7 @@ struct DisconnectedOverlay: View {
                 }
                 VStack(alignment: .leading, spacing: 10) {
                     Text("\(session.partnerName ?? "Your partner") lost connection").font(FFFont.display(26)).foregroundStyle(FFColor.snow).oneLine()
-                    Text("We'll wait \(Int(NetRates.disconnectWait)) seconds. You can also keep playing from here on your own, with swap.")
+                    Text("We'll wait \(Int(NetRates.disconnectWait)) seconds. You can also finish on your own.")
                         .font(FFFont.body(15)).foregroundStyle(FFColor.textSecondary).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 6) {
                         Circle().fill(FFColor.success).frame(width: 8, height: 8)

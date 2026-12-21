@@ -68,6 +68,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         # AdMob app id (AdMob › Apps › Flare & Frost)
         GADApplicationIdentifier: ca-app-pub-8093231342012061~8061842204
+        NSUserTrackingUsageDescription: "Lets the free version show ads that fit you better. Flare & Frost plays the same either way, and Pro has no ads."
         SKAdNetworkItems:
           - SKAdNetworkIdentifier: cstr6suwn9.skadnetwork
           - SKAdNetworkIdentifier: 4fzdc2evr5.skadnetwork

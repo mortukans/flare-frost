@@ -39,6 +39,7 @@ struct RootView: View {
             if app.showSplash {
                 SplashView().padScaled().transition(.opacity).zIndex(10)
             }
+            if LaunchConfig.isUITest { OrientationProbe() }
         }
         .tint(FFColor.glacier)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
@@ -75,5 +76,24 @@ struct RootView: View {
         case .settings: SettingsView()
         case .layoutEditor: LayoutEditorView()
         }
+    }
+}
+
+/// UI tests only (R5-1): tells the screenshot code which landscape side the interface is on, so it can turn
+/// the simulator's portrait capture upright.
+private struct OrientationProbe: View {
+    @State private var side = "unknown"
+    var body: some View {
+        Text(side)
+            .font(.system(size: 1)).opacity(0.02).frame(width: 2, height: 2)
+            .allowsHitTesting(false)
+            .accessibilityIdentifier("ui.orientation")
+            .accessibilityLabel(side)
+            .onAppear(perform: read)
+            .task { while !Task.isCancelled { read(); try? await Task.sleep(nanoseconds: 500_000_000) } }
+    }
+    private func read() {
+        let o = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.interfaceOrientation
+        side = o == .landscapeLeft ? "landscapeLeft" : o == .landscapeRight ? "landscapeRight" : "other"
     }
 }

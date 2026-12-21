@@ -115,7 +115,7 @@ final class GameSession: ObservableObject {
         // (prototype: 1-1, 1-3, 2-4). The tutorial keeps swap mode for now.
         let settings = SaveStore.shared.settings
         let player = settings.soloHero
-        if settings.soloCompanion || LaunchConfig.autoplay, mode == .solo || mode == .daily, !(level.companion?.jobs(for: player.other).isEmpty ?? true) {
+        if mode == .solo || mode == .daily, !(level.companion?.jobs(for: player.other).isEmpty ?? true) {
             buddyHero = player.other
         } else {
             buddyHero = nil

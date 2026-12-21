@@ -61,10 +61,10 @@ enum SceneArt {
     }
 
     /// Bricks continuing below the level floor on tall screens (iPad, R3-2), darkening with depth.
-    static func brickBand(cols: Int, rows: Int, ts: CGFloat, warm: Bool) -> SKTexture {
+    static func brickBand(cols: Int, rows: Int, ts: CGFloat, warm: Bool, world: Int = 0) -> SKTexture {
         let size = CGSize(width: CGFloat(cols) * ts, height: CGFloat(rows) * ts)
-        return texture("band-\(cols)x\(rows)-\(Int(ts))-\(warm)", size: size) { ctx, s in
-            let tile = brick(ts: ts, topEdge: false, warm: warm).cgImage()
+        return texture("band-\(cols)x\(rows)-\(Int(ts))-\(warm)-w\(world)", size: size) { ctx, s in
+            let tile = brick(ts: ts, topEdge: false, warm: warm, world: world).cgImage()
             for r in 0..<rows { for c in 0..<cols {
                 ctx.draw(tile, in: CGRect(x: CGFloat(c) * ts, y: CGFloat(r) * ts, width: ts, height: ts))
             } }
@@ -83,10 +83,14 @@ enum SceneArt {
     }
 
     /// Stone bricks for one tile: brick face, grout, light top edge, dark bottom edge.
-    static func brick(ts: CGFloat, topEdge: Bool, warm: Bool) -> SKTexture {
-        texture("brick-\(Int(ts))-\(topEdge)-\(warm)", size: CGSize(width: ts, height: ts)) { ctx, s in
-            ctx.setFillColor(cg("#26233E")); ctx.fill(CGRect(origin: .zero, size: s))   // grout
-            let face = warm ? ["#463A5A", "#3A3656"] : ["#3E4166", "#33355A"]
+    /// World 3 Steam Works: brass/rust bricks; World 4 Neon Depths: violet bricks with a magenta rim
+    /// (designer R5-9, until their tile sets arrive).
+    static func brick(ts: CGFloat, topEdge: Bool, warm: Bool, world: Int = 0) -> SKTexture {
+        texture("brick-\(Int(ts))-\(topEdge)-\(warm)-w\(world)", size: CGSize(width: ts, height: ts)) { ctx, s in
+            let grout = world == 3 ? "#2E1C12" : world == 4 ? "#1A0F33" : "#26233E"
+            ctx.setFillColor(cg(grout)); ctx.fill(CGRect(origin: .zero, size: s))   // grout
+            let face = world == 3 ? ["#7A4A2A", "#633B22"] : world == 4 ? ["#3A2266", "#2E1B54"]
+                : (warm ? ["#463A5A", "#3A3656"] : ["#3E4166", "#33355A"])
             let rows: [(CGFloat, [CGFloat])] = [(0, [0, 0.5]), (0.5, [0.25, 0.75])]
             for (y0, xs) in rows {
                 var starts = xs
@@ -101,7 +105,7 @@ enum SceneArt {
                 }
             }
             if topEdge {
-                ctx.setFillColor(cg("#6E6894")); ctx.fill(CGRect(x: 0, y: 0, width: s.width, height: 3))
+                ctx.setFillColor(cg(world == 3 ? "#C98A4E" : world == 4 ? "#E05AD8" : "#6E6894")); ctx.fill(CGRect(x: 0, y: 0, width: s.width, height: 3))
                 ctx.setFillColor(cg("#FFFFFF", 0.12)); ctx.fill(CGRect(x: 0, y: 3, width: s.width, height: 1))
             }
             ctx.setFillColor(cg("#120F24", 0.45)); ctx.fill(CGRect(x: 0, y: s.height - 2, width: s.width, height: 2))

@@ -53,8 +53,9 @@ struct HomeView: View {
                 HStack(alignment: .bottom, spacing: small ? 4 : 8) {
                     // iPad: x1.25 on top of the x1.3 UI scale (about x1.6, R3-2).
                     let pad: CGFloat = UIDevice.current.userInterfaceIdiom == .pad ? 1.25 : 1
-                    heroOnPedestal(.flare, height: (small ? 108 : 142) * pad)
-                    heroOnPedestal(.frost, height: (small ? 100 : 132) * pad)
+                    // R4-6: a little smaller on phones so Frost clears Play online and the daily card.
+                    heroOnPedestal(.flare, height: (small ? 108 : pad > 1 ? 142 : 126) * pad)
+                    heroOnPedestal(.frost, height: (small ? 100 : pad > 1 ? 132 : 116) * pad)
                     Spacer()
                 }
                 .padding(.leading, small ? 84 : 132)   // R3-10: 20 pt right of the Awards button
@@ -116,6 +117,9 @@ struct HomeView: View {
             }
             .padding(.horizontal, FFLayout.side)
             .padding(.vertical, small ? 10 : 16)
+            // R4-4: on iPad keep the menu in a centred box instead of the screen corners.
+            .frame(maxWidth: UIDevice.current.userInterfaceIdiom == .pad ? 940 : .infinity,
+                   maxHeight: UIDevice.current.userInterfaceIdiom == .pad ? 640 : .infinity)
         }
     }
 
@@ -576,7 +580,7 @@ struct LevelSelectView: View {
                     }
                     Spacer()
                     // C2: who you play in solo; tap to switch (the buddy plays the other hero).
-                    if save.settings.soloCompanion && !online {
+                    if !online {
                         let me = save.settings.soloHero
                         Button { save.update { $0.settings.soloHero = me.other; $0.settings.heroChosen = true } } label: {
                             // Full "You: Flare · Buddy: Frost" when there is room, else "You: Flare"; never "…".
@@ -804,6 +808,26 @@ struct ResultsView: View {
                     card(icon: AnyView(CoinIcon(size: 24)), value: Text("+\(result.coins * (doubled ? 2 : 1))").foregroundColor(PColor.trimGoldLight), label: "coins", gold: true)
                 }
                 .frame(maxWidth: 560)
+                if canDouble {
+                    // Designer R5: full-width secondary button under the cards, coin ×2 and an "Ad" tag, never orange.
+                    Button {
+                        Ads.shared.showRewarded { ok in
+                            guard ok, !doubled else { return }
+                            save.update { $0.coins += result.coins }
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { doubled = true }
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            CoinIcon(size: 22)
+                            Text("×2  Double coins").font(FFFont.display(18))
+                            if !store.isPro { AdTag() }
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.gem(.glass, height: 44))
+                    .frame(maxWidth: 560)
+                    .accessibilityIdentifier("results.double")
+                }
                 HStack(spacing: 14) {
                     if result.partnerName != nil {
                         Button { app.backToLobby() } label: { Label("Play again together", systemImage: "arrow.counterclockwise") }
@@ -832,29 +856,9 @@ struct ResultsView: View {
                         Button("Leave") { app.endGame() }
                     }
                     .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.textSecondary)
-                } else if canDouble || result.nextLevelId != nil {
-                    HStack(spacing: 28) {
-                        if canDouble {
-                            // Rewarded ad (player chooses): double this level's coins. Free for Pro.
-                            Button {
-                                Ads.shared.showRewarded { ok in
-                                    guard ok, !doubled else { return }
-                                    save.update { $0.coins += result.coins }
-                                    withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { doubled = true }
-                                }
-                            } label: {
-                                Label(store.isPro ? "Double coins" : "Watch ad: double coins",
-                                      systemImage: store.isPro ? "sparkles" : "play.rectangle.fill")
-                            }
-                            .foregroundStyle(PColor.trimGoldLight)
-                            .accessibilityIdentifier("results.double")
-                        }
-                        if result.nextLevelId != nil {
-                            Button("Back to levels") { leave { app.endGame() } }
-                                .foregroundStyle(FFColor.textSecondary)
-                        }
-                    }
-                    .font(FFFont.body(15, weight: .semibold))
+                } else if result.nextLevelId != nil {
+                    Button("Back to levels") { leave { app.endGame() } }
+                        .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.textSecondary)
                 }
             }
             .padding(.horizontal, 130)

@@ -22,6 +22,9 @@ for (const f of readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
   const ids = new Set();
   for (const o of l.objects) { if (ids.has(o.id)) err(id, `duplicate id ${o.id}`); ids.add(o.id); }
   for (const o of l.objects) for (const k of ['openWhen', 'activeWhile', 'opens']) for (const ref of o[k] ?? []) if (!ids.has(ref)) err(id, `${o.id}.${k} -> missing ${ref}`);
+  // R5-3: every plate and lever gets its own link colour (6 in the palette), so at most 6 per level.
+  const switches = l.objects.filter((o) => o.type === 'pressurePlate' || o.type === 'lever');
+  if (switches.length > 6) err(id, `${switches.length} plates/levers: at most 6 (one link colour each)`);
   const known = ['pressurePlate', 'lever', 'gate', 'movingPlatform', 'pushBlock', 'fireGate', 'iceGate', 'fan'];
   for (const o of l.objects) {
     if (!known.includes(o.type)) err(id, `${o.id}: type ${o.type} is not built`);

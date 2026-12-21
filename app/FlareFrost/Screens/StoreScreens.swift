@@ -378,10 +378,10 @@ struct ShopPacksView: View {
                                 .buttonStyle(FFButtonStyle(height: 48))
                             // R3-12: two lines on iPhone SE instead of "Free wit…".
                             Button { app.push(.paywall) } label: {
-                                if FFLayout.isSmall {
-                                    Text("Free with\nPro").font(FFFont.display(16)).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(1)
-                                } else {
-                                    Text("Free with Pro")
+                                // R4-2: one line where it fits, two lines otherwise (never "Free wit…").
+                                ViewThatFits(in: .horizontal) {
+                                    Text("Free with Pro").lineLimit(1).fixedSize()
+                                    Text("Free with\nPro").font(FFFont.display(16)).lineLimit(2).multilineTextAlignment(.center).fixedSize()
                                 }
                             }
                                 .buttonStyle(FFButtonStyle(fill: FFColor.gold, edge: FFColor.goldShadow, textColor: FFColor.warmBackground, height: 48))

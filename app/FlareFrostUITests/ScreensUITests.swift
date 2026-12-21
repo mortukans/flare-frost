@@ -1,11 +1,12 @@
 import XCTest
+import UIKit
 
 /// Saves a real simulator screenshot (attachment + file in SCREENSHOT_DIR on CI).
 enum Shot {
     static func save(_ app: XCUIApplication, _ name: String) {
         checkHeaderOnScreen(app, name)
         checkAllEdges(app, name)
-        let png = XCUIScreen.main.screenshot().pngRepresentation
+        let png = upright(XCUIScreen.main.screenshot().image, app: app)
         let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
         attachment.name = name
         attachment.lifetime = .keepAlways
@@ -17,6 +18,23 @@ enum Shot {
 }
 
 extension Shot {
+    /// R5-1: the simulator hands back landscape screens as portrait images. Turn them upright, and fail
+    /// if a capture is still taller than wide.
+    static func upright(_ img: UIImage, app: XCUIApplication) -> Data {
+        // `image.size` already honours imageOrientation; drawing it bakes that orientation into the pixels.
+        var src = img
+        if img.size.height > img.size.width, let cg = img.cgImage {
+            // The interface side decides which way the portrait capture is turned (the app reports it).
+            let probe = app.descendants(matching: .any).matching(identifier: "ui.orientation").firstMatch
+            let side = probe.exists ? probe.label : "unknown"
+            src = UIImage(cgImage: cg, scale: img.scale, orientation: side == "landscapeLeft" ? .right : .left)
+        }
+        let format = UIGraphicsImageRendererFormat(); format.scale = img.scale
+        let out = UIGraphicsImageRenderer(size: src.size, format: format).image { _ in src.draw(at: .zero) }
+        XCTAssertTrue(out.size.width > out.size.height, "R5-1: screenshot is not landscape")
+        return out.pngData() ?? XCUIScreen.main.screenshot().pngRepresentation
+    }
+
     /// Designer review R2-2: a screen's back button, title and top line must stay inside the screen
     /// (content taller than the phone used to push them off the top).
     static func checkHeaderOnScreen(_ app: XCUIApplication, _ name: String) {

@@ -229,11 +229,9 @@ struct SettingsView: View {
                     toggle("Sound effects", \.sound)
                     toggle("Music", \.music)
                     toggle("Haptics", \.haptics)
-                    // C8: solo mode, your hero, buddy chatter (solo companion hand-off).
+                    // C8: your hero and buddy chatter. Swap mode is gone (R5-8): solo always has the buddy.
                     section("Solo play")
-                    segmented("Solo mode", ["Buddy", "Swap"], selected: save.settings.soloCompanion ? 0 : 1) { i in save.update { $0.settings.soloCompanion = i == 0 } }
-                        .accessibilityIdentifier("settings.soloMode")
-                    if save.settings.soloCompanion {
+                    Group {
                         segmented("You play", ["Flare", "Frost"], selected: save.settings.soloHero == .flare ? 0 : 1) { i in save.update { $0.settings.soloHero = i == 0 ? .flare : .frost; $0.settings.heroChosen = true } }
                         segmented("Buddy chatter", ["Lots", "Normal", "Quiet"], selected: ["lots", "normal", "quiet"].firstIndex(of: save.settings.chatter) ?? 1) { i in save.update { $0.settings.chatter = ["lots", "normal", "quiet"][i] } }
                     }

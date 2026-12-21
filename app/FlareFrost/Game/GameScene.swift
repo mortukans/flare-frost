@@ -15,7 +15,7 @@ final class GameScene: SKScene {
     private let root = SKNode()
     private var iceNodes: [Int: SKNode] = [:]
     private var frozenNodes: [Int: SKSpriteNode] = [:]
-    private var plateNodes: [SKSpriteNode] = []
+    private var plateNodes: [SKNode] = []
     private var leverNodes: [SKNode] = []
     private var gateNodes: [SKNode] = []
     private var platformNodes: [SKNode] = []
@@ -33,6 +33,13 @@ final class GameScene: SKScene {
     private var speech: (node: SKNode, box: SKShapeNode, label: SKLabelNode, text: String)?
     private var hintRing: SKShapeNode?
     private var landSquash: [Hero: Double] = [:]
+    /// R5-3: each plate or lever has one colour, shared by everything it drives (stripe on gates, lifts, fans).
+    private var linkColor: [String: UIColor] = [:]
+    /// R5-3: dotted line from a switch to what it drives, while a plate is held or for 1.5 s after a lever flips.
+    private var linkLines: [String: SKShapeNode] = [:]
+    private var leverWas: [String: Bool] = [:]
+    private var leverFlash: [String: Double] = [:]
+    static let linkPalette: [UIColor] = ["#FFB020", "#2DD4BF", "#FF5FA2", "#A3E635", "#A78BFA", "#F1F5F9"].map { UIColor(Color(hex: $0)) }
 
     /// Space (in view points) kept clear around the level: the HUD on top, safe-area insets at the sides.
     /// The level is scaled to fit inside what is left (designer review G3, G8).
@@ -59,8 +66,12 @@ final class GameScene: SKScene {
         let h = max(1, size.height - fitInsets.top - fitInsets.bottom)
         let scale = min(w / world.size.width, h / world.size.height)
         root.setScale(scale)
-        root.position = CGPoint(x: fitInsets.left + (w - world.size.width * scale) / 2,
-                                y: fitInsets.bottom + (h - world.size.height * scale) / 2)
+        var y = fitInsets.bottom + (h - world.size.height * scale) / 2
+        // R4-4: when there is room to spare (iPad), centre the level on the whole screen if that still
+        // keeps it clear of the HUD, instead of sitting low.
+        let centred = (size.height - world.size.height * scale) / 2
+        if centred > y, centred + world.size.height * scale <= size.height - fitInsets.top { y = centred }
+        root.position = CGPoint(x: fitInsets.left + (w - world.size.width * scale) / 2, y: y)
     }
 
     required init?(coder aDecoder: NSCoder) { fatalError("not used") }
@@ -76,6 +87,7 @@ final class GameScene: SKScene {
         iceNodes = [:]; frozenNodes = [:]; plateNodes = []; leverNodes = []; gateNodes = []
         platformNodes = []; blockNodes = []; gemNodes = []; doorNodes = [:]; heroNodes = [:]
         glowNodes = [:]; ringNodes = [:]; tagNodes = [:]; doorGlows = [:]; floorLights = [:]; speech = nil; hintRing = nil
+        fanNodes = []; linkLines = [:]; leverWas = [:]; leverFlash = [:]
         build()
         layoutRoot()
         accumulator = 0
@@ -133,7 +145,7 @@ final class GameScene: SKScene {
 
         // R3-2: on tall screens the level leaves a band under the floor; continue the bricks into it
         // (and past the sides) so the floor does not end in the cave backdrop.
-        let band = SKSpriteNode(texture: SceneArt.brickBand(cols: world.cols + 24, rows: 12, ts: ts, warm: warm),
+        let band = SKSpriteNode(texture: SceneArt.brickBand(cols: world.cols + 24, rows: 12, ts: ts, warm: warm, world: world.level.world),
                                 size: CGSize(width: CGFloat(world.cols + 24) * ts, height: 12 * ts))
         band.anchorPoint = CGPoint(x: 0, y: 1)
         band.position = CGPoint(x: -12 * ts, y: 0)
@@ -141,6 +153,7 @@ final class GameScene: SKScene {
         root.addChild(band)
 
         buildTiles()
+        assignLinkColors()
         buildObjects()
         buildDoors()
         buildGems()
@@ -162,7 +175,7 @@ final class GameScene: SKScene {
                     // Stone bricks with a light top edge where open air is above (premium P4).
                     for cc in c...end {
                         let open = r > 0 && world.tile(cc, r - 1) != .stone
-                        let n = SKSpriteNode(texture: SceneArt.brick(ts: ts, topEdge: open, warm: warmWorld), size: CGSize(width: ts, height: ts))
+                        let n = SKSpriteNode(texture: SceneArt.brick(ts: ts, topEdge: open, warm: warmWorld, world: world.level.world), size: CGSize(width: ts, height: ts))
                         n.anchorPoint = .zero; n.position = CGPoint(x: CGFloat(cc) * ts, y: rect.minY); n.zPosition = 1
                         root.addChild(n)
                     }
@@ -276,25 +289,63 @@ final class GameScene: SKScene {
         }
     }
 
+    /// Switches left to right get palette colours in turn, so neighbours never match (validator: at most 6).
+    private func assignLinkColors() {
+        linkColor = [:]
+        let switches = (world.plates.map { ($0.id, $0.rect.midX) } + world.levers.map { ($0.id, $0.rect.midX) }).sorted { $0.1 < $1.1 }
+        for (i, sw) in switches.enumerated() { linkColor[sw.0] = Self.linkPalette[i % Self.linkPalette.count] }
+    }
+
+    private func colors(_ ids: [String]) -> [UIColor] { ids.compactMap { linkColor[$0] } }
+
+    /// Coloured stripes (one per switch) laid along a rect, vertical if it is tall.
+    private func stripes(_ cs: [UIColor], in r: CGRect, vertical: Bool, thickness: CGFloat = 4) -> SKNode {
+        let n = SKNode()
+        for (i, c) in cs.enumerated() {
+            let k = CGFloat(i) - CGFloat(cs.count - 1) / 2
+            let s = SKSpriteNode(color: c, size: vertical ? CGSize(width: thickness, height: r.height) : CGSize(width: r.width, height: thickness))
+            s.position = vertical ? CGPoint(x: r.midX + k * (thickness + 3), y: r.midY) : CGPoint(x: r.midX, y: r.midY + k * (thickness + 3))
+            n.addChild(s)
+        }
+        return n
+    }
+
     private func buildObjects() {
+        // R5-4: plates are a raised metal base with a glowing top in the link colour; the top sinks when pressed.
         for p in world.plates {
-            let n = SKSpriteNode(texture: SceneArt.goldBar(size: CGSize(width: p.rect.width, height: 8)), size: p.rect.size)
-            n.color = UIColor(FFColor.success)
-            n.colorBlendFactor = 0
-            n.anchorPoint = .zero; n.position = p.rect.origin; n.zPosition = 6
+            let c = linkColor[p.id] ?? UIColor(FFColor.gold)
+            let n = SKNode()
+            n.position = p.rect.origin; n.zPosition = 6
+            let glow = SceneArt.softSprite(c, size: CGSize(width: p.rect.width + 28, height: 26), alpha: 0.35)
+            glow.position = CGPoint(x: p.rect.width / 2, y: 7); glow.name = "glow"
+            n.addChild(glow)
+            let base = SKShapeNode(rect: CGRect(x: -2, y: 0, width: p.rect.width + 4, height: 6), cornerRadius: 2)
+            base.fillColor = UIColor(Color(hex: "#5A5F73")); base.strokeColor = UIColor(Color(hex: "#1E2030")); base.lineWidth = 1
+            n.addChild(base)
+            let top = SKShapeNode(rect: CGRect(x: 1, y: 0, width: p.rect.width - 2, height: 5), cornerRadius: 2)
+            top.fillColor = c; top.strokeColor = UIColor.white.withAlphaComponent(0.5); top.lineWidth = 1
+            top.position = CGPoint(x: 0, y: 6); top.name = "top"
+            n.addChild(top)
             root.addChild(n)
             plateNodes.append(n)
         }
         for l in world.levers {
+            let c = linkColor[l.id] ?? UIColor(FFColor.gold)
             let node = SKNode()
             node.position = CGPoint(x: l.rect.midX, y: l.rect.minY)
             node.zPosition = 6
+            let glow = SceneArt.softSprite(c, size: CGSize(width: 34, height: 18), alpha: 0.3)
+            glow.position = CGPoint(x: 0, y: 4)
+            node.addChild(glow)
             let base = SKShapeNode(rect: CGRect(x: -10, y: 0, width: 20, height: 7), cornerRadius: 3)
             base.fillColor = UIColor(FFColor.stoneEdge); base.strokeColor = .clear
+            let gem = SKShapeNode(rect: CGRect(x: -4, y: 1.5, width: 8, height: 4), cornerRadius: 2)
+            gem.fillColor = c; gem.strokeColor = .clear
+            base.addChild(gem)
             let stick = SKShapeNode(rect: CGRect(x: -2, y: 0, width: 4, height: 20), cornerRadius: 2)
             stick.fillColor = UIColor(FFColor.snow); stick.strokeColor = .clear
             let knob = SKShapeNode(circleOfRadius: 5)
-            knob.position = CGPoint(x: 0, y: 20); knob.fillColor = UIColor(FFColor.gold); knob.strokeColor = .clear
+            knob.position = CGPoint(x: 0, y: 20); knob.fillColor = c; knob.strokeColor = UIColor.white.withAlphaComponent(0.6); knob.lineWidth = 1
             stick.addChild(knob)
             stick.name = "stick"
             stick.position = CGPoint(x: 0, y: 5)
@@ -303,21 +354,23 @@ final class GameScene: SKScene {
             node.addChild(base)
             root.addChild(node)
             leverNodes.append(node)
+            leverWas[l.id] = l.on
         }
+        // R5-2: gates are solid metal (no rungs, they read as ladders) with a stripe per switch and a lock plate.
         for g in world.gates {
-            let n = SKShapeNode(rect: CGRect(origin: .zero, size: g.rect.size), cornerRadius: 4)
+            let r = CGRect(origin: .zero, size: g.rect.size)
+            let n = SKShapeNode(rect: r, cornerRadius: 4)
             n.position = g.rect.origin
-            n.fillColor = UIColor(FFColor.gateFill)
-            n.strokeColor = UIColor(FFColor.gateBars)
+            n.fillColor = UIColor(Color(hex: "#4A4F63"))
+            n.strokeColor = UIColor(Color(hex: "#9AA0B5"))
             n.lineWidth = 2
             n.zPosition = 6
-            var y: CGFloat = 8
-            while y < g.rect.height - 4 {
-                let bar = SKSpriteNode(color: UIColor(FFColor.gateBars).withAlphaComponent(0.7), size: CGSize(width: g.rect.width - 8, height: 3))
-                bar.anchorPoint = .zero; bar.position = CGPoint(x: 4, y: y)
-                n.addChild(bar)
-                y += 12
-            }
+            let tall = r.height > r.width
+            let cs = colors(g.openWhen)
+            n.addChild(stripes(cs, in: r.insetBy(dx: tall ? 0 : 3, dy: tall ? 3 : 0), vertical: tall))
+            let lock = SKShapeNode(rect: CGRect(x: r.midX - 6, y: r.midY - 5, width: 12, height: 10), cornerRadius: 3)
+            lock.fillColor = cs.first ?? UIColor(FFColor.gold); lock.strokeColor = UIColor(Color(hex: "#1E2030")); lock.lineWidth = 1.5
+            n.addChild(lock)
             root.addChild(n)
             gateNodes.append(n)
         }
@@ -325,6 +378,9 @@ final class GameScene: SKScene {
             let n = SKSpriteNode(texture: SceneArt.slab(size: p.size), size: p.size)
             n.anchorPoint = .zero
             n.zPosition = 7
+            // Lifts driven by a switch carry its colour on the underside (R5-3).
+            let cs = colors(p.activeWhile)
+            if !cs.isEmpty { n.addChild(stripes(cs, in: CGRect(x: 6, y: -1, width: p.size.width - 12, height: 4), vertical: false, thickness: 3)) }
             root.addChild(n)
             platformNodes.append(n)
         }
@@ -335,7 +391,16 @@ final class GameScene: SKScene {
             root.addChild(n)
             blockNodes.append(n)
         }
-        for f in world.fans { let n = fanNode(f); root.addChild(n); fanNodes.append(n) }
+        for f in world.fans {
+            let n = fanNode(f)
+            let cs = colors(f.activeWhile)
+            if !cs.isEmpty {
+                let band = stripes(cs, in: CGRect(x: 2, y: -6, width: f.rect.width - 4, height: 3), vertical: false, thickness: 3)
+                band.zPosition = 5
+                n.addChild(band)
+            }
+            root.addChild(n); fanNodes.append(n)
+        }
         for e in world.elementGates {
             let n = SKShapeNode(rect: e.rect, cornerRadius: 4)
             n.fillColor = UIColor(e.allows == .flare ? FFColor.ember : FFColor.glacier).withAlphaComponent(0.35)
@@ -513,23 +578,27 @@ final class GameScene: SKScene {
             let node = SKNode(); node.zPosition = 30
             let box = SKShapeNode(); box.fillColor = .white; box.lineWidth = 2
             let label = SKLabelNode(fontNamed: "Fredoka-SemiBold")
-            label.fontSize = 13; label.fontColor = UIColor(FFColor.midnight)
+            label.fontColor = UIColor(FFColor.midnight)
             label.verticalAlignmentMode = .center; label.horizontalAlignmentMode = .center
             node.addChild(box); node.addChild(label)
             root.addChild(node)
             speech = (node, box, label, "")
         }
         guard var sp = speech else { return }
-        if sp.text != text {
+        // R5-6: sized in screen points (Fredoka 14 pt, 13 on SE), whatever the level's scale.
+        let k = 1 / max(root.xScale, 0.05)
+        if sp.text != text || abs(sp.label.fontSize - (FFLayout.isSmall ? 13 : 14) * FFLayout.uiScale * k) > 0.5 {
             // "*waves*" lines are actions: shown without the stars, in a softer colour.
             let action = text.hasPrefix("*")
             sp.label.text = action ? text.trimmingCharacters(in: CharacterSet(charactersIn: "*")) : text
             sp.label.fontColor = UIColor(action ? Color(hex: "#6B6F8E") : FFColor.midnight)
-            let w = max(40, sp.label.frame.width + 20), h: CGFloat = 26
+            sp.label.fontSize = (FFLayout.isSmall ? 13 : 14) * FFLayout.uiScale * k
+            let w = max(40 * k, sp.label.frame.width + 24 * k), h: CGFloat = 30 * k, tail = 8 * k
             let path = CGMutablePath()
-            path.addRoundedRect(in: CGRect(x: -w / 2, y: 0, width: w, height: h), cornerWidth: 12, cornerHeight: 12)
-            path.move(to: CGPoint(x: -6, y: 0)); path.addLine(to: CGPoint(x: 0, y: -7)); path.addLine(to: CGPoint(x: 6, y: 0))
+            path.addRoundedRect(in: CGRect(x: -w / 2, y: 0, width: w, height: h), cornerWidth: 12 * k, cornerHeight: 12 * k)
+            path.move(to: CGPoint(x: -tail, y: 0)); path.addLine(to: CGPoint(x: 0, y: -tail)); path.addLine(to: CGPoint(x: tail, y: 0))
             sp.box.path = path
+            sp.box.lineWidth = 2 * k
             sp.box.strokeColor = UIColor(buddy.hero == .flare ? FFColor.ember : FFColor.glacier)
             sp.label.position = CGPoint(x: 0, y: h / 2)
             sp.text = text
@@ -540,7 +609,7 @@ final class GameScene: SKScene {
         sp.node.isHidden = false
         // Keep the bubble inside the level horizontally.
         let half = (sp.box.frame.width) / 2 + 4
-        sp.node.position = CGPoint(x: min(max(buddy.pos.x, half), world.size.width - half), y: buddy.pos.y + 44)
+        sp.node.position = CGPoint(x: min(max(buddy.pos.x, half), world.size.width - half), y: buddy.pos.y + 36 + 8 * k)
     }
 
     /// Soft gold ring on what the buddy points at during a stuck nudge (C5).
@@ -587,9 +656,10 @@ final class GameScene: SKScene {
             if left > 0 { n.alpha = left < 1.5 ? CGFloat(0.45 + 0.4 * abs(sin(left * 9))) : 0.92 }
         }
         for (i, p) in world.plates.enumerated() where i < plateNodes.count {
-            plateNodes[i].size.height = p.pressed ? 2.5 : 6
-            plateNodes[i].colorBlendFactor = p.pressed ? 0.7 : 0
+            plateNodes[i].childNode(withName: "top")?.position.y = p.pressed ? 1.5 : 6
+            plateNodes[i].childNode(withName: "glow")?.alpha = p.pressed ? 0.8 : 0.35
         }
+        syncLinkLines(dt)
         for (i, l) in world.levers.enumerated() where i < leverNodes.count {
             leverNodes[i].childNode(withName: "stick")?.zRotation = l.on ? -0.5 : 0.5
         }
@@ -656,14 +726,48 @@ final class GameScene: SKScene {
         }
     }
 
+    /// R5-3: a dotted line from a held plate (or a lever that just flipped) to everything it drives.
+    private func syncLinkLines(_ dt: Double) {
+        var showing: [String: CGPoint] = [:]
+        for p in world.plates where p.pressed { showing[p.id] = CGPoint(x: p.rect.midX, y: p.rect.midY + 6) }
+        for l in world.levers {
+            if let was = leverWas[l.id], was != l.on { leverFlash[l.id] = 1.5 }
+            leverWas[l.id] = l.on
+            if let t = leverFlash[l.id], t > 0 {
+                leverFlash[l.id] = t - dt
+                showing[l.id] = CGPoint(x: l.rect.midX, y: l.rect.minY + 12)
+            }
+        }
+        for (id, node) in linkLines where showing[id] == nil { node.isHidden = true }
+        for (id, from) in showing {
+            var targets: [CGPoint] = []
+            for g in world.gates where g.openWhen.contains(id) { targets.append(CGPoint(x: g.rect.midX, y: g.rect.midY)) }
+            for p in world.platforms where p.activeWhile.contains(id) { targets.append(CGPoint(x: p.origin.x + p.size.width / 2, y: p.origin.y + p.size.height / 2)) }
+            for f in world.fans where f.activeWhile.contains(id) { targets.append(CGPoint(x: f.rect.midX, y: f.rect.minY + 4)) }
+            guard !targets.isEmpty else { continue }
+            let path = CGMutablePath()
+            for t in targets { path.move(to: from); path.addLine(to: t) }
+            let node = linkLines[id] ?? {
+                let n = SKShapeNode()
+                n.strokeColor = (linkColor[id] ?? UIColor(FFColor.gold)).withAlphaComponent(0.85)
+                n.lineWidth = 2.5; n.lineCap = .round; n.zPosition = 5; n.glowWidth = 1
+                root.addChild(n); linkLines[id] = n
+                return n
+            }()
+            node.path = path.copy(dashingWithPhase: 0, lengths: [5, 6])
+            node.isHidden = false
+        }
+    }
+
     // MARK: Effects
 
     func powerEffect(_ hero: Hero, hit: Bool) {
         guard let b = world.heroes[hero] else { return }
         let ring = SKShapeNode(circleOfRadius: 10)
         ring.position = CGPoint(x: b.pos.x, y: b.pos.y + 14)
-        ring.strokeColor = UIColor(hero == .flare ? FFColor.gold : FFColor.iceWhite)
-        ring.lineWidth = 3
+        // R5-7: a soft ring in the hero colour, not a hard grey circle.
+        ring.strokeColor = UIColor(hero == .flare ? FFColor.ember : FFColor.frost).withAlphaComponent(0.55)
+        ring.lineWidth = 1.5; ring.glowWidth = 5
         ring.fillColor = UIColor(hero.color).withAlphaComponent(hit ? 0.25 : 0.08)
         ring.zPosition = 12
         root.addChild(ring)
@@ -696,8 +800,11 @@ final class GameScene: SKScene {
             d.position = p
             d.zPosition = 12
             root.addChild(d)
-            let a = Double(i) / Double(count) * .pi * 2
-            d.run(.sequence([.group([.moveBy(x: cos(a) * 22, y: sin(a) * 22, duration: 0.35), .fadeOut(withDuration: 0.35)]), .removeFromParent()]))
+            // Uneven angles and distances, so a burst never freezes into a dotted ring on a screenshot.
+            let a = (Double(i) + Double.random(in: -0.35...0.35)) / Double(count) * .pi * 2
+            let dist = CGFloat.random(in: 14...26)
+            d.setScale(CGFloat.random(in: 0.7...1.2))
+            d.run(.sequence([.group([.moveBy(x: cos(a) * dist, y: sin(a) * dist + 4, duration: 0.35), .fadeOut(withDuration: 0.35)]), .removeFromParent()]))
         }
     }
 
