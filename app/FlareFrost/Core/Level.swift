@@ -64,6 +64,8 @@ struct LevelObject: Codable, Hashable, Sendable {
     var activeWhile: [String]?
     var openWhen: [String]?
     var opens: [String]?
+    /// Push blocks only: the block is meant to sink into a pool (no reset).
+    var sinks: Bool?
 }
 
 struct Level: Codable, Sendable {

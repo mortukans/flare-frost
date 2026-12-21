@@ -345,39 +345,82 @@ final class GameScene: SKScene {
         }
     }
 
-    /// Updraft: a brass grille on the floor and pale streaks rising through the column (World 3).
+    /// Updraft (World 3): a glowing brass fan housing on the floor, a warm light column and bright
+    /// chevrons rising through it. Live test: the first version read as a faint dark pillar.
     private func fanNode(_ f: FanState) -> SKNode {
         let node = SKNode()
         node.position = f.rect.origin
         node.zPosition = 4
-        let glow = SKShapeNode(rect: CGRect(x: 2, y: 0, width: f.rect.width - 4, height: f.rect.height), cornerRadius: 6)
-        glow.fillColor = UIColor(Color(hex: "#D9A066")).withAlphaComponent(0.10)
-        glow.strokeColor = UIColor(Color(hex: "#D9A066")).withAlphaComponent(0.25)
-        glow.lineWidth = 1
-        node.addChild(glow)
-        let grille = SKShapeNode(rect: CGRect(x: 1, y: -3, width: f.rect.width - 2, height: 6), cornerRadius: 2)
-        grille.fillColor = UIColor(Color(hex: "#8A6A3E")); grille.strokeColor = UIColor(Color(hex: "#D9A066")); grille.lineWidth = 1
-        node.addChild(grille)
+        let w = f.rect.width, h = f.rect.height
+        let brass = UIColor(Color(hex: "#E8B66A"))
+        // Light column: a vertical gradient, bright at the fan, fading upward.
+        let column = SKSpriteNode(texture: Self.fanColumnTexture, size: CGSize(width: w - 2, height: h))
+        column.anchorPoint = CGPoint(x: 0.5, y: 0)
+        column.position = CGPoint(x: w / 2, y: 0)
+        column.blendMode = .add
+        column.name = "column"
+        node.addChild(column)
+        // Side rails so the column edges read even when the column is dim.
+        for x in [CGFloat(1), w - 1] {
+            let rail = SKSpriteNode(color: brass.withAlphaComponent(0.35), size: CGSize(width: 1.5, height: h))
+            rail.anchorPoint = CGPoint(x: 0.5, y: 0); rail.position = CGPoint(x: x, y: 0)
+            rail.name = "rail"
+            node.addChild(rail)
+        }
+        // Housing: brass box with dark slats, sitting on the floor.
+        let housing = SKShapeNode(rect: CGRect(x: -2, y: -2, width: w + 4, height: 9), cornerRadius: 3)
+        housing.fillColor = UIColor(Color(hex: "#6B4E2A")); housing.strokeColor = brass; housing.lineWidth = 1.5
+        housing.zPosition = 2
+        node.addChild(housing)
+        let slats = max(3, Int(w / 8))
+        for i in 0..<slats {
+            let x = w * (CGFloat(i) + 0.5) / CGFloat(slats)
+            let slat = SKSpriteNode(color: UIColor(Color(hex: "#2A1C0E")), size: CGSize(width: 2, height: 5))
+            slat.position = CGPoint(x: x, y: 2.5); slat.zPosition = 3
+            node.addChild(slat)
+        }
+        let lamp = SKShapeNode(circleOfRadius: 2.5)
+        lamp.position = CGPoint(x: w / 2, y: 2.5); lamp.zPosition = 4
+        lamp.fillColor = UIColor(FFColor.success); lamp.strokeColor = .clear
+        lamp.name = "lamp"
+        node.addChild(lamp)
+        // Rising chevrons.
         let streaks = SKNode()
         streaks.name = "streaks"
-        let count = max(2, Int(f.rect.width / 10))
+        let count = max(2, Int(w / 16))
         for i in 0..<count {
-            let x = f.rect.width * (CGFloat(i) + 0.5) / CGFloat(count)
-            let line = SKSpriteNode(color: UIColor.white.withAlphaComponent(0.35), size: CGSize(width: 2, height: 18))
-            line.position = CGPoint(x: x, y: 10)
-            line.anchorPoint = CGPoint(x: 0.5, y: 0)
-            let travel = max(20, f.rect.height - 28)
-            let offset = Double(i) * 0.37
+            let x = w * (CGFloat(i) + 0.5) / CGFloat(count)
+            let path = CGMutablePath()
+            path.move(to: CGPoint(x: -6, y: -3)); path.addLine(to: CGPoint(x: 0, y: 3)); path.addLine(to: CGPoint(x: 6, y: -3))
+            let chevron = SKShapeNode(path: path)
+            chevron.strokeColor = UIColor.white; chevron.lineWidth = 2.5; chevron.lineCap = .round
+            chevron.glowWidth = 2
+            chevron.position = CGPoint(x: x, y: 10)
+            chevron.alpha = 0
+            let travel = max(24, h - 20)
             let rise = SKAction.sequence([
-                .moveTo(y: 6, duration: 0), .fadeAlpha(to: 0.9, duration: 0.1),
-                .moveBy(x: 0, y: travel, duration: 1.1), .fadeAlpha(to: 0, duration: 0.15)])
-            line.alpha = 0
-            line.run(.sequence([.wait(forDuration: offset.truncatingRemainder(dividingBy: 1.2)), .repeatForever(rise)]))
-            streaks.addChild(line)
+                .moveTo(y: 10, duration: 0), .fadeAlpha(to: 0.95, duration: 0.12),
+                .group([.moveBy(x: 0, y: travel, duration: 0.9), .sequence([.wait(forDuration: 0.6), .fadeAlpha(to: 0, duration: 0.3)])])])
+            chevron.run(.sequence([.wait(forDuration: Double(i) * 0.3), .repeatForever(rise)]))
+            streaks.addChild(chevron)
         }
         node.addChild(streaks)
         return node
     }
+
+    /// Warm vertical gradient for fan columns (bright at the bottom).
+    private static let fanColumnTexture: SKTexture = {
+        let size = CGSize(width: 8, height: 64)
+        let img = UIGraphicsImageRenderer(size: size).image { ctx in
+            let colors = [UIColor(Color(hex: "#FFD48A")).withAlphaComponent(0.55).cgColor,
+                          UIColor(Color(hex: "#FFB347")).withAlphaComponent(0.18).cgColor,
+                          UIColor(Color(hex: "#FFB347")).withAlphaComponent(0.0).cgColor] as CFArray
+            let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 0.55, 1])!
+            // UIKit's y runs down: start at the bottom.
+            ctx.cgContext.drawLinearGradient(g, start: CGPoint(x: 0, y: size.height), end: .zero, options: [])
+        }
+        return SKTexture(image: img)
+    }()
 
     /// Rune doors with gold frames and a glow in the hero colour (premium P4).
     private func buildDoors() {
@@ -516,6 +559,12 @@ final class GameScene: SKScene {
     }
 
     /// Catch-up teleport: ember puff for Flare, snow puff for Frost.
+    /// A box that sank pops back to its start (soft-lock guard).
+    func blockPoof(from: CGPoint, to: CGPoint) {
+        burst(at: from, color: Color(hex: "#C8A16A"), count: 10)
+        burst(at: to, color: Color(hex: "#C8A16A"), count: 10)
+    }
+
     func poof(at p: CGPoint, hero: Hero) {
         burst(at: CGPoint(x: p.x, y: p.y + 14), color: hero == .flare ? FFColor.ember : FFColor.iceWhite, count: 12)
     }
@@ -553,8 +602,10 @@ final class GameScene: SKScene {
         for (i, b) in world.blocks.enumerated() where i < blockNodes.count { blockNodes[i].position = b.origin }
         for (i, f) in world.fans.enumerated() where i < fanNodes.count {
             let on = world.fanOn(f)
-            fanNodes[i].childNode(withName: "streaks")?.isHidden = !on
-            fanNodes[i].alpha = on ? 1 : 0.55
+            let n = fanNodes[i]
+            n.childNode(withName: "streaks")?.isHidden = !on
+            n.childNode(withName: "column")?.alpha = on ? 1 : 0.12
+            (n.childNode(withName: "lamp") as? SKShapeNode)?.fillColor = on ? UIColor(FFColor.success) : UIColor(Color(hex: "#E5484D"))
         }
         for (i, g) in world.gems.enumerated() where i < gemNodes.count {
             if g.collected && !gemNodes[i].isHidden {

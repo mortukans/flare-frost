@@ -73,7 +73,7 @@ export default [
     doors: { flare: { x: 22, y: 2 }, frost: { x: 20, y: 2 } },
     gems: [{ hero: 'flare', x: 15, y: 9 }, { hero: 'flare', x: 18, y: 3 }, { hero: 'frost', x: 14, y: 9 }, { hero: 'frost', x: 24, y: 4 }],
     objects: [
-      { id: 'block1', type: 'pushBlock', x: 9, y: 9 },
+      { id: 'block1', type: 'pushBlock', "sinks": true, x: 9, y: 9 },
       { id: 'plate2', type: 'pressurePlate', x: 17, y: 7, width: 1 },
       { id: 'fan2', type: 'fan', x: 18, y: 8, width: 1, height: 5, activeWhile: ['plate2'] },
       { id: 'lever3', type: 'lever', x: 19, y: 3 },

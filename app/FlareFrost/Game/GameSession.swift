@@ -251,6 +251,9 @@ final class GameSession: ObservableObject {
                 if at && s.haptics { HapticsPlayer.door() }
             case .completed:
                 finish(time: world.time)
+            case .blockReset(let from, let to):
+                scene.blockPoof(from: from, to: to)
+                if s.haptics { HapticsPlayer.soft() }
             }
         }
         if coach != nil, let b = world.heroes[activeHero], abs(b.pos.x - coachStart.x) > 48 { complete(.move) }

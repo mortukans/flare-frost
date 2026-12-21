@@ -59,7 +59,7 @@ export class World {
         const from = o.from ? this.tileRect(o.from.x, o.from.y) : this.tileRect(x, y); const to = o.to ? this.tileRect(o.to.x, o.to.y) : from;
         this.platforms.push({ id: o.id, from: { x: from.x, y: from.y }, to: { x: to.x, y: to.y }, size: { w, h: 14 }, speed: (o.speed ?? 2) * ts,
           activeWhile: o.activeWhile ?? [], origin: { x: from.x, y: from.y + ts - 14 }, delta: { dx: 0, dy: 0 } }); break; }
-      case 'pushBlock': { const r = this.tileRect(x, y); this.blocks.push({ id: o.id, origin: { x: r.x, y: r.y }, vy: 0 }); break; }
+      case 'pushBlock': { const r = this.tileRect(x, y); this.blocks.push({ id: o.id, origin: { x: r.x, y: r.y }, start: { x: r.x, y: r.y }, sinks: !!o.sinks, vy: 0 }); break; }
       case 'fireGate': case 'iceGate': { const h = (o.height ?? 2) * ts, bottom = this.tileRect(x, y + (o.height ?? 2) - 1).y;
         this.elementGates.push({ id: o.id, rect: R(x * ts, bottom, ts, h), allows: o.type === 'fireGate' ? 'flare' : 'frost' }); break; }
       case 'fan': { // (x, y) = bottom-left tile of the updraft (where a hero stands); it reaches `height` tiles up.
@@ -202,6 +202,14 @@ export class World {
         blk.vy = 0;
       }
       blk.origin.y = r.y;
+      // A box that sinks into water, lava or ooze pops back to where it started, so a
+      // misplaced push can never soft-lock the level.
+      const c = this.col(blk.origin.x + 16);
+      const rr = this.row(blk.origin.y + 16);
+      const t = this.tile(c, rr);
+      if (!blk.sinks && ((t === 'W' && !this.isFrozen(c, rr)) || t === 'L' || t === 'O')) {
+        blk.origin = { x: blk.start.x, y: blk.start.y }; blk.vy = 0; this.blockResets = (this.blockResets || 0) + 1;
+      }
     });
   }
 

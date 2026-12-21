@@ -69,6 +69,7 @@
   {
    "id": "block1",
    "type": "pushBlock",
+   "sinks": true,
    "x": 9,
    "y": 9
   },

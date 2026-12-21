@@ -24,6 +24,7 @@ enum GameEvent: Equatable {
     case gem(Hero, Int)
     case atDoor(Hero, Bool)
     case completed
+    case blockReset(from: CGPoint, to: CGPoint)
 }
 
 final class HeroBody {
@@ -77,6 +78,8 @@ struct PlatformState {
 struct BlockState {
     let id: String
     var origin: CGPoint
+    var start: CGPoint = .zero
+    var sinks = false
     var vy: CGFloat = 0
     var delta = CGVector.zero
     var rect: CGRect { CGRect(origin: origin, size: CGSize(width: 32, height: 32)) }
@@ -159,7 +162,8 @@ final class GameWorld {
             platforms.append(PlatformState(id: o.id, from: from, to: to, size: CGSize(width: w, height: 14), speed: speed,
                                            activeWhile: o.activeWhile ?? [], origin: CGPoint(x: from.x, y: from.y + ts - 14)))
         case .pushBlock:
-            blocks.append(BlockState(id: o.id, origin: tileRect(x, y).origin))
+            let o0 = tileRect(x, y).origin
+            blocks.append(BlockState(id: o.id, origin: o0, start: o0, sinks: o.sinks ?? false))
         case .fireGate, .iceGate:
             let h = CGFloat(o.height ?? 2) * ts
             let bottom = tileRect(x, y + (o.height ?? 2) - 1).minY
@@ -349,6 +353,17 @@ final class GameWorld {
                 blocks[i].vy = 0
             }
             blocks[i].origin.y = r.origin.y
+            // A block that sinks into water, lava or ooze pops back to its start, so a misplaced
+            // push can never soft-lock the level (live test, 4-11). Levels that sink a block on
+            // purpose mark it `sinks`.
+            let c = col(blocks[i].origin.x + 16), rr = row(blocks[i].origin.y + 16)
+            let t = tile(c, rr)
+            if !blocks[i].sinks, (t == .water && !isFrozen(c, rr)) || t == .lava || t == .ooze {
+                let from = CGPoint(x: blocks[i].rect.midX, y: blocks[i].rect.midY)
+                blocks[i].origin = blocks[i].start
+                blocks[i].vy = 0
+                events.append(.blockReset(from: from, to: CGPoint(x: blocks[i].rect.midX, y: blocks[i].rect.midY)))
+            }
         }
     }
 

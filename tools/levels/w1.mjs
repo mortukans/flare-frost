@@ -400,7 +400,7 @@ export default [
     objects: [
       {"id":"plate1","type":"pressurePlate","x":5,"y":9,"width":1},
       {"id":"lift1","type":"movingPlatform","width":2,"from":{"x":11,"y":10},"to":{"x":11,"y":4},"speed":3,"activeWhile":["plate1"]},
-      {"id":"block1","type":"pushBlock","x":13,"y":2},
+      {"id":"block1","type":"pushBlock", "sinks": true,"x":13,"y":2},
       {"id":"plate2","type":"pressurePlate","x":13,"y":11,"width":2},
       {"id":"gate1","type":"gate","x":17,"y":7,"height":3,"openWhen":["plate2"]},
     ],
@@ -720,11 +720,11 @@ export default [
     gems: [{"hero":"flare","x":10,"y":11},{"hero":"flare","x":17,"y":9},{"hero":"frost","x":10,"y":7},{"hero":"frost","x":22,"y":6}],
     objects: [
       {"id":"iceGate1","type":"iceGate","x":9,"y":5,"height":3},
-      {"id":"blockA","type":"pushBlock","x":11,"y":7},
+      {"id":"blockA","type":"pushBlock", "sinks": true,"x":11,"y":7},
       {"id":"plateA","type":"pressurePlate","x":11,"y":11,"width":1},
       {"id":"plate1","type":"pressurePlate","x":15,"y":6,"width":1},
       {"id":"lift1","type":"movingPlatform","width":2,"from":{"x":16,"y":10},"to":{"x":16,"y":7},"speed":2,"activeWhile":["plate1"]},
-      {"id":"blockB","type":"pushBlock","x":19,"y":4},
+      {"id":"blockB","type":"pushBlock", "sinks": true,"x":19,"y":4},
       {"id":"plateB","type":"pressurePlate","x":19,"y":6,"width":1},
       {"id":"gate1","type":"gate","x":21,"y":3,"height":4,"openWhen":["plateA","plateB"]},
     ],

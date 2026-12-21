@@ -247,7 +247,7 @@ export default [
     doors: {"flare":{"x":18,"y":8},"frost":{"x":19,"y":8}},
     gems: [{"hero":"flare","x":13,"y":8},{"hero":"flare","x":16,"y":8},{"hero":"frost","x":9,"y":8},{"hero":"frost","x":14,"y":8}],
     objects: [
-      {"id":"block1","type":"pushBlock","x":9,"y":9},
+      {"id":"block1","type":"pushBlock", "sinks": true,"x":9,"y":9},
       {"id":"plate1","type":"pressurePlate","x":10,"y":10,"width":1},
       {"id":"gate1","type":"gate","x":11,"y":4,"height":7,"openWhen":["plate1"]},
     ],

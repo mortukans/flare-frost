@@ -76,6 +76,7 @@
   {
    "id": "blockA",
    "type": "pushBlock",
+   "sinks": true,
    "x": 11,
    "y": 7
   },
@@ -113,6 +114,7 @@
   {
    "id": "blockB",
    "type": "pushBlock",
+   "sinks": true,
    "x": 19,
    "y": 4
   },
