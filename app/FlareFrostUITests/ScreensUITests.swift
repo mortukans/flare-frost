@@ -193,11 +193,13 @@ final class ScreensUITests: XCTestCase {
         play.tap()
         let w1 = app.buttons["world.1"]
         XCTAssertTrue(w1.waitForExistence(timeout: 5))
-        w1.tap()   // premium world map: a tap selects the world, Enter opens it
-        let enter = app.buttons["worlds.enter"]
-        XCTAssertTrue(enter.waitForExistence(timeout: 5))
-        enter.tap()
+        w1.tap()   // a tap selects a world, and a tap on the already-selected world (or Enter) opens it
         let l1 = app.buttons["level.1-1"]
+        if !l1.waitForExistence(timeout: 2) {
+            let enter = app.buttons["worlds.enter"]
+            XCTAssertTrue(enter.waitForExistence(timeout: 5))
+            enter.tap()
+        }
         XCTAssertTrue(l1.waitForExistence(timeout: 5))
         l1.tap()
         let pause = app.buttons["game.pause"]
