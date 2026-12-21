@@ -121,6 +121,7 @@ struct SaveData: Codable {
     var blockedPlayers: Set<String> = []
     var settings = SettingsData()
     var isProDebug = false                  // TestFlight-only switch in Settings
+    var unlockAllDebug = false              // TestFlight-only: every world and level open
     var seenWorldUnlock: Set<Int> = [1]
     var claimedChests: Set<Int> = []
     init() {}
@@ -145,11 +146,12 @@ struct SaveData: Codable {
         blockedPlayers = (try? c.decodeIfPresent(Set<String>.self, forKey: .blockedPlayers)) ?? d.blockedPlayers
         settings = (try? c.decodeIfPresent(SettingsData.self, forKey: .settings)) ?? d.settings
         isProDebug = (try? c.decodeIfPresent(Bool.self, forKey: .isProDebug)) ?? d.isProDebug
+        unlockAllDebug = (try? c.decodeIfPresent(Bool.self, forKey: .unlockAllDebug)) ?? d.unlockAllDebug
         seenWorldUnlock = (try? c.decodeIfPresent(Set<Int>.self, forKey: .seenWorldUnlock)) ?? d.seenWorldUnlock
         claimedChests = (try? c.decodeIfPresent(Set<Int>.self, forKey: .claimedChests)) ?? d.claimedChests
     }
 
-    private enum CodingKeys: String, CodingKey { case records, failedTries, coins, ownedSkins, equipped, tutorialDone, consentAsked, completions, onlineGames, onlineWins, partners, deaths, dailyBest, blockedPlayers, settings, isProDebug, seenWorldUnlock, claimedChests }
+    private enum CodingKeys: String, CodingKey { case records, failedTries, coins, ownedSkins, equipped, tutorialDone, consentAsked, completions, onlineGames, onlineWins, partners, deaths, dailyBest, blockedPlayers, settings, isProDebug, unlockAllDebug, seenWorldUnlock, claimedChests }
 }
 
 final class SaveStore: ObservableObject {
@@ -202,11 +204,28 @@ final class SaveStore: ObservableObject {
         let info = WorldInfo.named(world)
         if Catalog.shared.levels(inWorld: world).isEmpty { return false }
         if info.isPro { return pro }
+        if unlockAll { return true }
         guard let need = Catalog.shared.starsToUnlock[world] else { return true }
         return totalStars >= need
     }
 
+    /// TestFlight-only "Unlock everything" switch (never in the App Store build).
+    var unlockAll: Bool { LaunchConfig.isTestBuild && data.unlockAllDebug }
+
+    /// TestFlight-only: open every world and level, Pro on, all skins, plenty of coins.
+    func maxOutForTesting() {
+        update {
+            $0.unlockAllDebug = true
+            $0.isProDebug = true
+            $0.coins = max($0.coins, 99_999)
+            $0.ownedSkins.formUnion(Skin.all.map(\.id))
+            $0.seenWorldUnlock.formUnion(WorldInfo.all.map(\.number))
+            $0.tutorialDone = true
+        }
+    }
+
     func isLevelUnlocked(_ level: Level) -> Bool {
+        if unlockAll { return true }
         let list = Catalog.shared.levels(inWorld: level.world)
         guard let i = list.firstIndex(where: { $0.id == level.id }) else { return false }
         return i == 0 || record(list[i - 1].id).completed

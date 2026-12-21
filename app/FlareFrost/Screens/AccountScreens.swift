@@ -257,6 +257,13 @@ struct SettingsView: View {
                     toggle("Shake to report", \.shakeToReport)
                     if LaunchConfig.isTestBuild {
                         section("Test build only")
+                        row("Max out everything", icon: "bolt.fill") { save.maxOutForTesting() }
+                        Toggle(isOn: Binding(get: { save.data.unlockAllDebug }, set: { v in save.update { $0.unlockAllDebug = v } })) {
+                            Text("Unlock all levels").font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.snow).oneLine()
+                        }
+                        .tint(FFColor.gold)
+                        .padding(.horizontal, 14).padding(.vertical, 4).frame(minHeight: 42)
+                        .background(RoundedRectangle(cornerRadius: 14).fill(FFColor.stone))
                         Toggle(isOn: Binding(get: { save.data.isProDebug }, set: { v in save.update { $0.isProDebug = v } })) {
                             Text("Act as Pro").font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.snow).oneLine()
                         }
