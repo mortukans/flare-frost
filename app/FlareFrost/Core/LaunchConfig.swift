@@ -16,6 +16,8 @@ enum LaunchConfig {
     static var isUITest: Bool { args.contains("-uitest") }
     static var isDemo: Bool { args.contains("-demo") }
     static var forcePro: Bool { args.contains("-pro") }
+    /// Recording only: both heroes are played by buddy brains on the level's scripts.
+    static var autoplay: Bool { args.contains("-autoplay") }
 
     static func value(_ flag: String) -> String? {
         guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }

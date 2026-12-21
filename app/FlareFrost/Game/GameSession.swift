@@ -74,6 +74,8 @@ final class GameSession: ObservableObject {
     let buddyHero: Hero?
     @Published private(set) var buddyStatus: CompanionBrain.Status = .following
     private(set) var brain: CompanionBrain?
+    /// Recording only (-autoplay): a second brain plays the player's hero.
+    private var autoBrain: CompanionBrain?
     private let lineBook = LineBook.shared.copy()
 
     private(set) var world: GameWorld
@@ -113,7 +115,7 @@ final class GameSession: ObservableObject {
         // (prototype: 1-1, 1-3, 2-4). The tutorial keeps swap mode for now.
         let settings = SaveStore.shared.settings
         let player = settings.soloHero
-        if settings.soloCompanion, mode == .solo || mode == .daily, !(level.companion?.jobs(for: player.other).isEmpty ?? true) {
+        if settings.soloCompanion || LaunchConfig.autoplay, mode == .solo || mode == .daily, !(level.companion?.jobs(for: player.other).isEmpty ?? true) {
             buddyHero = player.other
         } else {
             buddyHero = nil
@@ -130,6 +132,11 @@ final class GameSession: ObservableObject {
         if case .online(_, let h) = mode { activeHero = h }
         hookTransport()
         makeBrain()
+        if LaunchConfig.autoplay, let buddy = buddyHero {
+            let a = CompanionBrain(buddy: buddy.other, script: level.companion, lines: LineBook.shared.copy())
+            a.levelStarted(time: world.time)
+            autoBrain = a
+        }
         publish(force: true)
     }
 
@@ -176,6 +183,7 @@ final class GameSession: ObservableObject {
             input.jumpPressed = controls.jumpQueued
             input.powerPressed = controls.powerQueued
             inputs[controlled] = input
+            if let autoBrain { inputs[controlled] = autoBrain.tick(world: world) }
             if let brain, let buddy = buddyHero { inputs[buddy] = brain.tick(world: world) }
         }
         controls.jumpQueued = false
@@ -202,6 +210,7 @@ final class GameSession: ObservableObject {
         let s = store.settings
         for e in events {
             brain?.note(e, time: world.time)
+            autoBrain?.note(e, time: world.time)
             if case .died(let h) = e, h == buddyHero, let brain {
                 // The buddy never makes you fail: it pops back next to you (spec §4.5).
                 scene.deathEffect(h)

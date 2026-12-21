@@ -96,6 +96,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/dd" \
             -only-testing:FlareFrostUITests -parallel-testing-enabled NO \
             -skip-testing:FlareFrostUITests/ScreensUITests/test50_PlayLevelForRecording \
+            -skip-testing:FlareFrostUITests/ScreensUITests/test51_AutoplayShowcase \
             -skip-testing:FlareFrostUITests/ScreensUITests/test30_AllLevels \
             CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-ui.log" 2>&1 || true
           grep -E "error:|Test Case .* (failed|passed)|Executed [0-9]+ tests|R3-1 edges|[*][*] (TEST|BUILD)" "$RUNNER_TEMP/xcodebuild-ui.log" | sort -u | head -150 || true
@@ -120,6 +121,19 @@ jobs:
             CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-rec.log" 2>&1 || true
           kill -INT $REC || true
           wait $REC || true
+          ls -la "$RUNNER_TEMP/recording" || true
+          xcrun simctl io booted recordVideo --codec=h264 --force "$RUNNER_TEMP/recording/autoplay-all-worlds.mp4" &
+          REC=$!
+          sleep 2
+          xcodebuild test \
+            -project FlareFrost.xcodeproj -scheme FlareFrost -configuration Debug \
+            -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            -only-testing:FlareFrostUITests/ScreensUITests/test51_AutoplayShowcase \
+            CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-rec2.log" 2>&1 || true
+          kill -INT $REC || true
+          wait $REC || true
+          grep -E "error:|Test Case .* (failed|passed)" "$RUNNER_TEMP/xcodebuild-rec2.log" | head || true
           ls -la "$RUNNER_TEMP/recording" || true
 
       - name: Keep recording
@@ -153,6 +167,7 @@ jobs:
             -only-testing:FlareFrostUITests/ScreensUITests \
             -skip-testing:FlareFrostUITests/ScreensUITests/test40_JourneyHomeToLevelAndBack \
             -skip-testing:FlareFrostUITests/ScreensUITests/test50_PlayLevelForRecording \
+            -skip-testing:FlareFrostUITests/ScreensUITests/test51_AutoplayShowcase \
             -parallel-testing-enabled NO \
             CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-se.log" 2>&1 || true
           grep -E "error:|Test Case .* failed|Executed [0-9]+ tests|R3-1 edges" "$RUNNER_TEMP/xcodebuild-se.log" | sort -u | head -60 || true

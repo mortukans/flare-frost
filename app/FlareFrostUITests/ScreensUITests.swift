@@ -172,6 +172,16 @@ final class ScreensUITests: XCTestCase {
         }
     }
 
+    /// Recording for the designer: both heroes played by buddy brains through levels from every world.
+    func test51_AutoplayShowcase() {
+        for id in ["1-1", "1-8", "1-15", "2-4", "2-11", "3-2", "3-9", "4-6", "4-12"] {
+            let app = open("game", ["-level", id, "-autoplay"], wait: 1)
+            _ = app.descendants(matching: .any)["results.top"].waitForExistence(timeout: 45)
+            Thread.sleep(forTimeInterval: 2.5)
+            app.terminate()
+        }
+    }
+
     /// Level 1-1 on its own, for the Pro Max and iPad passes (R2-1).
     func test31_LevelOne() { Shot.save(open("game", ["-level", "1-1"], wait: 2.2), "L1-1_level") }
 
