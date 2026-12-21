@@ -1,11 +1,11 @@
 {
  "format": "flare-frost-level",
- "version": 1,
+ "version": 2,
  "id": "2-3",
  "world": 2,
  "worldName": "Glacier Halls",
  "name": "Bridge Builder",
- "parSeconds": 80,
+ "parSeconds": 60,
  "tileSize": 32,
  "width": 26,
  "height": 12,
@@ -46,23 +46,23 @@
  "gems": [
   {
    "hero": "flare",
-   "x": 11,
-   "y": 7
+   "x": 14,
+   "y": 8
   },
   {
    "hero": "flare",
-   "x": 19,
-   "y": 5
+   "x": 20,
+   "y": 6
   },
   {
    "hero": "frost",
    "x": 12,
-   "y": 8
+   "y": 11
   },
   {
    "hero": "frost",
-   "x": 16,
-   "y": 6
+   "x": 22,
+   "y": 4
   }
  ],
  "objects": [
@@ -91,8 +91,236 @@
   }
  ],
  "hints": [
-  "The block waits at the edge of the water.",
-  "Freeze the water, then push the block across onto the plate before the ice melts.",
-  "Climb the step and let Flare melt the ice in front of Frost's door."
- ]
+  "Frost freezes the water and pushes the block across onto the plate before the ice melts.",
+  "Frost freezes the water again from the far side so Flare can follow.",
+  "Flare climbs the step and melts the ice in front of Frost's door."
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl1",
+    "do": "waitAt",
+    "at": {
+     "x": 6,
+     "y": 9
+    },
+    "face": "right",
+    "until": {
+     "objectOn": "plate1"
+    },
+    "hint": "flare.hint.playerFreeze",
+    "hintPoint": {
+     "x": 11,
+     "y": 10
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "waitAt",
+    "at": {
+     "x": 9,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fl1"
+     ]
+    },
+    "until": {
+     "event": "waterFrozen"
+    },
+    "say": "flare.waitFreeze",
+    "hint": "flare.hint.playerFreeze",
+    "hintPoint": {
+     "x": 11,
+     "y": 10
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "collectGem",
+    "gem": 0,
+    "optional": true,
+    "when": {
+     "after": [
+      "fl2"
+     ]
+    },
+    "until": {
+     "gemCollected": 0
+    }
+   },
+   {
+    "id": "fl4",
+    "do": "usePower",
+    "at": {
+     "x": 20,
+     "y": 7
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fl2"
+     ]
+    },
+    "until": {
+     "event": "iceMelted"
+    },
+    "say": "flare.offerMelt",
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 21,
+     "y": 5
+    }
+   },
+   {
+    "id": "fl5",
+    "do": "collectGem",
+    "gem": 1,
+    "optional": true,
+    "when": {
+     "after": [
+      "fl4"
+     ]
+    },
+    "until": {
+     "gemCollected": 1
+    }
+   },
+   {
+    "id": "fl6",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fl4"
+     ]
+    },
+    "until": {
+     "atDoor": true,
+     "playerPast": {
+      "x": 21
+     }
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr1",
+    "do": "collectGem",
+    "gem": 2,
+    "optional": true,
+    "until": {
+     "gemCollected": 2
+    }
+   },
+   {
+    "id": "fr2",
+    "do": "usePower",
+    "at": {
+     "x": 8,
+     "y": 9
+    },
+    "face": "right",
+    "until": {
+     "event": "waterFrozen"
+    },
+    "say": "frost.offerFreeze",
+    "hint": "frost.hint.freeze",
+    "hintPoint": {
+     "x": 11,
+     "y": 10
+    }
+   },
+   {
+    "id": "fr3",
+    "do": "pushBlock",
+    "target": "block1",
+    "face": "right",
+    "when": {
+     "after": [
+      "fr2"
+     ]
+    },
+    "until": {
+     "objectOn": "plate1"
+    },
+    "say": "frost.pushBlock",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 15,
+     "y": 9
+    }
+   },
+   {
+    "id": "fr4",
+    "do": "usePower",
+    "at": {
+     "x": 16,
+     "y": 9
+    },
+    "face": "left",
+    "when": {
+     "after": [
+      "fr3"
+     ]
+    },
+    "until": {
+     "playerPast": {
+      "x": 14
+     }
+    },
+    "say": "frost.offerFreezeBack",
+    "hint": "frost.hint.freeze",
+    "hintPoint": {
+     "x": 11,
+     "y": 10
+    }
+   },
+   {
+    "id": "fr5",
+    "do": "waitAt",
+    "at": {
+     "x": 19,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fr4"
+     ]
+    },
+    "until": {
+     "event": "iceMelted"
+    }
+   },
+   {
+    "id": "fr6",
+    "do": "collectGem",
+    "gem": 3,
+    "optional": true,
+    "when": {
+     "after": [
+      "fr5"
+     ]
+    },
+    "until": {
+     "gemCollected": 3
+    }
+   },
+   {
+    "id": "fr7",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fr5"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   }
+  ]
+ }
 }

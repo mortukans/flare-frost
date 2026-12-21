@@ -59,6 +59,8 @@ struct LeverState { let id: String; let rect: CGRect; var on = false; var touchi
 struct GateState { let id: String; let rect: CGRect; let openWhen: [String]; var open = false; var amount: CGFloat = 0 }
 struct ElementGateState { let id: String; let rect: CGRect; let allows: Hero }
 struct GemState { let hero: Hero; let rect: CGRect; var collected = false }
+/// Updraft (World 3): lifts a hero who is in the air inside `rect`; standing in it does nothing.
+struct FanState { let id: String; let rect: CGRect; let activeWhile: [String] }
 
 struct PlatformState {
     let id: String
@@ -100,6 +102,7 @@ final class GameWorld {
     var platforms: [PlatformState] = []
     var blocks: [BlockState] = []
     var elementGates: [ElementGateState] = []
+    var fans: [FanState] = []
     var gems: [GemState] = []
     let doors: [Hero: CGRect]
     var time: Double = 0
@@ -161,8 +164,12 @@ final class GameWorld {
             let h = CGFloat(o.height ?? 2) * ts
             let bottom = tileRect(x, y + (o.height ?? 2) - 1).minY
             elementGates.append(ElementGateState(id: o.id, rect: CGRect(x: CGFloat(x) * ts, y: bottom, width: ts, height: h), allows: o.type == .fireGate ? .flare : .frost))
-        case .steamVent, .fan, .mirror, .lightEmitter, .crystal:
-            break   // Worlds 3 and 4: not in this build.
+        case .fan:
+            // (x, y) = bottom-left tile of the updraft (where a hero stands); it reaches `height` tiles up.
+            let w = CGFloat(o.width ?? 1) * ts, h = CGFloat(o.height ?? 4) * ts
+            fans.append(FanState(id: o.id, rect: CGRect(x: CGFloat(x) * ts, y: tileRect(x, y).minY, width: w, height: h), activeWhile: o.activeWhile ?? []))
+        case .steamVent, .mirror, .lightEmitter, .crystal:
+            break   // Not in this build.
         }
     }
 
@@ -184,6 +191,9 @@ final class GameWorld {
         let t = tile(c, r)
         return t.isSolid || (t == .water && isFrozen(c, r))
     }
+
+    func fanOn(_ f: FanState) -> Bool { f.activeWhile.isEmpty || f.activeWhile.allSatisfy(isActive) }
+    func inFan(_ rect: CGRect) -> Bool { fans.contains { fanOn($0) && $0.rect.intersects(rect.insetBy(dx: 3, dy: 0)) } }
 
     func isActive(_ id: String) -> Bool {
         if let p = plates.first(where: { $0.id == id }) { return p.pressed }
@@ -269,6 +279,11 @@ final class GameWorld {
 
         let gravity = Physics.gravity * (inSafeLiquid(b) ? 0.8 : 1)
         b.vel.dy = max(-Physics.maxFallSpeed, b.vel.dy - gravity * CGFloat(dt))
+        // Updrafts lift a hero who is off the ground (standing in one does nothing; jump into it).
+        if !b.onGround && inFan(b.rect) {
+            b.vel.dy = min(FanPhysics.maxRise, b.vel.dy + FanPhysics.lift * CGFloat(dt))
+            b.cutAllowed = false
+        }
 
         if input.powerPressed && b.cooldown <= 0 { usePower(b.hero) }
 

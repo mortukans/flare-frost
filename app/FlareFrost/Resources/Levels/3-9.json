@@ -1,0 +1,279 @@
+{
+ "format": "flare-frost-level",
+ "version": 2,
+ "id": "3-9",
+ "world": 3,
+ "worldName": "Steam Works",
+ "name": "Thaw Order",
+ "parSeconds": 45,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  ".........##########.......",
+  ".........##########.......",
+  "......I...................",
+  "......I...................",
+  "......I...................",
+  "......I...................",
+  "######I#####IIII##########",
+  "######IIIIIIILLLL#########"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 9,
+   "y": 9
+  },
+  "frost": {
+   "x": 11,
+   "y": 9
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 12,
+   "y": 2
+  },
+  "frost": {
+   "x": 15,
+   "y": 2
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 8,
+   "y": 6
+  },
+  {
+   "hero": "flare",
+   "x": 10,
+   "y": 3
+  },
+  {
+   "hero": "frost",
+   "x": 15,
+   "y": 9
+  },
+  {
+   "hero": "frost",
+   "x": 16,
+   "y": 3
+  }
+ ],
+ "objects": [
+  {
+   "id": "lever1",
+   "type": "lever",
+   "x": 5,
+   "y": 9
+  },
+  {
+   "id": "plateR",
+   "type": "pressurePlate",
+   "x": 18,
+   "y": 9,
+   "width": 1
+  },
+  {
+   "id": "iceGate1",
+   "type": "iceGate",
+   "x": 17,
+   "y": 6,
+   "height": 4
+  },
+  {
+   "id": "fan1",
+   "type": "fan",
+   "x": 8,
+   "y": 9,
+   "width": 1,
+   "height": 7,
+   "activeWhile": [
+    "plateR"
+   ]
+  },
+  {
+   "id": "fan2",
+   "type": "fan",
+   "x": 19,
+   "y": 9,
+   "width": 1,
+   "height": 7,
+   "activeWhile": [
+    "lever1"
+   ]
+  }
+ ],
+ "hints": [
+  "The ice bridge is part of the same ice as the wall. Frost crosses it before Flare melts anything!",
+  "Flare melts the ice wall and pulls the lever: the right fan starts.",
+  "Frost holds the plate behind the blue gate so Flare can ride the left fan, then rides the right fan."
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl6",
+    "do": "goToDoor",
+    "when": {
+     "objectOn": "plateR"
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fl5",
+    "do": "pullLever",
+    "target": "lever1",
+    "at": {
+     "x": 5,
+     "y": 9
+    },
+    "face": "left",
+    "when": {
+     "event": "iceMelted"
+    },
+    "until": {
+     "atDoor": true
+    },
+    "say": "flare.lever",
+    "hint": "flare.hint.lever",
+    "hintPoint": {
+     "x": 5,
+     "y": 9
+    }
+   },
+   {
+    "id": "fl4",
+    "do": "usePower",
+    "at": {
+     "x": 7,
+     "y": 9
+    },
+    "face": "left",
+    "when": {
+     "playerPast": {
+      "x": 17
+     }
+    },
+    "until": {
+     "atDoor": true
+    },
+    "say": "flare.offerMelt",
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 6,
+     "y": 8
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "waitAt",
+    "at": {
+     "x": 9,
+     "y": 9
+    },
+    "face": "right",
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fl0",
+    "do": "collectGem",
+    "gem": 0,
+    "optional": true,
+    "until": {
+     "gemCollected": 0
+    }
+   },
+   {
+    "id": "fl1",
+    "do": "collectGem",
+    "gem": 1,
+    "optional": true,
+    "until": {
+     "gemCollected": 1
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr5",
+    "do": "goToDoor",
+    "when": {
+     "objectOn": "lever1",
+     "playerNear": {
+      "x": 12,
+      "y": 3,
+      "r": 0
+     }
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fr4",
+    "do": "holdPlate",
+    "target": "plateR",
+    "at": {
+     "x": 18,
+     "y": 9
+    },
+    "when": {
+     "objectOn": "lever1"
+    },
+    "until": {
+     "atDoor": true
+    },
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 18,
+     "y": 9
+    }
+   },
+   {
+    "id": "fr3",
+    "do": "waitAt",
+    "at": {
+     "x": 17,
+     "y": 9
+    },
+    "face": "left",
+    "until": {
+     "atDoor": true
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 6,
+     "y": 8
+    }
+   },
+   {
+    "id": "fr1",
+    "do": "collectGem",
+    "gem": 2,
+    "optional": true,
+    "until": {
+     "gemCollected": 2
+    }
+   },
+   {
+    "id": "fr2",
+    "do": "collectGem",
+    "gem": 3,
+    "optional": true,
+    "until": {
+     "gemCollected": 3
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,492 @@
+{
+ "format": "flare-frost-level",
+ "version": 2,
+ "id": "4-8",
+ "world": 4,
+ "worldName": "Neon Depths",
+ "name": "Undercroft",
+ "parSeconds": 60,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  "..........................",
+  "..........................",
+  ".....................I....",
+  ".....................I....",
+  ".....................I....",
+  "...........#####.....I....",
+  ".....................I....",
+  "############OOO###.#######",
+  "###....I....###.....######",
+  "###....I............######",
+  "##############OOO#########",
+  "##############OOO#########"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 4,
+   "y": 6
+  },
+  "frost": {
+   "x": 5,
+   "y": 9
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 24,
+   "y": 5
+  },
+  "frost": {
+   "x": 22,
+   "y": 5
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 8,
+   "y": 6
+  },
+  {
+   "hero": "flare",
+   "x": 13,
+   "y": 6
+  },
+  {
+   "hero": "frost",
+   "x": 11,
+   "y": 8
+  },
+  {
+   "hero": "frost",
+   "x": 17,
+   "y": 9
+  }
+ ],
+ "objects": [
+  {
+   "id": "plate1",
+   "type": "pressurePlate",
+   "x": 10,
+   "y": 9,
+   "width": 1
+  },
+  {
+   "id": "gate1",
+   "type": "gate",
+   "x": 10,
+   "y": 3,
+   "height": 4,
+   "openWhen": [
+    "plate1"
+   ]
+  },
+  {
+   "id": "lever2",
+   "type": "lever",
+   "x": 13,
+   "y": 9
+  },
+  {
+   "id": "liftUp",
+   "type": "movingPlatform",
+   "width": 3,
+   "from": {
+    "x": 12,
+    "y": 8
+   },
+   "to": {
+    "x": 12,
+    "y": 7
+   },
+   "speed": 2,
+   "activeWhile": [
+    "lever2"
+   ]
+  },
+  {
+   "id": "liftDown",
+   "type": "movingPlatform",
+   "width": 3,
+   "from": {
+    "x": 14,
+    "y": 10
+   },
+   "to": {
+    "x": 14,
+    "y": 11
+   },
+   "speed": 2,
+   "activeWhile": [
+    "lever2"
+   ]
+  },
+  {
+   "id": "block",
+   "type": "pushBlock",
+   "x": 18,
+   "y": 9
+  },
+  {
+   "id": "plate3",
+   "type": "pressurePlate",
+   "x": 19,
+   "y": 9,
+   "width": 1
+  },
+  {
+   "id": "gate3",
+   "type": "gate",
+   "x": 16,
+   "y": 3,
+   "height": 4,
+   "openWhen": [
+    "plate3"
+   ]
+  },
+  {
+   "id": "lever4",
+   "type": "lever",
+   "x": 17,
+   "y": 6
+  },
+  {
+   "id": "trapdoor",
+   "type": "gate",
+   "x": 18,
+   "y": 7,
+   "height": 1,
+   "openWhen": [
+    "lever4"
+   ]
+  }
+ ],
+ "hints": [
+  "Flare melts the ice in Frost's tunnel from above. Frost stands on the plate to open the gate upstairs.",
+  "Frost pulls the lever: Flare's bridge rises, but Frost's sinks. Once Flare is across, pull it back.",
+  "Frost pushes the block onto the plate to open the last gate. Flare pulls the lever to open the trapdoor, then melts the ice wall."
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl7",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fl6"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fl6",
+    "do": "usePower",
+    "at": {
+     "x": 20,
+     "y": 6
+    },
+    "face": "right",
+    "when": {
+     "playerNear": {
+      "x": 19,
+      "y": 6,
+      "r": 0
+     }
+    },
+    "until": {
+     "event": "iceMelted"
+    },
+    "say": "flare.offerMelt",
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 21,
+     "y": 6
+    }
+   },
+   {
+    "id": "fl5",
+    "do": "pullLever",
+    "target": "lever4",
+    "at": {
+     "x": 17,
+     "y": 6
+    },
+    "face": "right",
+    "when": {
+     "objectOn": "plate3"
+    },
+    "until": {
+     "atDoor": true
+    },
+    "say": "flare.lever",
+    "hint": "flare.hint.lever",
+    "hintPoint": {
+     "x": 17,
+     "y": 6
+    }
+   },
+   {
+    "id": "fl4",
+    "do": "waitAt",
+    "at": {
+     "x": 15,
+     "y": 6
+    },
+    "face": "right",
+    "when": {
+     "objectAt": {
+      "id": "liftUp",
+      "end": "to"
+     }
+    },
+    "until": {
+     "objectOn": "plate3"
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "waitAt",
+    "at": {
+     "x": 11,
+     "y": 6
+    },
+    "face": "right",
+    "when": {
+     "objectOn": "plate1"
+    },
+    "until": {
+     "objectOn": "plate3"
+    },
+    "hint": "flare.hint.lift",
+    "hintPoint": {
+     "x": 13,
+     "y": 7
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "waitAt",
+    "at": {
+     "x": 9,
+     "y": 6
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fl1"
+     ]
+    },
+    "until": {
+     "objectOn": "plate3"
+    },
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 10,
+     "y": 9
+    }
+   },
+   {
+    "id": "fl1",
+    "do": "usePower",
+    "at": {
+     "x": 6,
+     "y": 6
+    },
+    "face": "right",
+    "until": {
+     "event": "iceMelted"
+    },
+    "say": "flare.offerMelt",
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 7,
+     "y": 8
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr9",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fr8"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fr8",
+    "do": "waitAt",
+    "at": {
+     "x": 19,
+     "y": 6
+    },
+    "face": "right",
+    "when": {
+     "objectOn": "lever4"
+    },
+    "until": {
+     "event": "iceMelted"
+    }
+   },
+   {
+    "id": "fr7",
+    "do": "waitAt",
+    "at": {
+     "x": 18,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "objectOn": "plate3"
+    },
+    "until": {
+     "event": "iceMelted"
+    },
+    "hint": "frost.hint.lever",
+    "hintPoint": {
+     "x": 17,
+     "y": 6
+    }
+   },
+   {
+    "id": "fr6b",
+    "do": "pushBlock",
+    "face": "right",
+    "when": {
+     "gemCollected": 3
+    },
+    "until": {
+     "event": "iceMelted"
+    },
+    "say": "frost.pushBlock",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 19,
+     "y": 9
+    }
+   },
+   {
+    "id": "fr6",
+    "do": "collectGem",
+    "gem": 3,
+    "when": {
+     "after": [
+      "fr4"
+     ],
+     "objectAt": {
+      "id": "liftDown",
+      "end": "from"
+     }
+    },
+    "until": {
+     "event": "iceMelted"
+    }
+   },
+   {
+    "id": "fr5",
+    "do": "waitAt",
+    "at": {
+     "x": 13,
+     "y": 9
+    },
+    "face": "left",
+    "when": {
+     "after": [
+      "fr4"
+     ]
+    },
+    "until": {
+     "event": "iceMelted"
+    },
+    "say": "frost.lever",
+    "hint": "frost.hint.lever",
+    "hintPoint": {
+     "x": 13,
+     "y": 9
+    }
+   },
+   {
+    "id": "fr4",
+    "do": "collectGem",
+    "gem": 2,
+    "when": {
+     "playerPast": {
+      "x": 15
+     }
+    },
+    "until": {
+     "gemCollected": 2
+    }
+   },
+   {
+    "id": "fr3",
+    "do": "pullLever",
+    "target": "lever2",
+    "at": {
+     "x": 13,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fr2"
+     ]
+    },
+    "until": {
+     "objectOn": "lever2"
+    },
+    "say": "frost.lever",
+    "hint": "frost.hint.lever",
+    "hintPoint": {
+     "x": 13,
+     "y": 9
+    }
+   },
+   {
+    "id": "fr2",
+    "do": "holdPlate",
+    "target": "plate1",
+    "at": {
+     "x": 10,
+     "y": 9
+    },
+    "when": {
+     "after": [
+      "fr1"
+     ]
+    },
+    "until": {
+     "playerPast": {
+      "x": 11
+     }
+    },
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 10,
+     "y": 9
+    }
+   },
+   {
+    "id": "fr1",
+    "do": "waitAt",
+    "at": {
+     "x": 6,
+     "y": 9
+    },
+    "face": "right",
+    "until": {
+     "event": "iceMelted"
+    }
+   }
+  ]
+ }
+}

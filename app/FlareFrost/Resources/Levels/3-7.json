@@ -1,0 +1,279 @@
+{
+ "format": "flare-frost-level",
+ "version": 2,
+ "id": "3-7",
+ "world": 3,
+ "worldName": "Steam Works",
+ "name": "Sky Ferry",
+ "parSeconds": 55,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  "................#######...",
+  "................#######...",
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  "##########LLLLLL##########",
+  "##########LLLLLL##########"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 5,
+   "y": 9
+  },
+  "frost": {
+   "x": 7,
+   "y": 9
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 21,
+   "y": 2
+  },
+  "frost": {
+   "x": 19,
+   "y": 2
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 11,
+   "y": 11
+  },
+  {
+   "hero": "flare",
+   "x": 22,
+   "y": 2
+  },
+  {
+   "hero": "frost",
+   "x": 6,
+   "y": 8
+  },
+  {
+   "hero": "frost",
+   "x": 12,
+   "y": 3
+  }
+ ],
+ "objects": [
+  {
+   "id": "fan1",
+   "type": "fan",
+   "x": 8,
+   "y": 9,
+   "width": 1,
+   "height": 7,
+   "activeWhile": []
+  },
+  {
+   "id": "plateF",
+   "type": "pressurePlate",
+   "x": 12,
+   "y": 11,
+   "width": 1
+  },
+  {
+   "id": "ferry",
+   "type": "movingPlatform",
+   "width": 2,
+   "from": {
+    "x": 9,
+    "y": 4
+   },
+   "to": {
+    "x": 14,
+    "y": 4
+   },
+   "speed": 2,
+   "activeWhile": [
+    "plateF"
+   ]
+  },
+  {
+   "id": "plate2",
+   "type": "pressurePlate",
+   "x": 17,
+   "y": 3,
+   "width": 1
+  },
+  {
+   "id": "fan2",
+   "type": "fan",
+   "x": 23,
+   "y": 9,
+   "width": 1,
+   "height": 7,
+   "activeWhile": [
+    "plate2"
+   ]
+  }
+ ],
+ "hints": [
+  "Frost rides the left fan and steps onto the ferry at the top.",
+  "Flare stands on the plate at the bottom of the lava: the ferry carries Frost over to the high ledge.",
+  "Frost stands on the plate up there. It starts the fan at the far right for Flare."
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl5",
+    "do": "goToDoor",
+    "when": {
+     "objectOn": "plate2"
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fl6",
+    "do": "collectGem",
+    "gem": 1,
+    "optional": true,
+    "when": {
+     "objectOn": "plate2"
+    },
+    "until": {
+     "gemCollected": 1
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "holdPlate",
+    "target": "plateF",
+    "at": {
+     "x": 12,
+     "y": 11
+    },
+    "when": {
+     "playerNear": {
+      "x": 15,
+      "y": 3,
+      "r": 5
+     }
+    },
+    "until": {
+     "atDoor": true
+    },
+    "say": "flare.plateMine",
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 12,
+     "y": 11
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "waitAt",
+    "at": {
+     "x": 11,
+     "y": 11
+    },
+    "face": "right",
+    "until": {
+     "atDoor": true
+    },
+    "hint": "flare.hint.lift",
+    "hintPoint": {
+     "x": 9,
+     "y": 4
+    }
+   },
+   {
+    "id": "fl1",
+    "do": "collectGem",
+    "gem": 0,
+    "optional": true,
+    "until": {
+     "gemCollected": 0
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr5",
+    "do": "goToDoor",
+    "when": {
+     "playerNear": {
+      "x": 21,
+      "y": 3,
+      "r": 0
+     }
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fr4",
+    "do": "holdPlate",
+    "target": "plate2",
+    "at": {
+     "x": 17,
+     "y": 3
+    },
+    "when": {
+     "event": "platePressed"
+    },
+    "until": {
+     "atDoor": true
+    },
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 17,
+     "y": 3
+    }
+   },
+   {
+    "id": "fr6",
+    "do": "collectGem",
+    "gem": 3,
+    "optional": true,
+    "when": {
+     "objectOn": "plate2"
+    },
+    "until": {
+     "gemCollected": 3
+    }
+   },
+   {
+    "id": "fr1",
+    "do": "collectGem",
+    "gem": 2,
+    "optional": true,
+    "until": {
+     "gemCollected": 2
+    }
+   },
+   {
+    "id": "fr3",
+    "do": "waitAt",
+    "at": {
+     "x": 10,
+     "y": 3
+    },
+    "face": "right",
+    "until": {
+     "atDoor": true
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.lift",
+    "hintPoint": {
+     "x": 9,
+     "y": 4
+    }
+   }
+  ]
+ }
+}

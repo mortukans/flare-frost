@@ -5,7 +5,7 @@
  "world": 1,
  "worldName": "Ember Ruins",
  "name": "Lever Up",
- "parSeconds": 70,
+ "parSeconds": 45,
  "tileSize": 32,
  "width": 26,
  "height": 12,
@@ -57,12 +57,12 @@
   {
    "hero": "frost",
    "x": 16,
-   "y": 8
+   "y": 9
   },
   {
    "hero": "frost",
    "x": 12,
-   "y": 6
+   "y": 8
   }
  ],
  "objects": [
@@ -161,6 +161,15 @@
   ],
   "frost": [
    {
+    "id": "frg",
+    "do": "collectGem",
+    "gem": 3,
+    "optional": true,
+    "until": {
+     "gemCollected": 3
+    }
+   },
+   {
     "id": "fr0",
     "do": "waitAt",
     "at": {
@@ -203,20 +212,6 @@
     "hintPoint": {
      "x": 16,
      "y": 10
-    }
-   },
-   {
-    "id": "fr2",
-    "do": "collectGem",
-    "gem": 2,
-    "optional": true,
-    "when": {
-     "after": [
-      "fr1"
-     ]
-    },
-    "until": {
-     "gemCollected": 2
     }
    },
    {

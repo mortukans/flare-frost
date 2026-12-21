@@ -1,0 +1,231 @@
+{
+ "format": "flare-frost-level",
+ "version": 2,
+ "id": "2-7",
+ "world": 2,
+ "worldName": "Glacier Halls",
+ "name": "Under the Ice",
+ "parSeconds": 50,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  "............#.............",
+  "............#.............",
+  "............#.............",
+  "............#.............",
+  "............#.............",
+  "............#.............",
+  "...............#####......",
+  ".................#........",
+  "######........#..#...#....",
+  "######........#..#...#....",
+  "######WWWWWW######W#######",
+  "######WWWWWWWWWWWWW#######"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 5,
+   "y": 7
+  },
+  "frost": {
+   "x": 3,
+   "y": 7
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 16,
+   "y": 4
+  },
+  "frost": {
+   "x": 18,
+   "y": 4
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 2,
+   "y": 6
+  },
+  {
+   "hero": "flare",
+   "x": 15,
+   "y": 5
+  },
+  {
+   "hero": "frost",
+   "x": 16,
+   "y": 11
+  },
+  {
+   "hero": "frost",
+   "x": 19,
+   "y": 9
+  }
+ ],
+ "objects": [
+  {
+   "id": "plateW",
+   "type": "pressurePlate",
+   "x": 7,
+   "y": 11,
+   "width": 2
+  },
+  {
+   "id": "gate1",
+   "type": "gate",
+   "x": 12,
+   "y": 6,
+   "height": 4,
+   "openWhen": [
+    "plateW"
+   ]
+  },
+  {
+   "id": "lever1",
+   "type": "lever",
+   "x": 13,
+   "y": 9
+  },
+  {
+   "id": "gate2",
+   "type": "gate",
+   "x": 14,
+   "y": 11,
+   "height": 1,
+   "openWhen": [
+    "lever1"
+   ]
+  }
+ ],
+ "hints": [
+  "The plate at the bottom of the lake opens Flare's gate. Frost dives onto it first.",
+  "Frost freezes the lake from below, so Flare can walk over the ice and through the gate.",
+  "Flare pulls the lever: it opens the underwater tunnel that leads Frost out to the doors."
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl1",
+    "do": "collectGem",
+    "gem": 0,
+    "optional": true,
+    "until": {
+     "gemCollected": 0
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "waitAt",
+    "at": {
+     "x": 5,
+     "y": 7
+    },
+    "face": "right",
+    "until": {
+     "event": "waterFrozen"
+    },
+    "say": "flare.waitFreeze",
+    "hint": "flare.hint.playerFreeze",
+    "hintPoint": {
+     "x": 8,
+     "y": 10
+    }
+   },
+   {
+    "id": "fl5",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fl2"
+     ],
+     "objectOn": "lever1"
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "pullLever",
+    "target": "lever1",
+    "at": {
+     "x": 13,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fl2"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    },
+    "say": "flare.lever",
+    "hint": "flare.hint.lever",
+    "hintPoint": {
+     "x": 13,
+     "y": 9
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr0",
+    "do": "goToDoor",
+    "when": {
+     "objectOn": "lever1"
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fr1",
+    "do": "usePower",
+    "at": {
+     "x": 7,
+     "y": 11
+    },
+    "face": "right",
+    "until": {
+     "playerPast": {
+      "x": 12
+     }
+    },
+    "say": "frost.offerFreeze",
+    "hint": "frost.hint.freeze",
+    "hintPoint": {
+     "x": 8,
+     "y": 10
+    }
+   },
+   {
+    "id": "fr2",
+    "do": "holdPlate",
+    "target": "plateW",
+    "at": {
+     "x": 7,
+     "y": 11
+    },
+    "when": {
+     "after": [
+      "fr1"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    },
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 7,
+     "y": 11
+    }
+   }
+  ]
+ }
+}

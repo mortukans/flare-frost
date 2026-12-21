@@ -1,0 +1,400 @@
+{
+ "format": "flare-frost-level",
+ "version": 2,
+ "id": "1-13",
+ "world": 1,
+ "worldName": "Ember Ruins",
+ "name": "Burnt Bridge",
+ "parSeconds": 65,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  ".........#............#...",
+  ".........#............#...",
+  ".........#............#...",
+  ".........#............#...",
+  ".........#............#...",
+  "..........................",
+  "..........................",
+  "..........................",
+  "#######.IIIIII##..########",
+  "#######LLLLLLILLLL..######",
+  "#######LLLLLLILLLL..######",
+  "#######LLLLLLILLLL########"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 3,
+   "y": 7
+  },
+  "frost": {
+   "x": 5,
+   "y": 7
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 20,
+   "y": 6
+  },
+  "frost": {
+   "x": 24,
+   "y": 6
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 11,
+   "y": 11
+  },
+  {
+   "hero": "flare",
+   "x": 18,
+   "y": 7
+  },
+  {
+   "hero": "frost",
+   "x": 11,
+   "y": 7
+  },
+  {
+   "hero": "frost",
+   "x": 21,
+   "y": 7
+  }
+ ],
+ "objects": [
+  {
+   "id": "iceGate1",
+   "type": "iceGate",
+   "x": 9,
+   "y": 5,
+   "height": 3
+  },
+  {
+   "id": "plate1",
+   "type": "pressurePlate",
+   "x": 15,
+   "y": 7,
+   "width": 1
+  },
+  {
+   "id": "lift1",
+   "type": "movingPlatform",
+   "width": 2,
+   "from": {
+    "x": 16,
+    "y": 11
+   },
+   "to": {
+    "x": 16,
+    "y": 8
+   },
+   "speed": 2,
+   "activeWhile": [
+    "plate1"
+   ]
+  },
+  {
+   "id": "lever1",
+   "type": "lever",
+   "x": 19,
+   "y": 10
+  },
+  {
+   "id": "gate1",
+   "type": "gate",
+   "x": 22,
+   "y": 5,
+   "height": 3,
+   "openWhen": [
+    "lever1"
+   ]
+  }
+ ],
+ "hints": [
+  "Frost crosses the ice bridge behind the blue bars first.",
+  "The ice plug in the lava is part of the bridge. Once Frost is over, Flare wades in and melts it, then pulls the lever.",
+  "Flare waits on the lift in the lava. Frost stands on the plate to bring Flare up."
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl5",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "liftTop"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fl4b",
+    "do": "waitAt",
+    "when": {
+     "after": [
+      "plateOn"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    }
+   },
+   {
+    "id": "fl4",
+    "do": "waitAt",
+    "at": {
+     "x": 16,
+     "y": 10
+    },
+    "face": "left",
+    "when": {
+     "after": [
+      "leverOn"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "hint": "flare.hint.lift",
+    "hintPoint": {
+     "x": 15,
+     "y": 7
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "pullLever",
+    "target": "lever1",
+    "at": {
+     "x": 19,
+     "y": 10
+    },
+    "face": "right",
+    "when": {
+     "event": "iceMelted"
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "say": "flare.lever",
+    "hint": "flare.hint.lever",
+    "hintPoint": {
+     "x": 19,
+     "y": 10
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "usePower",
+    "at": {
+     "x": 12,
+     "y": 11
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "frostOver"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "say": "flare.offerMelt",
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 13,
+     "y": 10
+    }
+   },
+   {
+    "id": "fl1",
+    "do": "waitAt",
+    "at": {
+     "x": 6,
+     "y": 7
+    },
+    "face": "right",
+    "until": {
+     "gemCollected": 99
+    }
+   },
+   {
+    "id": "frostOver",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "playerPast": {
+      "x": 14
+     }
+    }
+   },
+   {
+    "id": "leverOn",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "objectOn": "lever1"
+    }
+   },
+   {
+    "id": "plateOn",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "objectOn": "plate1"
+    }
+   },
+   {
+    "id": "liftTop",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "objectAt": {
+      "id": "lift1",
+      "end": "to"
+     }
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr4",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "bridgeDown"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fr3b",
+    "do": "waitAt",
+    "at": {
+     "x": 14,
+     "y": 7
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "flareUp"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    }
+   },
+   {
+    "id": "fr3",
+    "do": "holdPlate",
+    "target": "plate1",
+    "at": {
+     "x": 15,
+     "y": 7
+    },
+    "when": {
+     "after": [
+      "flareOnLift"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 15,
+     "y": 7
+    }
+   },
+   {
+    "id": "fr2",
+    "do": "waitAt",
+    "at": {
+     "x": 14,
+     "y": 7
+    },
+    "face": "left",
+    "until": {
+     "gemCollected": 99
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 9,
+     "y": 6
+    }
+   },
+   {
+    "id": "flareOnLift",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "playerNear": {
+      "x": 16,
+      "y": 10,
+      "r": 0
+     },
+     "objectOn": "lever1"
+    }
+   },
+   {
+    "id": "flareUp",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "playerNear": {
+      "x": 20,
+      "y": 7,
+      "r": 1
+     }
+    }
+   },
+   {
+    "id": "bridgeDown",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "playerNear": {
+      "x": 20,
+      "y": 7,
+      "r": 1
+     },
+     "objectAt": {
+      "id": "lift1",
+      "end": "from"
+     }
+    }
+   }
+  ]
+ }
+}

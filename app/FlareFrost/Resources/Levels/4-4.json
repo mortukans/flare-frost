@@ -1,0 +1,308 @@
+{
+ "format": "flare-frost-level",
+ "version": 2,
+ "id": "4-4",
+ "world": 4,
+ "worldName": "Neon Depths",
+ "name": "Counterweight",
+ "parSeconds": 50,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  "..........................",
+  ".....................I....",
+  ".....................I....",
+  ".....................I....",
+  ".....................I....",
+  "................#....I....",
+  "..........#######....I....",
+  ".....................I....",
+  ".................#########",
+  ".................#########",
+  "#########.###WWWW#########",
+  "#############WWWW#########"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 5,
+   "y": 9
+  },
+  "frost": {
+   "x": 7,
+   "y": 9
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 24,
+   "y": 6
+  },
+  "frost": {
+   "x": 22,
+   "y": 6
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 10,
+   "y": 9
+  },
+  {
+   "hero": "flare",
+   "x": 17,
+   "y": 7
+  },
+  {
+   "hero": "frost",
+   "x": 11,
+   "y": 5
+  },
+  {
+   "hero": "frost",
+   "x": 19,
+   "y": 6
+  }
+ ],
+ "objects": [
+  {
+   "id": "plateA",
+   "type": "pressurePlate",
+   "x": 8,
+   "y": 9,
+   "width": 1
+  },
+  {
+   "id": "fan",
+   "type": "fan",
+   "x": 9,
+   "y": 10,
+   "width": 1,
+   "height": 5,
+   "activeWhile": [
+    "plateA"
+   ]
+  },
+  {
+   "id": "block",
+   "type": "pushBlock",
+   "x": 12,
+   "y": 5
+  },
+  {
+   "id": "plateB",
+   "type": "pressurePlate",
+   "x": 15,
+   "y": 5,
+   "width": 1
+  },
+  {
+   "id": "gateB",
+   "type": "gate",
+   "x": 11,
+   "y": 7,
+   "height": 3,
+   "openWhen": [
+    "plateB"
+   ]
+  }
+ ],
+ "hints": [
+  "Flare holds the plate to start the fan. Frost rides up and pushes the block onto the plate at the end of the ledge.",
+  "The block keeps the gate under the ledge open. Frost freezes the pool from above for Flare.",
+  "Flare melts the ice wall in front of the doors."
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl5",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fl4"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fl4",
+    "do": "usePower",
+    "at": {
+     "x": 20,
+     "y": 7
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fl2"
+     ]
+    },
+    "until": {
+     "event": "iceMelted"
+    },
+    "say": "flare.offerMelt",
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 21,
+     "y": 7
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "waitAt",
+    "at": {
+     "x": 12,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "objectOn": "plateB"
+    },
+    "until": {
+     "event": "waterFrozen"
+    },
+    "say": "flare.waitFreeze",
+    "hint": "flare.hint.playerFreeze",
+    "hintPoint": {
+     "x": 14,
+     "y": 10
+    }
+   },
+   {
+    "id": "fl1",
+    "do": "holdPlate",
+    "target": "plateA",
+    "at": {
+     "x": 8,
+     "y": 9
+    },
+    "until": {
+     "event": "waterFrozen"
+    },
+    "say": "flare.plateMine",
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 8,
+     "y": 9
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr5",
+    "do": "collectGem",
+    "gem": 3,
+    "optional": true,
+    "when": {
+     "after": [
+      "fr4"
+     ]
+    },
+    "until": {
+     "gemCollected": 3
+    }
+   },
+   {
+    "id": "fr6",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fr4"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fr4",
+    "do": "waitAt",
+    "at": {
+     "x": 19,
+     "y": 7
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fr3"
+     ]
+    },
+    "until": {
+     "event": "iceMelted"
+    }
+   },
+   {
+    "id": "fr3",
+    "do": "usePower",
+    "at": {
+     "x": 14,
+     "y": 5
+    },
+    "face": "left",
+    "when": {
+     "playerNear": {
+      "x": 12,
+      "y": 9,
+      "r": 0
+     }
+    },
+    "until": {
+     "event": "waterFrozen"
+    },
+    "say": "frost.offerFreeze",
+    "hint": "frost.hint.freeze",
+    "hintPoint": {
+     "x": 14,
+     "y": 10
+    }
+   },
+   {
+    "id": "fr2b",
+    "do": "waitAt",
+    "at": {
+     "x": 14,
+     "y": 5
+    },
+    "face": "left",
+    "when": {
+     "objectOn": "plateB"
+    },
+    "until": {
+     "event": "waterFrozen"
+    }
+   },
+   {
+    "id": "fr2",
+    "do": "pushBlock",
+    "face": "right",
+    "when": {
+     "gemCollected": 2
+    },
+    "until": {
+     "event": "waterFrozen"
+    },
+    "say": "frost.pushBlock",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 15,
+     "y": 5
+    }
+   },
+   {
+    "id": "fr1",
+    "do": "collectGem",
+    "gem": 2,
+    "when": {
+     "objectOn": "plateA"
+    },
+    "until": {
+     "event": "waterFrozen"
+    }
+   }
+  ]
+ }
+}

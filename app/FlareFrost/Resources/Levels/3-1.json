@@ -1,0 +1,175 @@
+{
+ "format": "flare-frost-level",
+ "version": 2,
+ "id": "3-1",
+ "world": 3,
+ "worldName": "Steam Works",
+ "name": "Updraft",
+ "parSeconds": 45,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  ".........###...##########.",
+  "...............##########.",
+  "..........................",
+  "..........................",
+  "..........................",
+  "##########################",
+  "##########################"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 6,
+   "y": 9
+  },
+  "frost": {
+   "x": 9,
+   "y": 9
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 20,
+   "y": 3
+  },
+  "frost": {
+   "x": 22,
+   "y": 3
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 10,
+   "y": 4
+  },
+  {
+   "hero": "flare",
+   "x": 18,
+   "y": 3
+  },
+  {
+   "hero": "frost",
+   "x": 7,
+   "y": 8
+  },
+  {
+   "hero": "frost",
+   "x": 16,
+   "y": 3
+  }
+ ],
+ "objects": [
+  {
+   "id": "fan1",
+   "type": "fan",
+   "x": 13,
+   "y": 9,
+   "width": 2,
+   "height": 6,
+   "activeWhile": []
+  }
+ ],
+ "hints": [
+  "Jump into the fan. The air carries you up; steer onto the high ledge at the top."
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl1",
+    "do": "collectGem",
+    "gem": 0,
+    "optional": true,
+    "until": {
+     "gemCollected": 0
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "collectGem",
+    "gem": 1,
+    "optional": true,
+    "when": {
+     "after": [
+      "fl1"
+     ]
+    },
+    "until": {
+     "gemCollected": 1
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fl2"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr1",
+    "do": "collectGem",
+    "gem": 2,
+    "optional": true,
+    "until": {
+     "gemCollected": 2
+    }
+   },
+   {
+    "id": "fr2",
+    "do": "goTo",
+    "at": {
+     "x": 16,
+     "y": 4
+    },
+    "when": {
+     "after": [
+      "fr1"
+     ]
+    },
+    "until": {
+     "gemCollected": 1
+    }
+   },
+   {
+    "id": "fr3",
+    "do": "collectGem",
+    "gem": 3,
+    "optional": true,
+    "when": {
+     "after": [
+      "fr2"
+     ]
+    },
+    "until": {
+     "gemCollected": 3
+    }
+   },
+   {
+    "id": "fr4",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fr3"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   }
+  ]
+ }
+}

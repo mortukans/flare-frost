@@ -1,0 +1,292 @@
+{
+ "format": "flare-frost-level",
+ "version": 2,
+ "id": "4-5",
+ "world": 4,
+ "worldName": "Neon Depths",
+ "name": "Hot Seat",
+ "parSeconds": 55,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  "..........................",
+  ".....................I....",
+  ".....................I....",
+  ".....................I....",
+  ".....................I....",
+  "..........#######....I....",
+  ".....................I....",
+  ".....................I....",
+  "...................#######",
+  "...................#######",
+  "########L.#OOOOO##########",
+  "########L##OOOOO##########"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 7,
+   "y": 9
+  },
+  "frost": {
+   "x": 5,
+   "y": 9
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 24,
+   "y": 6
+  },
+  "frost": {
+   "x": 22,
+   "y": 6
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 8,
+   "y": 10
+  },
+  {
+   "hero": "flare",
+   "x": 12,
+   "y": 4
+  },
+  {
+   "hero": "frost",
+   "x": 13,
+   "y": 9
+  },
+  {
+   "hero": "frost",
+   "x": 20,
+   "y": 6
+  }
+ ],
+ "objects": [
+  {
+   "id": "plateL",
+   "type": "pressurePlate",
+   "x": 8,
+   "y": 11,
+   "width": 1
+  },
+  {
+   "id": "lift",
+   "type": "movingPlatform",
+   "width": 5,
+   "from": {
+    "x": 11,
+    "y": 11
+   },
+   "to": {
+    "x": 11,
+    "y": 10
+   },
+   "speed": 2,
+   "activeWhile": [
+    "plateL"
+   ]
+  },
+  {
+   "id": "plateF",
+   "type": "pressurePlate",
+   "x": 17,
+   "y": 9,
+   "width": 1
+  },
+  {
+   "id": "fan",
+   "type": "fan",
+   "x": 9,
+   "y": 10,
+   "width": 1,
+   "height": 6,
+   "activeWhile": [
+    "plateF"
+   ]
+  },
+  {
+   "id": "plateG",
+   "type": "pressurePlate",
+   "x": 19,
+   "y": 7,
+   "width": 1
+  },
+  {
+   "id": "gateG",
+   "type": "gate",
+   "x": 23,
+   "y": 6,
+   "height": 2,
+   "openWhen": [
+    "plateG"
+   ]
+  }
+ ],
+ "hints": [
+  "Flare dives into the lava and stands on the sunken plate: a lift rises out of the ooze for Frost.",
+  "Frost holds the plate on the far side to start the fan. Flare rides up and walks over the top.",
+  "Flare melts the ice wall. Frost stands on the plate by the steps to open Flare's door."
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl4",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fl3"
+     ],
+     "objectOn": "plateG"
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "usePower",
+    "at": {
+     "x": 20,
+     "y": 7
+    },
+    "face": "right",
+    "when": {
+     "objectOn": "plateF"
+    },
+    "until": {
+     "event": "iceMelted"
+    },
+    "say": "flare.offerMelt",
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 21,
+     "y": 7
+    }
+   },
+   {
+    "id": "fl1",
+    "do": "holdPlate",
+    "target": "plateL",
+    "at": {
+     "x": 8,
+     "y": 11
+    },
+    "until": {
+     "playerPast": {
+      "x": 18
+     }
+    },
+    "say": "flare.plateMine",
+    "hint": "flare.hint.lift",
+    "hintPoint": {
+     "x": 8,
+     "y": 11
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr5",
+    "do": "collectGem",
+    "gem": 3,
+    "optional": true,
+    "when": {
+     "after": [
+      "fr3"
+     ]
+    },
+    "until": {
+     "gemCollected": 3
+    }
+   },
+   {
+    "id": "fr4",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fr3"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fr3",
+    "do": "holdPlate",
+    "target": "plateG",
+    "at": {
+     "x": 19,
+     "y": 7
+    },
+    "when": {
+     "after": [
+      "fr2"
+     ]
+    },
+    "until": {
+     "playerNear": {
+      "x": 24,
+      "y": 7,
+      "r": 0
+     }
+    },
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 19,
+     "y": 7
+    }
+   },
+   {
+    "id": "fr2",
+    "do": "holdPlate",
+    "target": "plateF",
+    "at": {
+     "x": 17,
+     "y": 9
+    },
+    "when": {
+     "after": [
+      "fr1"
+     ]
+    },
+    "until": {
+     "playerPast": {
+      "x": 18
+     }
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 17,
+     "y": 9
+    }
+   },
+   {
+    "id": "fr1",
+    "do": "waitAt",
+    "at": {
+     "x": 7,
+     "y": 9
+    },
+    "face": "right",
+    "until": {
+     "objectAt": {
+      "id": "lift",
+      "end": "to"
+     }
+    },
+    "hint": "frost.hint.lift",
+    "hintPoint": {
+     "x": 13,
+     "y": 10
+    }
+   }
+  ]
+ }
+}

@@ -1,11 +1,11 @@
 {
  "format": "flare-frost-level",
- "version": 1,
+ "version": 2,
  "id": "1-6",
  "world": 1,
  "worldName": "Ember Ruins",
  "name": "Going Up",
- "parSeconds": 90,
+ "parSeconds": 60,
  "tileSize": 32,
  "width": 26,
  "height": 12,
@@ -25,11 +25,11 @@
  ],
  "spawns": {
   "flare": {
-   "x": 7,
+   "x": 8,
    "y": 9
   },
   "frost": {
-   "x": 5,
+   "x": 6,
    "y": 9
   }
  },
@@ -46,32 +46,32 @@
  "gems": [
   {
    "hero": "flare",
-   "x": 16,
-   "y": 3
+   "x": 15,
+   "y": 6
   },
   {
    "hero": "flare",
-   "x": 10,
-   "y": 7
+   "x": 21,
+   "y": 5
   },
   {
    "hero": "frost",
    "x": 12,
-   "y": 3
+   "y": 6
   },
   {
    "hero": "frost",
-   "x": 7,
-   "y": 6
+   "x": 9,
+   "y": 9
   }
  ],
  "objects": [
   {
    "id": "plate1",
    "type": "pressurePlate",
-   "x": 8,
+   "x": 5,
    "y": 9,
-   "width": 2
+   "width": 1
   },
   {
    "id": "lift1",
@@ -119,5 +119,271 @@
   "Frost holds the first plate. Flare rides the right lift to the top.",
   "Before Flare steps on the top plate, park Frost on the left lift.",
   "Flare on the top plate lifts Frost up. Jump across to the ledge."
- ]
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl4",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "frostOver"
+     ]
+    },
+    "until": {
+     "atDoor": true,
+     "playerPast": {
+      "x": 17
+     }
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "holdPlate",
+    "target": "plate2",
+    "at": {
+     "x": 24,
+     "y": 5
+    },
+    "when": {
+     "after": [
+      "frostOnLift"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "say": "flare.plateMine",
+    "hint": "flare.hint.lift",
+    "hintPoint": {
+     "x": 12,
+     "y": 8
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "waitAt",
+    "at": {
+     "x": 23,
+     "y": 5
+    },
+    "face": "left",
+    "when": {
+     "after": [
+      "liftTop"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    }
+   },
+   {
+    "id": "fl1",
+    "do": "waitAt",
+    "at": {
+     "x": 15,
+     "y": 8
+    },
+    "face": "right",
+    "when": {
+     "seconds": 1
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "hint": "flare.hint.lift",
+    "hintPoint": {
+     "x": 5,
+     "y": 9
+    }
+   },
+   {
+    "id": "fl0",
+    "do": "waitAt",
+    "at": {
+     "x": 9,
+     "y": 9
+    },
+    "face": "right",
+    "until": {
+     "gemCollected": 99
+    }
+   },
+   {
+    "id": "liftTop",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "objectAt": {
+      "id": "lift1",
+      "end": "to"
+     }
+    }
+   },
+   {
+    "id": "frostOnLift",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "playerNear": {
+      "x": 12,
+      "y": 8,
+      "r": 0
+     }
+    }
+   },
+   {
+    "id": "frostOver",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "playerPast": {
+      "x": 17
+     }
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr4",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "lift2Top"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fr3",
+    "do": "waitAt",
+    "at": {
+     "x": 12,
+     "y": 8
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "flareUp"
+     ],
+     "gemCollected": 3
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.lift",
+    "hintPoint": {
+     "x": 24,
+     "y": 5
+    }
+   },
+   {
+    "id": "fr2b",
+    "do": "waitAt",
+    "at": {
+     "x": 9,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "flareUp"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    }
+   },
+   {
+    "id": "fr2",
+    "do": "holdPlate",
+    "target": "plate1",
+    "at": {
+     "x": 5,
+     "y": 9
+    },
+    "when": {
+     "after": [
+      "flareOnLift"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 5,
+     "y": 9
+    }
+   },
+   {
+    "id": "fr1",
+    "do": "waitAt",
+    "at": {
+     "x": 6,
+     "y": 9
+    },
+    "face": "right",
+    "until": {
+     "gemCollected": 99
+    }
+   },
+   {
+    "id": "flareOnLift",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "playerNear": {
+      "x": 15,
+      "y": 8,
+      "r": 0
+     }
+    }
+   },
+   {
+    "id": "flareUp",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "playerPast": {
+      "x": 18
+     }
+    }
+   },
+   {
+    "id": "lift2Top",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "objectAt": {
+      "id": "lift2",
+      "end": "to"
+     }
+    }
+   }
+  ]
+ }
 }

@@ -1,11 +1,11 @@
 {
  "format": "flare-frost-level",
- "version": 1,
+ "version": 2,
  "id": "2-2",
  "world": 2,
  "worldName": "Glacier Halls",
  "name": "Melt Down",
- "parSeconds": 90,
+ "parSeconds": 55,
  "tileSize": 32,
  "width": 26,
  "height": 12,
@@ -47,29 +47,29 @@
   {
    "hero": "flare",
    "x": 12,
-   "y": 8
+   "y": 10
   },
   {
    "hero": "flare",
-   "x": 18,
-   "y": 3
-  },
-  {
-   "hero": "frost",
-   "x": 18,
+   "x": 21,
    "y": 4
   },
   {
    "hero": "frost",
+   "x": 18,
+   "y": 5
+  },
+  {
+   "hero": "frost",
    "x": 5,
-   "y": 3
+   "y": 4
   }
  ],
  "objects": [
   {
    "id": "lever1",
    "type": "lever",
-   "x": 13,
+   "x": 9,
    "y": 9
   },
   {
@@ -85,7 +85,209 @@
  ],
  "hints": [
   "Flare melts the ice floor and drops into the cellar.",
-  "Wade through the lava to the lever, then climb out from the stone step.",
+  "Pull the lever in the corner, then jump out from the stone step.",
   "Frost freezes the pool so Flare can reach the doors."
- ]
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl1",
+    "do": "usePower",
+    "at": {
+     "x": 9,
+     "y": 5
+    },
+    "face": "right",
+    "when": {
+     "playerPast": {
+      "x": 13
+     }
+    },
+    "until": {
+     "event": "iceMelted"
+    },
+    "say": "flare.offerMelt",
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 11,
+     "y": 6
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "collectGem",
+    "gem": 0,
+    "optional": true,
+    "when": {
+     "after": [
+      "fl1"
+     ],
+     "objectOn": "lever1"
+    },
+    "until": {
+     "gemCollected": 0
+    }
+   },
+   {
+    "id": "fl4",
+    "do": "waitAt",
+    "at": {
+     "x": 15,
+     "y": 5
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fl1"
+     ],
+     "objectOn": "lever1"
+    },
+    "until": {
+     "event": "waterFrozen"
+    },
+    "say": "flare.waitFreeze",
+    "hint": "flare.hint.playerFreeze",
+    "hintPoint": {
+     "x": 18,
+     "y": 6
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "pullLever",
+    "target": "lever1",
+    "at": {
+     "x": 9,
+     "y": 9
+    },
+    "face": "left",
+    "when": {
+     "after": [
+      "fl1"
+     ]
+    },
+    "until": {
+     "objectOn": "lever1",
+     "event": "waterFrozen"
+    },
+    "say": "flare.lever",
+    "hint": "flare.hint.lever",
+    "hintPoint": {
+     "x": 9,
+     "y": 9
+    }
+   },
+   {
+    "id": "fl5",
+    "do": "collectGem",
+    "gem": 1,
+    "optional": true,
+    "when": {
+     "after": [
+      "fl4"
+     ]
+    },
+    "until": {
+     "gemCollected": 1
+    }
+   },
+   {
+    "id": "fl6",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fl4"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr1",
+    "do": "collectGem",
+    "gem": 3,
+    "optional": true,
+    "until": {
+     "gemCollected": 3
+    }
+   },
+   {
+    "id": "fr2",
+    "do": "usePower",
+    "at": {
+     "x": 13,
+     "y": 5
+    },
+    "face": "right",
+    "when": {
+     "objectOn": "lever1",
+     "playerNear": {
+      "x": 14,
+      "y": 5,
+      "r": 2
+     }
+    },
+    "until": {
+     "playerPast": {
+      "x": 21
+     }
+    },
+    "say": "frost.offerFreeze",
+    "hint": "frost.hint.freeze",
+    "hintPoint": {
+     "x": 18,
+     "y": 6
+    }
+   },
+   {
+    "id": "fr2b",
+    "do": "waitAt",
+    "at": {
+     "x": 13,
+     "y": 5
+    },
+    "face": "right",
+    "until": {
+     "playerPast": {
+      "x": 21
+     }
+    },
+    "hint": "frost.hint.lever",
+    "hintPoint": {
+     "x": 9,
+     "y": 9
+    }
+   },
+   {
+    "id": "fr4",
+    "do": "collectGem",
+    "gem": 2,
+    "optional": true,
+    "when": {
+     "after": [
+      "fr2"
+     ]
+    },
+    "until": {
+     "gemCollected": 2
+    }
+   },
+   {
+    "id": "fr5",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fr2"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   }
+  ]
+ }
 }

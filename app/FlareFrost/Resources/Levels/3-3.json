@@ -1,0 +1,267 @@
+{
+ "format": "flare-frost-level",
+ "version": 2,
+ "id": "3-3",
+ "world": 3,
+ "worldName": "Steam Works",
+ "name": "Hot Air",
+ "parSeconds": 50,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  "............######WWW####.",
+  "............######WWW####.",
+  "............#############.",
+  "..........................",
+  "..........................",
+  "#########LL#LLL###########",
+  "#########LL#LLL###########"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 7,
+   "y": 9
+  },
+  "frost": {
+   "x": 5,
+   "y": 9
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 22,
+   "y": 3
+  },
+  "frost": {
+   "x": 24,
+   "y": 3
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 13,
+   "y": 10
+  },
+  {
+   "hero": "flare",
+   "x": 21,
+   "y": 4
+  },
+  {
+   "hero": "frost",
+   "x": 6,
+   "y": 8
+  },
+  {
+   "hero": "frost",
+   "x": 15,
+   "y": 4
+  }
+ ],
+ "objects": [
+  {
+   "id": "lever1",
+   "type": "lever",
+   "x": 16,
+   "y": 9
+  },
+  {
+   "id": "fan1",
+   "type": "fan",
+   "x": 11,
+   "y": 9,
+   "width": 1,
+   "height": 6,
+   "activeWhile": [
+    "lever1"
+   ]
+  }
+ ],
+ "hints": [
+  "Only Flare can wade through the lava to the lever. It starts the fan on the pillar.",
+  "Both ride the fan up. Frost freezes the pool on top so Flare can cross to the doors."
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl5",
+    "do": "goToDoor",
+    "when": {
+     "event": "waterFrozen"
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fl4",
+    "do": "collectGem",
+    "gem": 1,
+    "optional": true,
+    "when": {
+     "event": "waterFrozen"
+    },
+    "until": {
+     "gemCollected": 1
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "waitAt",
+    "at": {
+     "x": 16,
+     "y": 4
+    },
+    "face": "right",
+    "when": {
+     "objectOn": "lever1",
+     "gemCollected": 0
+    },
+    "until": {
+     "atDoor": true
+    },
+    "say": "flare.waitFreeze",
+    "hint": "flare.hint.playerFreeze",
+    "hintPoint": {
+     "x": 19,
+     "y": 5
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "collectGem",
+    "gem": 0,
+    "optional": true,
+    "when": {
+     "objectOn": "lever1"
+    },
+    "until": {
+     "gemCollected": 0
+    }
+   },
+   {
+    "id": "fl1",
+    "do": "pullLever",
+    "target": "lever1",
+    "at": {
+     "x": 16,
+     "y": 9
+    },
+    "face": "right",
+    "until": {
+     "objectOn": "lever1"
+    },
+    "say": "flare.lever",
+    "hint": "flare.hint.lever",
+    "hintPoint": {
+     "x": 16,
+     "y": 9
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr5",
+    "do": "goToDoor",
+    "when": {
+     "event": "waterFrozen"
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fr4",
+    "do": "usePower",
+    "at": {
+     "x": 17,
+     "y": 4
+    },
+    "face": "right",
+    "when": {
+     "objectOn": "lever1",
+     "playerNear": {
+      "x": 15,
+      "y": 4,
+      "r": 1
+     }
+    },
+    "until": {
+     "event": "waterFrozen"
+    },
+    "say": "frost.offerFreeze",
+    "hint": "frost.hint.freeze",
+    "hintPoint": {
+     "x": 19,
+     "y": 5
+    }
+   },
+   {
+    "id": "fr3b",
+    "do": "collectGem",
+    "gem": 3,
+    "optional": true,
+    "when": {
+     "objectOn": "lever1",
+     "playerNear": {
+      "x": 15,
+      "y": 4,
+      "r": 2
+     }
+    },
+    "until": {
+     "gemCollected": 3
+    }
+   },
+   {
+    "id": "fr3",
+    "do": "waitAt",
+    "at": {
+     "x": 15,
+     "y": 4
+    },
+    "face": "right",
+    "when": {
+     "objectOn": "lever1"
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fr1",
+    "do": "collectGem",
+    "gem": 2,
+    "optional": true,
+    "until": {
+     "gemCollected": 2
+    }
+   },
+   {
+    "id": "fr2",
+    "do": "waitAt",
+    "at": {
+     "x": 8,
+     "y": 9
+    },
+    "face": "right",
+    "until": {
+     "atDoor": true
+    },
+    "hint": "frost.hint.lever",
+    "hintPoint": {
+     "x": 16,
+     "y": 9
+    }
+   }
+  ]
+ }
+}

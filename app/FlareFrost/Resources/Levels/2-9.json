@@ -1,0 +1,300 @@
+{
+ "format": "flare-frost-level",
+ "version": 2,
+ "id": "2-9",
+ "world": 2,
+ "worldName": "Glacier Halls",
+ "name": "Chain Melt",
+ "parSeconds": 55,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  ".................#.#......",
+  ".................#.#......",
+  ".................#.#......",
+  ".................I.#......",
+  ".................I.#......",
+  ".................I........",
+  ".................I........",
+  ".................I........",
+  "#####............I...####.",
+  "#####............I...####.",
+  "#######WWWWW#III#I########",
+  "#######WWWWW#LLIII########"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 5,
+   "y": 9
+  },
+  "frost": {
+   "x": 3,
+   "y": 7
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 22,
+   "y": 6
+  },
+  "frost": {
+   "x": 18,
+   "y": 8
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 14,
+   "y": 11
+  },
+  {
+   "hero": "flare",
+   "x": 21,
+   "y": 7
+  },
+  {
+   "hero": "frost",
+   "x": 9,
+   "y": 11
+  },
+  {
+   "hero": "frost",
+   "x": 14,
+   "y": 9
+  }
+ ],
+ "objects": [
+  {
+   "id": "plate1",
+   "type": "pressurePlate",
+   "x": 18,
+   "y": 9,
+   "width": 1
+  },
+  {
+   "id": "gate1",
+   "type": "gate",
+   "x": 19,
+   "y": 5,
+   "height": 5,
+   "openWhen": [
+    "plate1"
+   ]
+  }
+ ],
+ "hints": [
+  "Frost freezes the lake for Flare. The ice bridge over the lava is Frost's only way across.",
+  "Careful: the ice wall is joined to the ice bridge under the floor. Melt it only when Frost is safely across.",
+  "Frost's door has a plate: standing there opens Flare's gate."
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl1",
+    "do": "waitAt",
+    "at": {
+     "x": 5,
+     "y": 9
+    },
+    "face": "right",
+    "until": {
+     "event": "waterFrozen"
+    },
+    "say": "flare.waitFreeze",
+    "hint": "flare.hint.playerFreeze",
+    "hintPoint": {
+     "x": 9,
+     "y": 10
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "waitAt",
+    "at": {
+     "x": 12,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fl1"
+     ]
+    },
+    "until": {
+     "playerNear": {
+      "x": 16,
+      "y": 9,
+      "r": 0
+     }
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "usePower",
+    "at": {
+     "x": 15,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fl2"
+     ]
+    },
+    "until": {
+     "event": "iceMelted"
+    },
+    "say": "flare.offerMelt",
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 17,
+     "y": 7
+    }
+   },
+   {
+    "id": "fl4",
+    "do": "collectGem",
+    "gem": 0,
+    "optional": true,
+    "when": {
+     "after": [
+      "fl3"
+     ]
+    },
+    "until": {
+     "gemCollected": 0
+    }
+   },
+   {
+    "id": "fl5",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fl3"
+     ],
+     "objectOn": "gate1"
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fl4w",
+    "do": "waitAt",
+    "at": {
+     "x": 16,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fl3"
+     ]
+    },
+    "until": {
+     "objectOn": "gate1"
+    },
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 18,
+     "y": 9
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr1",
+    "do": "collectGem",
+    "gem": 2,
+    "optional": true,
+    "until": {
+     "gemCollected": 2
+    }
+   },
+   {
+    "id": "fr2",
+    "do": "usePower",
+    "at": {
+     "x": 6,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "playerNear": {
+      "x": 5,
+      "y": 9,
+      "r": 1
+     }
+    },
+    "until": {
+     "playerPast": {
+      "x": 12
+     }
+    },
+    "say": "frost.offerFreeze",
+    "hint": "frost.hint.freeze",
+    "hintPoint": {
+     "x": 9,
+     "y": 10
+    }
+   },
+   {
+    "id": "fr4",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fr2"
+     ],
+     "playerNear": {
+      "x": 14,
+      "y": 11,
+      "r": 1
+     }
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fr4b",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fr2"
+     ],
+     "playerPast": {
+      "x": 17
+     }
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fr3",
+    "do": "waitAt",
+    "at": {
+     "x": 16,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fr2"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 17,
+     "y": 7
+    }
+   }
+  ]
+ }
+}

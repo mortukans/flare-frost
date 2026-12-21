@@ -1,0 +1,435 @@
+{
+ "format": "flare-frost-level",
+ "version": 2,
+ "id": "1-14",
+ "world": 1,
+ "worldName": "Ember Ruins",
+ "name": "Two Keys",
+ "parSeconds": 55,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  "....................#.....",
+  "....................#.....",
+  "....................#.....",
+  ".....I..............#.....",
+  "#####.....................",
+  "#####.....................",
+  "#####.....................",
+  "#####...............######",
+  "#####.............I.######",
+  "#####...............######",
+  "######LL#####WWWW#########",
+  "######LL#####WWWW#########"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 8,
+   "y": 9
+  },
+  "frost": {
+   "x": 12,
+   "y": 9
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 22,
+   "y": 5
+  },
+  "frost": {
+   "x": 24,
+   "y": 5
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 7,
+   "y": 9
+  },
+  {
+   "hero": "flare",
+   "x": 15,
+   "y": 9
+  },
+  {
+   "hero": "frost",
+   "x": 11,
+   "y": 8
+  },
+  {
+   "hero": "frost",
+   "x": 23,
+   "y": 6
+  }
+ ],
+ "objects": [
+  {
+   "id": "plate1",
+   "type": "pressurePlate",
+   "x": 10,
+   "y": 9,
+   "width": 1
+  },
+  {
+   "id": "lift1",
+   "type": "movingPlatform",
+   "width": 2,
+   "from": {
+    "x": 6,
+    "y": 10
+   },
+   "to": {
+    "x": 6,
+    "y": 4
+   },
+   "speed": 2.5,
+   "activeWhile": [
+    "plate1"
+   ]
+  },
+  {
+   "id": "blockB",
+   "type": "pushBlock",
+   "x": 5,
+   "y": 2
+  },
+  {
+   "id": "plateB",
+   "type": "pressurePlate",
+   "x": 5,
+   "y": 9,
+   "width": 1
+  },
+  {
+   "id": "blockA",
+   "type": "pushBlock",
+   "x": 18,
+   "y": 7
+  },
+  {
+   "id": "plateA",
+   "type": "pressurePlate",
+   "x": 18,
+   "y": 9,
+   "width": 1
+  },
+  {
+   "id": "gate1",
+   "type": "gate",
+   "x": 20,
+   "y": 4,
+   "height": 4,
+   "openWhen": [
+    "plateA",
+    "plateB"
+   ]
+  }
+ ],
+ "hints": [
+  "The gate needs both plates pressed, and the two blocks are the keys.",
+  "Flare rides the lift out of the lava while Frost holds the plate, and melts the high shelf. The first block drops onto its plate.",
+  "Frost freezes the pool, Flare crosses and melts the low shelf. Both blocks hold the gate open."
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl6",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "gateOpen"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fl5",
+    "do": "usePower",
+    "at": {
+     "x": 17,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "event": "waterFrozen"
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "say": "flare.offerMelt",
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 18,
+     "y": 8
+    }
+   },
+   {
+    "id": "fl4",
+    "do": "waitAt",
+    "at": {
+     "x": 12,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "keyB"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "say": "flare.waitFreeze",
+    "hint": "flare.hint.playerFreeze",
+    "hintPoint": {
+     "x": 15,
+     "y": 10
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "usePower",
+    "at": {
+     "x": 7,
+     "y": 3
+    },
+    "face": "left",
+    "when": {
+     "after": [
+      "liftTop"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "say": "flare.offerMelt",
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 5,
+     "y": 3
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "waitAt",
+    "when": {
+     "gemCollected": 0
+    },
+    "until": {
+     "gemCollected": 99
+    }
+   },
+   {
+    "id": "fl1",
+    "do": "waitAt",
+    "at": {
+     "x": 7,
+     "y": 9
+    },
+    "face": "left",
+    "until": {
+     "gemCollected": 99
+    },
+    "hint": "flare.hint.lift",
+    "hintPoint": {
+     "x": 10,
+     "y": 9
+    }
+   },
+   {
+    "id": "liftTop",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "objectAt": {
+      "id": "lift1",
+      "end": "to"
+     }
+    }
+   },
+   {
+    "id": "keyB",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "objectOn": "plateB"
+    }
+   },
+   {
+    "id": "gateOpen",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "objectOn": "gate1"
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr5",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "gateOpen"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fr4",
+    "do": "usePower",
+    "at": {
+     "x": 12,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "keyB",
+      "flareReady"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "say": "frost.offerFreeze",
+    "hint": "frost.hint.freeze",
+    "hintPoint": {
+     "x": 15,
+     "y": 10
+    }
+   },
+   {
+    "id": "fr3",
+    "do": "waitAt",
+    "at": {
+     "x": 11,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "keyB"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    }
+   },
+   {
+    "id": "fr2",
+    "do": "holdPlate",
+    "target": "plate1",
+    "at": {
+     "x": 10,
+     "y": 9
+    },
+    "when": {
+     "after": [
+      "flareAboard"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 10,
+     "y": 9
+    }
+   },
+   {
+    "id": "fr1",
+    "do": "collectGem",
+    "gem": 2,
+    "optional": true,
+    "until": {
+     "gemCollected": 2
+    }
+   },
+   {
+    "id": "fr0",
+    "do": "waitAt",
+    "at": {
+     "x": 11,
+     "y": 9
+    },
+    "face": "left",
+    "until": {
+     "gemCollected": 99
+    }
+   },
+   {
+    "id": "flareAboard",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "playerNear": {
+      "x": 7,
+      "y": 9,
+      "r": 0
+     }
+    }
+   },
+   {
+    "id": "keyB",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "objectOn": "plateB"
+    }
+   },
+   {
+    "id": "flareReady",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "playerNear": {
+      "x": 12,
+      "y": 9,
+      "r": 0
+     },
+     "objectOn": "plateB"
+    }
+   },
+   {
+    "id": "gateOpen",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "objectOn": "gate1"
+    }
+   }
+  ]
+ }
+}

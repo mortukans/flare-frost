@@ -10,13 +10,19 @@ final class GameWorldTests: XCTestCase {
         return try LevelLoader.decode(Data(contentsOf: url))
     }
 
+    /// Every level bundled with the app ("1-1" … "4-12").
+    private var allLevelIds: [String] {
+        let urls = Bundle(for: AppModel.self).urls(forResourcesWithExtension: "json", subdirectory: nil) ?? []
+        return urls.compactMap { try? LevelLoader.decode(Data(contentsOf: $0)) }.map(\.id).sorted { Catalog.order($0) < Catalog.order($1) }
+    }
+
     private func run(_ w: GameWorld, seconds: Double, _ inputs: [Hero: HeroInput] = [:]) {
         var t = 0.0
         while t < seconds { w.step(Physics.fixedStep, inputs: inputs); t += Physics.fixedStep }
     }
 
     func testAllBundledLevelsLoad() throws {
-        for id in ["1-1", "1-2", "1-3", "1-4", "1-5", "1-6", "1-7", "2-1", "2-2", "2-3", "2-4"] {
+        for id in allLevelIds {
             let l = try level(id)
             XCTAssertEqual(l.tiles.count, l.height, id)
             XCTAssertNotNil(l.spawn(for: .flare), id)
@@ -25,7 +31,7 @@ final class GameWorldTests: XCTestCase {
     }
 
     func testHeroesStandStillOnSpawnAndNobodyDiesInFirstThreeSeconds() throws {
-        for id in ["1-1", "1-2", "1-3", "1-4", "1-5", "1-6", "1-7", "2-1", "2-2", "2-3", "2-4"] {
+        for id in allLevelIds {
             let w = GameWorld(level: try level(id))
             let start = w.heroes[.flare]!.pos
             run(w, seconds: Physics.spawnSafeTime)
@@ -80,7 +86,7 @@ final class GameWorldTests: XCTestCase {
 
     /// Designer review round 1 (G1, G3, G8): nothing interactive under the controls, the HUD or the screen edge.
     func testNothingInteractiveUnderTheControls() throws {
-        for id in ["1-1", "1-2", "1-3", "1-4", "1-5", "1-6", "1-7", "2-1", "2-2", "2-3", "2-4"] {
+        for id in allLevelIds {
             let l = try level(id)
             func blocked(_ x: Int, _ y: Int) -> Bool {
                 (y >= l.height - 4 && x <= 4) || (y >= l.height - 4 && x >= l.width - 6) || y <= 1 || x == 0 || x == l.width - 1
@@ -117,7 +123,7 @@ final class GameWorldTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(g.powerSize, leftHanded && name == "iPhone SE" ? 50 : 56, "\(name): Power too small to tap")
                 XCTAssertTrue(CGRect(origin: .zero, size: screen).insetBy(dx: 15, dy: 0).contains(g.jumpRect), "\(name): Jump closer than 16 pt to the screen edge (R3-13)")
                 XCTAssertGreaterThanOrEqual(hypot(g.jump.x - g.power.x, g.jump.y - g.power.y), (g.jumpSize + g.powerSize) / 2, "\(name): buttons overlap")
-                for id in ["1-1", "1-2", "1-3", "1-4", "1-5", "1-6", "1-7", "2-1", "2-2", "2-3", "2-4"] {
+                for id in allLevelIds {
                     let l = try level(id)
                     var things: [(String, CGRect)] = []
                     for h in Hero.allCases {
@@ -141,7 +147,7 @@ final class GameWorldTests: XCTestCase {
                         XCTAssertFalse(hit, "\(name)\(leftHanded ? " left-handed" : ""): a control covers \(id) \(what)")
                     }
                 }
-                print("R2-1 \(name)\(leftHanded ? " (left-handed)" : ""): tile \(Int(frame.tile)) pt, Jump \(Int(g.jumpSize)) pt, Power \(Int(g.powerSize)) pt, 11 levels clear (hazards included)")
+                print("R2-1 \(name)\(leftHanded ? " (left-handed)" : ""): tile \(Int(frame.tile)) pt, Jump \(Int(g.jumpSize)) pt, Power \(Int(g.powerSize)) pt, \(allLevelIds.count) levels clear (hazards included)")
             }
         }
     }

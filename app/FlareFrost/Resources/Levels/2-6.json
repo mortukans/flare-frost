@@ -1,0 +1,309 @@
+{
+ "format": "flare-frost-level",
+ "version": 2,
+ "id": "2-6",
+ "world": 2,
+ "worldName": "Glacier Halls",
+ "name": "Sunken Stone",
+ "parSeconds": 45,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  "...........#.....#........",
+  "...........#.....#........",
+  "...........#.....#........",
+  "...........#.....#........",
+  ".................I........",
+  ".................I........",
+  ".................I........",
+  ".................I........",
+  ".................I........",
+  ".................I........",
+  "##########WWW#############",
+  "##########################"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 5,
+   "y": 9
+  },
+  "frost": {
+   "x": 7,
+   "y": 9
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 18,
+   "y": 8
+  },
+  "frost": {
+   "x": 19,
+   "y": 8
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 13,
+   "y": 8
+  },
+  {
+   "hero": "flare",
+   "x": 16,
+   "y": 8
+  },
+  {
+   "hero": "frost",
+   "x": 9,
+   "y": 8
+  },
+  {
+   "hero": "frost",
+   "x": 14,
+   "y": 8
+  }
+ ],
+ "objects": [
+  {
+   "id": "block1",
+   "type": "pushBlock",
+   "x": 9,
+   "y": 9
+  },
+  {
+   "id": "plate1",
+   "type": "pressurePlate",
+   "x": 10,
+   "y": 10,
+   "width": 1
+  },
+  {
+   "id": "gate1",
+   "type": "gate",
+   "x": 11,
+   "y": 4,
+   "height": 7,
+   "openWhen": [
+    "plate1"
+   ]
+  }
+ ],
+ "hints": [
+  "The plate lies at the bottom of the pool. Frost freezes the pool and pushes the block across until it hits the gate.",
+  "Flare's heat pulse melts the ice under the block: it sinks onto the plate and the gate opens.",
+  "The sunken block is a stepping stone for Flare. Melt the ice wall by the doors."
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl1",
+    "do": "waitAt",
+    "at": {
+     "x": 6,
+     "y": 9
+    },
+    "face": "right",
+    "until": {
+     "playerNear": {
+      "x": 9,
+      "y": 9,
+      "r": 0
+     }
+    },
+    "hint": "flare.hint.playerFreeze",
+    "hintPoint": {
+     "x": 10,
+     "y": 10
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "usePower",
+    "at": {
+     "x": 8,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fl1"
+     ]
+    },
+    "until": {
+     "objectOn": "plate1"
+    },
+    "say": "flare.offerMelt",
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 10,
+     "y": 10
+    }
+   },
+   {
+    "id": "fl2b",
+    "do": "collectGem",
+    "gem": 0,
+    "optional": true,
+    "when": {
+     "after": [
+      "fl2"
+     ]
+    },
+    "until": {
+     "gemCollected": 0
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "usePower",
+    "at": {
+     "x": 16,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fl2"
+     ]
+    },
+    "until": {
+     "event": "iceMelted"
+    },
+    "say": "flare.offerMelt",
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 17,
+     "y": 8
+    }
+   },
+   {
+    "id": "fl4",
+    "do": "collectGem",
+    "gem": 1,
+    "optional": true,
+    "when": {
+     "after": [
+      "fl3"
+     ]
+    },
+    "until": {
+     "gemCollected": 1
+    }
+   },
+   {
+    "id": "fl5",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fl3"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr2",
+    "do": "usePower",
+    "at": {
+     "x": 8,
+     "y": 9
+    },
+    "face": "right",
+    "until": {
+     "event": "waterFrozen"
+    },
+    "say": "frost.offerFreeze",
+    "hint": "frost.hint.freeze",
+    "hintPoint": {
+     "x": 10,
+     "y": 10
+    }
+   },
+   {
+    "id": "fr3",
+    "do": "pushBlock",
+    "target": "block1",
+    "face": "right",
+    "when": {
+     "after": [
+      "fr2"
+     ]
+    },
+    "until": {
+     "objectOn": "plate1"
+    },
+    "say": "frost.pushBlock",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 10,
+     "y": 10
+    }
+   },
+   {
+    "id": "fr4a",
+    "do": "collectGem",
+    "gem": 2,
+    "optional": true,
+    "when": {
+     "after": [
+      "fr3"
+     ]
+    },
+    "until": {
+     "gemCollected": 2
+    }
+   },
+   {
+    "id": "fr4",
+    "do": "collectGem",
+    "gem": 3,
+    "optional": true,
+    "when": {
+     "after": [
+      "fr3"
+     ]
+    },
+    "until": {
+     "gemCollected": 3
+    }
+   },
+   {
+    "id": "fr5",
+    "do": "waitAt",
+    "at": {
+     "x": 15,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fr3"
+     ]
+    },
+    "until": {
+     "playerPast": {
+      "x": 17
+     }
+    }
+   },
+   {
+    "id": "fr6",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fr5"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,326 @@
+{
+ "format": "flare-frost-level",
+ "version": 2,
+ "id": "1-8",
+ "world": 1,
+ "worldName": "Ember Ruins",
+ "name": "Lava Moat",
+ "parSeconds": 55,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  "#########...........######",
+  "#########...........######",
+  "#########...........######",
+  "#########...........######",
+  "#########LLLL##WWWW#######",
+  "#########LLLL##WWWW#######"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 5,
+   "y": 5
+  },
+  "frost": {
+   "x": 7,
+   "y": 5
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 19,
+   "y": 8
+  },
+  "frost": {
+   "x": 22,
+   "y": 4
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 11,
+   "y": 11
+  },
+  {
+   "hero": "flare",
+   "x": 16,
+   "y": 9
+  },
+  {
+   "hero": "frost",
+   "x": 6,
+   "y": 4
+  },
+  {
+   "hero": "frost",
+   "x": 13,
+   "y": 5
+  }
+ ],
+ "objects": [
+  {
+   "id": "lever1",
+   "type": "lever",
+   "x": 14,
+   "y": 9
+  },
+  {
+   "id": "ferry1",
+   "type": "movingPlatform",
+   "width": 2,
+   "from": {
+    "x": 9,
+    "y": 6
+   },
+   "to": {
+    "x": 18,
+    "y": 6
+   },
+   "speed": 2,
+   "activeWhile": [
+    "lever1"
+   ]
+  }
+ ],
+ "hints": [
+  "Frost steps onto the ferry. Flare drops into the lava and wades to the island.",
+  "Flare pulls the lever: the ferry carries Frost over. (Touch the lever again and the ferry comes back.)",
+  "From the far ledge Frost freezes the pool so Flare can walk to the door."
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl5",
+    "do": "goToDoor",
+    "when": {
+     "event": "waterFrozen"
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fl4",
+    "do": "waitAt",
+    "at": {
+     "x": 13,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "leverOn"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "say": "flare.waitFreeze",
+    "hint": "flare.hint.playerFreeze",
+    "hintPoint": {
+     "x": 16,
+     "y": 10
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "pullLever",
+    "target": "lever1",
+    "at": {
+     "x": 14,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "frostAboard"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "say": "flare.lever",
+    "hint": "flare.hint.lever",
+    "hintPoint": {
+     "x": 14,
+     "y": 9
+    }
+   },
+   {
+    "id": "fl1",
+    "do": "collectGem",
+    "gem": 0,
+    "optional": true,
+    "until": {
+     "gemCollected": 0
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "waitAt",
+    "at": {
+     "x": 13,
+     "y": 9
+    },
+    "face": "left",
+    "until": {
+     "gemCollected": 99
+    },
+    "hint": "flare.hint.lever",
+    "hintPoint": {
+     "x": 14,
+     "y": 9
+    }
+   },
+   {
+    "id": "frostAboard",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "playerNear": {
+      "x": 10,
+      "y": 5,
+      "r": 0
+     }
+    }
+   },
+   {
+    "id": "leverOn",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "objectOn": "lever1"
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr5",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "flareOver"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fr4",
+    "do": "usePower",
+    "at": {
+     "x": 20,
+     "y": 5
+    },
+    "face": "left",
+    "when": {
+     "after": [
+      "ferryOver"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "say": "frost.offerFreeze",
+    "hint": "frost.hint.freeze",
+    "hintPoint": {
+     "x": 16,
+     "y": 10
+    }
+   },
+   {
+    "id": "fr3",
+    "do": "waitAt",
+    "when": {
+     "after": [
+      "leverOn"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    }
+   },
+   {
+    "id": "fr1",
+    "do": "collectGem",
+    "gem": 2,
+    "optional": true,
+    "until": {
+     "gemCollected": 2
+    }
+   },
+   {
+    "id": "fr2",
+    "do": "waitAt",
+    "at": {
+     "x": 10,
+     "y": 5
+    },
+    "face": "right",
+    "until": {
+     "gemCollected": 99
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.lever",
+    "hintPoint": {
+     "x": 14,
+     "y": 9
+    }
+   },
+   {
+    "id": "leverOn",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "objectOn": "lever1"
+    }
+   },
+   {
+    "id": "ferryOver",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "objectAt": {
+      "id": "ferry1",
+      "end": "to"
+     }
+    }
+   },
+   {
+    "id": "flareOver",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "playerPast": {
+      "x": 19
+     }
+    }
+   }
+  ]
+ }
+}

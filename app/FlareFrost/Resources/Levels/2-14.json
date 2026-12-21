@@ -1,0 +1,339 @@
+{
+ "format": "flare-frost-level",
+ "version": 2,
+ "id": "2-14",
+ "world": 2,
+ "worldName": "Glacier Halls",
+ "name": "Glacier Climb",
+ "parSeconds": 70,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  "..#####WWWW#..............",
+  ".......#####.WWWW#........",
+  ".............#####........",
+  "..........................",
+  "####...............##.....",
+  "####...............##.....",
+  "#######WWWWW##LLL#########",
+  "#######WWWWW##LLL#########"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 5,
+   "y": 9
+  },
+  "frost": {
+   "x": 3,
+   "y": 7
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 3,
+   "y": 2
+  },
+  "frost": {
+   "x": 5,
+   "y": 2
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 12,
+   "y": 8
+  },
+  {
+   "hero": "flare",
+   "x": 17,
+   "y": 3
+  },
+  {
+   "hero": "frost",
+   "x": 13,
+   "y": 9
+  },
+  {
+   "hero": "frost",
+   "x": 15,
+   "y": 5
+  }
+ ],
+ "objects": [
+  {
+   "id": "plate1",
+   "type": "pressurePlate",
+   "x": 17,
+   "y": 9,
+   "width": 1
+  },
+  {
+   "id": "lift1",
+   "type": "movingPlatform",
+   "width": 3,
+   "from": {
+    "x": 14,
+    "y": 11
+   },
+   "to": {
+    "x": 14,
+    "y": 9
+   },
+   "speed": 2,
+   "activeWhile": [
+    "plate1"
+   ]
+  }
+ ],
+ "hints": [
+  "Frost freezes the lake for Flare. Flare wades through the lava and stands on the plate so the platform rises for Frost.",
+  "Frost climbs into the low basin and out onto the pillars above; from up there Frost freezes the basins for Flare.",
+  "Climb the frozen basins up to the doors."
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl1",
+    "do": "waitAt",
+    "at": {
+     "x": 5,
+     "y": 9
+    },
+    "face": "right",
+    "until": {
+     "event": "waterFrozen"
+    },
+    "say": "flare.waitFreeze",
+    "hint": "flare.hint.playerFreeze",
+    "hintPoint": {
+     "x": 9,
+     "y": 10
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "collectGem",
+    "gem": 0,
+    "optional": true,
+    "when": {
+     "after": [
+      "fl1"
+     ]
+    },
+    "until": {
+     "gemCollected": 0
+    }
+   },
+   {
+    "id": "fl5",
+    "do": "collectGem",
+    "gem": 1,
+    "optional": true,
+    "when": {
+     "after": [
+      "fl1"
+     ],
+     "playerNear": {
+      "x": 13,
+      "y": 4,
+      "r": 3
+     }
+    },
+    "until": {
+     "gemCollected": 1
+    }
+   },
+   {
+    "id": "fl4",
+    "do": "waitAt",
+    "at": {
+     "x": 17,
+     "y": 4
+    },
+    "face": "left",
+    "when": {
+     "after": [
+      "fl1"
+     ],
+     "playerNear": {
+      "x": 13,
+      "y": 4,
+      "r": 3
+     }
+    },
+    "until": {
+     "event": "waterFrozen"
+    },
+    "say": "flare.waitFreeze",
+    "hint": "flare.hint.playerFreeze",
+    "hintPoint": {
+     "x": 14,
+     "y": 6
+    }
+   },
+   {
+    "id": "fl6",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fl4"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "holdPlate",
+    "target": "plate1",
+    "at": {
+     "x": 17,
+     "y": 9
+    },
+    "when": {
+     "after": [
+      "fl1"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    },
+    "say": "flare.plateMine",
+    "hint": "flare.hint.lift",
+    "hintPoint": {
+     "x": 15,
+     "y": 9
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr2",
+    "do": "usePower",
+    "at": {
+     "x": 6,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "playerNear": {
+      "x": 5,
+      "y": 9,
+      "r": 1
+     }
+    },
+    "until": {
+     "playerPast": {
+      "x": 12
+     }
+    },
+    "say": "frost.offerFreeze",
+    "hint": "frost.hint.freeze",
+    "hintPoint": {
+     "x": 9,
+     "y": 10
+    }
+   },
+   {
+    "id": "fr3",
+    "do": "waitAt",
+    "at": {
+     "x": 13,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fr2"
+     ]
+    },
+    "until": {
+     "objectAt": {
+      "id": "lift1",
+      "end": "to"
+     }
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 17,
+     "y": 9
+    }
+   },
+   {
+    "id": "fr5",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fr3"
+     ],
+     "playerPast": {
+      "x": 8,
+      "dir": "left"
+     }
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fr4",
+    "do": "usePower",
+    "at": {
+     "x": 11,
+     "y": 3
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fr3"
+     ],
+     "playerNear": {
+      "x": 17,
+      "y": 4,
+      "r": 0
+     }
+    },
+    "until": {
+     "atDoor": true
+    },
+    "say": "frost.offerFreeze",
+    "hint": "frost.hint.freeze",
+    "hintPoint": {
+     "x": 14,
+     "y": 6
+    }
+   },
+   {
+    "id": "fr4w",
+    "do": "waitAt",
+    "at": {
+     "x": 11,
+     "y": 3
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fr3"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 11,
+     "y": 3
+    }
+   }
+  ]
+ }
+}

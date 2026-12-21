@@ -1,0 +1,269 @@
+{
+ "format": "flare-frost-level",
+ "version": 2,
+ "id": "3-2",
+ "world": 3,
+ "worldName": "Steam Works",
+ "name": "Take Turns",
+ "parSeconds": 45,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  ".........#######..........",
+  ".........#######..........",
+  "..........................",
+  "..........................",
+  "..........................",
+  "##########################",
+  "##########################"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 10,
+   "y": 9
+  },
+  "frost": {
+   "x": 13,
+   "y": 9
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 14,
+   "y": 3
+  },
+  "frost": {
+   "x": 10,
+   "y": 3
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 6,
+   "y": 8
+  },
+  {
+   "hero": "flare",
+   "x": 11,
+   "y": 4
+  },
+  {
+   "hero": "frost",
+   "x": 14,
+   "y": 8
+  },
+  {
+   "hero": "frost",
+   "x": 15,
+   "y": 3
+  }
+ ],
+ "objects": [
+  {
+   "id": "plateA",
+   "type": "pressurePlate",
+   "x": 12,
+   "y": 9,
+   "width": 1
+  },
+  {
+   "id": "fanA",
+   "type": "fan",
+   "x": 7,
+   "y": 9,
+   "width": 1,
+   "height": 6,
+   "activeWhile": [
+    "plateA"
+   ]
+  },
+  {
+   "id": "plateB",
+   "type": "pressurePlate",
+   "x": 12,
+   "y": 4,
+   "width": 1
+  },
+  {
+   "id": "fanB1",
+   "type": "fan",
+   "x": 16,
+   "y": 9,
+   "width": 1,
+   "height": 6,
+   "activeWhile": [
+    "plateB"
+   ]
+  },
+  {
+   "id": "fanB2",
+   "type": "fan",
+   "x": 17,
+   "y": 9,
+   "width": 1,
+   "height": 6,
+   "activeWhile": [
+    "plateB"
+   ]
+  }
+ ],
+ "hints": [
+  "Frost stands on the plate under the ledge. It switches on the left fan for Flare.",
+  "Flare rides up and stands on the top plate. That switches on the right fan for Frost."
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl1",
+    "do": "collectGem",
+    "gem": 0,
+    "optional": true,
+    "until": {
+     "gemCollected": 0
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "waitAt",
+    "at": {
+     "x": 6,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fl1"
+     ]
+    },
+    "until": {
+     "objectOn": "plateA"
+    },
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 12,
+     "y": 9
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "holdPlate",
+    "target": "plateB",
+    "at": {
+     "x": 12,
+     "y": 4
+    },
+    "when": {
+     "after": [
+      "fl2"
+     ]
+    },
+    "until": {
+     "playerNear": {
+      "x": 11,
+      "y": 4,
+      "r": 1
+     }
+    },
+    "say": "flare.plateMine",
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 12,
+     "y": 4
+    }
+   },
+   {
+    "id": "fl4",
+    "do": "collectGem",
+    "gem": 1,
+    "optional": true,
+    "when": {
+     "after": [
+      "fl3"
+     ]
+    },
+    "until": {
+     "gemCollected": 1
+    }
+   },
+   {
+    "id": "fl5",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fl3"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr1",
+    "do": "collectGem",
+    "gem": 2,
+    "optional": true,
+    "until": {
+     "gemCollected": 2
+    }
+   },
+   {
+    "id": "fr2",
+    "do": "holdPlate",
+    "target": "plateA",
+    "at": {
+     "x": 12,
+     "y": 9
+    },
+    "when": {
+     "after": [
+      "fr1"
+     ]
+    },
+    "until": {
+     "objectOn": "plateB"
+    },
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 12,
+     "y": 9
+    }
+   },
+   {
+    "id": "fr3",
+    "do": "collectGem",
+    "gem": 3,
+    "optional": true,
+    "when": {
+     "after": [
+      "fr2"
+     ]
+    },
+    "until": {
+     "gemCollected": 3
+    }
+   },
+   {
+    "id": "fr4",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fr2"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   }
+  ]
+ }
+}

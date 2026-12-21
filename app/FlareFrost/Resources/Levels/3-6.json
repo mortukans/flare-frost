@@ -1,0 +1,255 @@
+{
+ "format": "flare-frost-level",
+ "version": 2,
+ "id": "3-6",
+ "world": 3,
+ "worldName": "Steam Works",
+ "name": "Under Pressure",
+ "parSeconds": 50,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  ".............#######......",
+  ".............#######......",
+  ".............#######......",
+  ".............#######......",
+  "..........................",
+  "..........................",
+  "##########LL#LLL##########",
+  "##########LL#LLL##########"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 7,
+   "y": 9
+  },
+  "frost": {
+   "x": 5,
+   "y": 9
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 19,
+   "y": 8
+  },
+  "frost": {
+   "x": 19,
+   "y": 2
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 11,
+   "y": 11
+  },
+  {
+   "hero": "flare",
+   "x": 18,
+   "y": 9
+  },
+  {
+   "hero": "frost",
+   "x": 8,
+   "y": 8
+  },
+  {
+   "hero": "frost",
+   "x": 15,
+   "y": 3
+  }
+ ],
+ "objects": [
+  {
+   "id": "plate1",
+   "type": "pressurePlate",
+   "x": 14,
+   "y": 11,
+   "width": 1
+  },
+  {
+   "id": "fan1",
+   "type": "fan",
+   "x": 12,
+   "y": 9,
+   "width": 1,
+   "height": 7,
+   "activeWhile": [
+    "plate1"
+   ]
+  },
+  {
+   "id": "lever1",
+   "type": "lever",
+   "x": 17,
+   "y": 3
+  },
+  {
+   "id": "gate1",
+   "type": "gate",
+   "x": 17,
+   "y": 8,
+   "height": 2,
+   "openWhen": [
+    "lever1"
+   ]
+  }
+ ],
+ "hints": [
+  "Frost jumps onto the pillar first. The plate at the bottom of the lava runs its fan, and only Flare can stand there.",
+  "Frost rides the fan over the lava and pulls the lever on top. It opens the gate to Flare's door."
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl4",
+    "do": "goToDoor",
+    "when": {
+     "objectOn": "lever1"
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fl5",
+    "do": "collectGem",
+    "gem": 1,
+    "optional": true,
+    "when": {
+     "objectOn": "lever1"
+    },
+    "until": {
+     "gemCollected": 1
+    }
+   },
+   {
+    "id": "fl1",
+    "do": "collectGem",
+    "gem": 0,
+    "optional": true,
+    "until": {
+     "gemCollected": 0
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "waitAt",
+    "at": {
+     "x": 13,
+     "y": 11
+    },
+    "face": "right",
+    "until": {
+     "playerNear": {
+      "x": 12,
+      "y": 9,
+      "r": 0
+     }
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "holdPlate",
+    "target": "plate1",
+    "at": {
+     "x": 14,
+     "y": 11
+    },
+    "when": {
+     "after": [
+      "fl2"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    },
+    "say": "flare.plateMine",
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 14,
+     "y": 11
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr4",
+    "do": "goToDoor",
+    "when": {
+     "objectOn": "lever1"
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fr3",
+    "do": "pullLever",
+    "target": "lever1",
+    "at": {
+     "x": 17,
+     "y": 3
+    },
+    "face": "right",
+    "when": {
+     "objectOn": "plate1"
+    },
+    "until": {
+     "atDoor": true
+    },
+    "say": "frost.lever",
+    "hint": "frost.hint.lever",
+    "hintPoint": {
+     "x": 17,
+     "y": 3
+    }
+   },
+   {
+    "id": "fr5",
+    "do": "collectGem",
+    "gem": 3,
+    "optional": true,
+    "when": {
+     "objectOn": "plate1"
+    },
+    "until": {
+     "gemCollected": 3
+    }
+   },
+   {
+    "id": "fr1",
+    "do": "collectGem",
+    "gem": 2,
+    "optional": true,
+    "until": {
+     "gemCollected": 2
+    }
+   },
+   {
+    "id": "fr2",
+    "do": "waitAt",
+    "at": {
+     "x": 12,
+     "y": 9
+    },
+    "face": "right",
+    "until": {
+     "atDoor": true
+    },
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 14,
+     "y": 11
+    }
+   }
+  ]
+ }
+}

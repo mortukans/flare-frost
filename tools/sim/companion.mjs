@@ -32,9 +32,10 @@ export function navSnapshot(w, hero) {
   for (const l of w.levers) if (l.on) avoid.add(w.key(w.col(midX(l.rect)), w.row(l.rect.y + l.rect.h / 2)));
   const grid = w.tiles.map((r) => r.slice());
   let sig = `${[...ice].sort((a, b) => a - b)}|${w.gates.map((g) => g.amount < 0.9)}|${w.melted.size}|${[...avoid].sort((a, b) => a - b)}|`;
-  sig += w.platforms.map((p) => `${Math.trunc(p.origin.x / 8)},${Math.trunc(p.origin.y / 8)}`).join(';');
+  // A moving lift is planned for once it stops (the buddy rides it meanwhile).
+  sig += w.platforms.map((p) => (p.delta.dx !== 0 || p.delta.dy !== 0 ? 'm' : `${Math.trunc(p.origin.x / 2)},${Math.trunc(p.origin.y / 2)}`)).join(';');
   sig += '|' + w.blocks.map((b) => `${Math.trunc(b.origin.x / 16)},${Math.trunc(b.origin.y / 16)}`).join(';');
-  sig += '|' + fans.length;
+  sig += '|' + w.fans.map((f) => (w.fanOn(f) ? 1 : 0)).join('');
   return new Snap({ hero, cols: w.cols, rows: w.rows, ts: w.ts, tiles: grid, solidIce: ice, objectSolids: solids, fans, avoid, signature: sig });
 }
 
@@ -78,7 +79,6 @@ export class Nav {
   static holds = [0.05, 0.14, 0.26, 1.0];
   constructor(snap) {
     this.snap = snap; this.nodes = new Set(); this.edges = new Map();
-    this.delays = snap.fans.length ? [0, 0.22, 0.6, 1.0, 1.5] : [0, 0.22];
     this.build();
   }
   build() {
@@ -95,7 +95,11 @@ export class Nav {
         const land = this.simulate(c, r, c + dc, false, 0, 0);
         if (land != null && !reached.has(land)) { reached.add(land); out.push({ kind: 'air', from: k, to: land, jump: false, hold: 0, moveDelay: 0, cost: this.cost(k, land) + 0.5 }); }
       }
-      for (let dc = -5; dc <= 5; dc++) for (const delay of this.delays) {
+      // Long waits (ride an updraft up first) only from tiles near a fan.
+      const x = (c + 0.5) * s.ts;
+      const nearFan = s.fans.some((f) => x > f.x - 3 * s.ts && x < f.x + f.w + 3 * s.ts);
+      const delays = nearFan ? [0, 0.22, 0.6, 1.0, 1.5] : [0, 0.22];
+      for (let dc = -5; dc <= 5; dc++) for (const delay of delays) {
         if (delay > 0 && dc === 0) continue;
         for (const hold of Nav.holds) {
           const land = this.simulate(c, r, c + dc, true, hold, delay);
@@ -119,8 +123,8 @@ export class Nav {
     let onGround = true, cut = jump;
     const targetX = (tc + 0.5) * s.ts, dt = Physics.fixedStep;
     if (jump) { v.dy = Physics.jumpVelocity; onGround = false; }
-    let t = 0, left = false, settled = 0, blocked = 0;
-    const horizon = s.fans.length ? 3.2 : 2.4;
+    let t = 0, left = false, settled = 0, blocked = 0, airFrames = jump ? 2 : 0;
+    const horizon = delay > 0.22 ? 3.2 : 2.4;
     while (t < horizon) {
       const body = s.heroRect(p);
       const liquid = s.safeLiquid(s.col(midX(body)), s.row(body.y + body.h / 2));
@@ -131,7 +135,7 @@ export class Nav {
       if (cut && t >= hold && v.dy > 0) { v.dy *= Physics.jumpCutMultiplier; cut = false; }
       if (v.dy <= 0) cut = false;
       v.dy = Math.max(-Physics.maxFallSpeed, v.dy - Physics.gravity * (liquid ? 0.8 : 1) * dt);
-      if (!onGround && s.inFan(body)) { v.dy = Math.min(Fan.maxRise, v.dy + Fan.lift * dt); cut = false; }
+      if (!onGround && airFrames >= 2 && s.inFan(body)) { v.dy = Math.min(Fan.maxRise, v.dy + Fan.lift * dt); cut = false; }
       let nb = off(body, v.dx * dt, 0);
       if (s.solid(inset(nb, 0, 0.5))) { nb = body; v.dx = 0; }
       let vb = off(nb, 0, v.dy * dt);
@@ -146,7 +150,7 @@ export class Nav {
       }
       p = { x: midX(vb), y: vb.y };
       if (s.touchesLethal(off(inset(vb, -3, 0), 0, -3)) || p.y < 0) return null;
-      if (!onGround) left = true;
+      if (!onGround) { left = true; airFrames++; } else airFrames = 0;
       t += dt;
       if (onGround && Math.abs(v.dx) < 1 && steer(p.x, targetX, t, delay) !== 0) {
         blocked += dt;
@@ -204,8 +208,10 @@ export class Brain {
     this.dirSince = { dir: 0, time: 0 }; this.playerIdleSince = 0; this.lastPlayerTile = { x: -1, y: -1 };
     this.nav = null; this.navSignature = ''; this.lastNavCheck = -1;
     this.move = null; this.moveAirborne = false; this.banned = new Set(); this.deathNotes = []; this.log = [];
-    this.rng = new RNG(seed); this.mode = 'idle'; this.trail = []; this.lastTrail = -1; this.teleports = 0; this.navBuilds = 0;
+    this.rng = new RNG(seed); this.arrived = new Set(); this.lastLiftMove = -1; this.navBuiltAt = 0; this.hopping = null; this.flying = false; this.mode = 'idle'; this.trail = []; this.lastTrail = -1; this.teleports = 0; this.navBuilds = 0;
   }
+  // A jump or fall in progress is finished even when the job changes (a ride up an updraft, a hop over lava).
+  clearMove() { if (!this.flying) this.move = null; }
   currentJobId() { return this.state.k === 'job' || this.state.k === 'hint' ? this.state.id : null; }
   note(e, time) {
     const add = (name) => this.events.push({ name, time });
@@ -222,14 +228,24 @@ export class Brain {
     const t = w.time, me = w.heroes[this.buddy], pb = w.heroes[this.player];
     if (!me.alive || !pb) return {};
     const pTile = w.heroTile(this.player);
+    if (w.platforms.some((p) => p.delta.dx !== 0 || p.delta.dy !== 0)) this.lastLiftMove = t;
     this.refreshNav(w, t);
     this.trackPlayer(pb, pTile, t);
+    this.flying = false;
+    if (this.move && this.move.m.kind === 'air') {
+      if (!me.onGround) this.moveAirborne = true;
+      const landed = me.onGround && this.moveAirborne && t - this.move.start > 0.1;
+      if (!landed && t - this.move.start < 3.4) this.flying = true; else this.move = null;
+    }
     this.markDone(w, pTile, t);
+    if (this.flying) { this.chooseJob(w, pTile, t); return this.drive(this.move.m, this.move.start, me, t); }
     const cu = this.catchUpIfNeeded(w, me, pTile, t); if (cu) return cu;
     if (t - this.lastTrail >= 0.25) { this.lastTrail = t; this.trail.push(`${t.toFixed(2)} (${me.pos.x.toFixed(0)},${me.pos.y.toFixed(0)}) ${this.mode}`); if (this.trail.length > 10) this.trail.shift(); }
     const esc = this.escapeThinIce(w, me, t); if (esc) return esc;
     this.chooseJob(w, pTile, t);
     this.checkStuck(t);
+    // Between jobs (the short reaction pause): stand still rather than wander off following.
+    if (this.state.k === 'follow' && this.pendingJob) { this.noPathSince = null; return {}; }
     const st = this.state;
     if (st.k === 'job') { const job = this.jobs.find((j) => j.id === st.id); if (job) return this.perform(job, w, me, t); this.state = { k: 'follow' }; }
     else if (st.k === 'hint') {
@@ -248,7 +264,7 @@ export class Brain {
     const snap = navSnapshot(w, this.buddy);
     if (snap.signature === this.navSignature) return;
     this.navSignature = snap.signature;
-    this.nav = new Nav(snap); this.navBuilds++;
+    this.nav = new Nav(snap); this.navBuilds++; this.navBuiltAt = t;
   }
   trackPlayer(pb, tile, t) {
     const dir = pb.vel.dx > 20 ? 1 : pb.vel.dx < -20 ? -1 : 0;
@@ -259,13 +275,13 @@ export class Brain {
     for (const job of this.jobs) {
       if (this.done.has(job.id)) continue;
       const started = this.startedAt.get(job.id);
-      if (job.until.event != null && started == null) continue;
+      if ((job.until.event != null || job.do === 'goToDoor') && started == null) continue;
       if (this.evaluate(job.until, w, p, started ?? 0, t)) {
         this.done.add(job.id); this.progress(t);
-        if (this.currentJobId() === job.id) { this.state = { k: 'follow' }; this.move = null; }
+        if (this.currentJobId() === job.id) { this.state = { k: 'follow' }; this.clearMove(); }
       }
     }
-    if (this.state.k !== 'door' && this.jobs.some((j) => j.do === 'goToDoor' && this.done.has(j.id))) { this.state = { k: 'door' }; this.move = null; }
+    if (this.state.k !== 'door' && this.jobs.some((j) => j.do === 'goToDoor' && this.done.has(j.id))) { this.state = { k: 'door' }; this.clearMove(); }
   }
   chooseJob(w, p, t) {
     if (this.state.k === 'hint' || this.state.k === 'door') return;
@@ -281,16 +297,19 @@ export class Brain {
     }
     this.startedAt.set(job.id, t);
     this.state = { k: 'job', id: job.id };
-    this.move = null;
+    this.clearMove();
     this.log.push(job.id);
   }
   perform(job, w, me, t) {
-    if (job.optional && t - (this.startedAt.get(job.id) ?? t) > 6) { this.done.add(job.id); this.state = { k: 'follow' }; this.move = null; return {}; }
+    if (job.optional && t - (this.startedAt.get(job.id) ?? t) > 6) { this.done.add(job.id); this.state = { k: 'follow' }; this.clearMove(); return {}; }
     let spot = job.at;
     if (job.do === 'collectGem') spot = this.gemSpot(job, w);
     if (job.do === 'goToDoor') { const d = w.level.doors[this.buddy]; if (d) spot = { x: d.x, y: d.y + 1 }; }
     if (job.do === 'holdPlate' && !spot) { const o = w.level.objects.find((q) => q.id === job.target); if (o) spot = { x: o.x, y: o.y }; }
-    if (spot) { const i = this.go(spot, w, me, t); if (i) return i; }
+    if (job.do === 'collectGem' && !me.onGround && this.hopping === job.id) return { jumpHeld: true };
+    // Pushing and pulling move the buddy off its spot: once there, keep leaning in.
+    const leaning = (job.do === 'pushBlock' || job.do === 'pullLever') && this.arrived.has(job.id);
+    if (spot && !leaning) { const i = this.go(spot, w, me, t); if (i) return i; this.arrived.add(job.id); }
     const face = job.face === 'left' ? -0.05 : job.face === 'right' ? 0.05 : 0;
     switch (job.do) {
       case 'usePower': {
@@ -300,7 +319,7 @@ export class Brain {
       }
       case 'pullLever': if (job.target && w.isActive(job.target)) return {}; return { moveX: job.face === 'left' ? -1 : 1 };
       case 'pushBlock': return { moveX: job.face === 'left' ? -1 : 1 };
-      case 'collectGem': if (me.onGround && job.gem != null && job.gem < w.gems.length && !w.gems[job.gem].collected) return { jumpPressed: true, jumpHeld: true }; return {};
+      case 'collectGem': if (me.onGround && job.gem != null && job.gem < w.gems.length && !w.gems[job.gem].collected) { this.hopping = job.id; return { jumpPressed: true, jumpHeld: true }; } return {};
       default: return { moveX: face };
     }
   }
@@ -333,6 +352,8 @@ export class Brain {
       this.move = null;
     }
     if (!me.onGround) return {};
+    // On a lift that is moving: ride it; the map is rebuilt when it stops.
+    if (this.onMovingLift(w, me)) { this.mode = 'riding'; this.noPathSince = null; return {}; }
     const here = s.key(s.col(me.pos.x), s.row(me.pos.y + 1));
     if (goal == null) { this.noPath(t); return {}; }
     if (here === goal) {
@@ -345,6 +366,8 @@ export class Brain {
     if (!path || !path.length) {
       this.noPath(t);
       if (nav.nodes.has(here)) { this.mode = 'nopath-wait'; return {}; }
+      // On a lift that stopped after the map was made: it is rebuilt within a moment, so wait rather than walk off.
+      if (this.lastLiftMove >= this.navBuiltAt && this.onLift(w, me, false)) { this.mode = 'lift-wait'; return {}; }
       this.mode = 'offgraph';
       const gx = s.standPoint(goal % s.cols, Math.floor(goal / s.cols)).x;
       const dir = gx > me.pos.x ? 1 : -1;
@@ -366,6 +389,11 @@ export class Brain {
     if (Math.abs(cx - me.pos.x) > 3 || Math.abs(me.vel.dx) > 25) return { moveX: Math.abs(cx - me.pos.x) > 3 ? Math.max(-1, Math.min(1, (cx - me.pos.x) / 20)) : 0 };
     this.move = { m: first, start: t }; this.moveAirborne = false;
     return this.drive(first, t, me, t);
+  }
+  onMovingLift(w, me) { return this.onLift(w, me, true); }
+  onLift(w, me, moving) {
+    const r = me.rect;
+    return w.platforms.some((p) => (!moving || p.delta.dx !== 0 || p.delta.dy !== 0) && Math.abs(r.y - (p.origin.y + p.size.h)) < 2 && r.x + r.w > p.origin.x + 1 && r.x < p.origin.x + p.size.w - 1);
   }
   drive(m, start, me, t) {
     const s = this.nav.snap, tx = s.standPoint(m.to % s.cols, Math.floor(m.to / s.cols)).x, e = t - start;
@@ -397,7 +425,7 @@ export class Brain {
   }
   catchUpIfNeeded(w, me, pTile, t) {
     const my = w.heroTile(this.buddy);
-    const far = this.state.k === 'follow' && Math.abs(pTile.x - my.x) + Math.abs(pTile.y - my.y) > Tuning.catchUpDistanceTiles;
+    const far = this.state.k === 'follow' && !this.pendingJob && Math.abs(pTile.x - my.x) + Math.abs(pTile.y - my.y) > Tuning.catchUpDistanceTiles;
     const stuck = this.noPathSince != null && t - this.noPathSince > Tuning.noPathSeconds;
     if (!(far || stuck)) return null;
     const target = this.teleportTile(w, pTile); if (!target) return null;
@@ -440,7 +468,7 @@ export class Brain {
     this.nudges++; this.hintSince = t; this.lastProgress = t; this.deaths = [];
     this.state = { k: 'hint', id: job.id };
     if (!this.startedAt.has(job.id)) this.startedAt.set(job.id, t);
-    this.move = null;
+    this.clearMove();
   }
   evaluate(c, w, p, since, t) {
     if (!c) return true;

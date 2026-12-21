@@ -17,8 +17,8 @@ struct WorldInfo: Identifiable, Hashable {
     static let all: [WorldInfo] = [
         WorldInfo(number: 1, name: "Ember Ruins", teaches: "Hazards, plates, levers and gems", short: "basics", warm: Color(hex: "#3A1708"), accent: FFColor.ember, isPro: false),
         WorldInfo(number: 2, name: "Glacier Halls", teaches: "Freeze bridges and melting walls", short: "freeze & melt", warm: Color(hex: "#0C2A4A"), accent: FFColor.glacier, isPro: false),
-        WorldInfo(number: 3, name: "Steam Works", teaches: "Steam lifts, pipes and fans", short: "steam & fans", warm: Color(hex: "#2E2416"), accent: Color(hex: "#D9A066"), isPro: false),
-        WorldInfo(number: 4, name: "Neon Depths", teaches: "Darkness, light beams and mirrors", short: "light & mirrors", warm: Color(hex: "#1B1236"), accent: FFColor.voidOoze, isPro: false),
+        WorldInfo(number: 3, name: "Steam Works", teaches: "Updraft fans, switched by plates and levers", short: "fans & updrafts", warm: Color(hex: "#2E2416"), accent: Color(hex: "#D9A066"), isPro: false),
+        WorldInfo(number: 4, name: "Neon Depths", teaches: "Ooze pits, fire and ice gates, everything at once", short: "ooze & mastery", warm: Color(hex: "#1B1236"), accent: FFColor.voidOoze, isPro: false),
         WorldInfo(number: 5, name: "Storm Peaks", teaches: "Wind and falling platforms", short: "wind & storms", warm: Color(hex: "#151B2E"), accent: FFColor.gold, isPro: true),
     ]
 

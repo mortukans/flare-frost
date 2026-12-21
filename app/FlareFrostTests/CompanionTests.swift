@@ -10,6 +10,11 @@ final class CompanionTests: XCTestCase {
         return try LevelLoader.decode(Data(contentsOf: url))
     }
 
+    private var allLevelIds: [String] {
+        let urls = Bundle(for: AppModel.self).urls(forResourcesWithExtension: "json", subdirectory: nil) ?? []
+        return urls.compactMap { try? LevelLoader.decode(Data(contentsOf: $0)) }.map(\.id).sorted { Catalog.order($0) < Catalog.order($1) }
+    }
+
     private func brain(_ w: GameWorld, buddy: Hero, seed: UInt64 = 1) -> CompanionBrain {
         let b = CompanionBrain(buddy: buddy, script: w.level.companion, lines: LineBook())
         b.synchronousNav = true
@@ -45,7 +50,7 @@ final class CompanionTests: XCTestCase {
     }
 
     func testCompanionScriptsParseAndReferToRealObjects() throws {
-        for id in ["1-1", "1-3", "2-4"] {
+        for id in allLevelIds {
             let l = try level(id)
             let script = try XCTUnwrap(l.companion, "\(id): no companion block")
             let w = GameWorld(level: l)
@@ -54,18 +59,18 @@ final class CompanionTests: XCTestCase {
                 let jobs = script.jobs(for: hero)
                 XCTAssertFalse(jobs.isEmpty, "\(id): no script for \(hero)")
                 XCTAssertTrue(jobs.contains { $0.do == .goToDoor }, "\(id) \(hero): no goToDoor")
-                let snap = w.navSnapshot(for: hero)
                 for j in jobs {
                     if let t = j.target { XCTAssertTrue(objects.contains(t), "\(id) \(j.id): unknown target \(t)") }
                     if let g = j.gem { XCTAssertLessThan(g, l.gems.count, "\(id) \(j.id)") }
-                    if let at = j.at { XCTAssertTrue(snap.standable(at.x, at.y), "\(id) \(hero) \(j.id): at \(at.x),\(at.y) is not standable") }
+                    // A spot may only become standable later (a lift, ice), so only rule out solid stone.
+                    if let at = j.at { XCTAssertNotEqual(w.tile(at.x, at.y), .stone, "\(id) \(hero) \(j.id): at \(at.x),\(at.y) is inside stone") }
                 }
             }
         }
     }
 
     func testNavGraphHasNoLethalNodesAndFindsKeyPaths() throws {
-        for id in ["1-1", "1-3", "2-4"] {
+        for id in allLevelIds {
             let w = GameWorld(level: try level(id))
             for hero in Hero.allCases {
                 let nav = CompanionNav(snapshot: w.navSnapshot(for: hero))
@@ -102,6 +107,61 @@ final class CompanionTests: XCTestCase {
         XCTAssertTrue(w.isActive("lever1"), "1-3: Flare did not pull the lever (jobs: \(log))")
     }
 
+    /// Golden runs (companion phase 4): every level, both heroes run by their own buddy scripts at once, must finish
+    /// with no death and no teleport. tools/sim/run.mjs does the same on a PC (same seeds).
+    func testEveryLevelSolvesWithBothHeroesOnScripts() throws {
+        let urls = Bundle(for: AppModel.self).urls(forResourcesWithExtension: "json", subdirectory: nil) ?? []
+        let levels = urls.compactMap { try? LevelLoader.decode(Data(contentsOf: $0)) }.sorted { Catalog.order($0.id) < Catalog.order($1.id) }
+        XCTAssertGreaterThanOrEqual(levels.count, 50, "levels bundled: \(levels.map(\.id))")
+        var failures: [String] = []
+        var times: [String] = []
+        for l in levels {
+            guard l.companion != nil else { failures.append("\(l.id): no companion scripts"); continue }
+            // One seed here (Debug builds are slow); tools/sim/run.mjs checks several on a PC and in CI.
+            for seed in UInt64(1)...1 {
+                let r = duoRun(l, seed: seed)
+                if let problem = r.problem { failures.append("\(l.id) seed \(seed): \(problem)") }
+                if seed == 1 { times.append(String(format: "%@ %.1fs", l.id, r.time)) }
+            }
+        }
+        print("Golden runs: " + times.joined(separator: ", "))
+        XCTAssertTrue(failures.isEmpty, failures.joined(separator: "\n"))
+    }
+
+    private func duoRun(_ level: Level, seed: UInt64) -> (problem: String?, time: Double) {
+        let w = GameWorld(level: level)
+        var teleports: [String] = []
+        let brains: [CompanionBrain] = Hero.allCases.enumerated().map { i, hero in
+            let b = CompanionBrain(buddy: hero, script: level.companion, lines: LineBook())
+            b.synchronousNav = true
+            b.rng = CompanionRNG(seed: seed &* 7 &+ UInt64(i))
+            b.levelStarted(time: 0)
+            b.onTeleport = { from, to in teleports.append("\(hero) teleported at t=\(String(format: "%.2f", w.time)) (\(Int(from.x)),\(Int(from.y)))->(\(Int(to.x)),\(Int(to.y)))") }
+            return b
+        }
+        let limit = max(90, Double(level.parSeconds) * 3)
+        while w.time < limit && !w.completed {
+            var inputs: [Hero: HeroInput] = [:]
+            for b in brains { inputs[b.buddy] = b.tick(world: w) }
+            w.step(Physics.fixedStep, inputs: inputs)
+            for e in w.events {
+                for b in brains { b.note(e, time: w.time) }
+                if case .died(let h) = e, let b = brains.first(where: { $0.buddy == h }) { b.revive(w, w.time) }
+            }
+        }
+        let deaths = brains.flatMap { b in b.deathNotes.map { note in "\(b.buddy) died: \(note.prefix(400))" } }
+        var problems = deaths + teleports.filter { !$0.isEmpty }
+        if !w.completed {
+            let jobs = brains.map { b in "\(b.buddy): \(b.log)" }
+            let states = brains.map { b -> String in
+                let tile = w.heroTile(b.buddy).map { p in "\(p.x),\(p.y)" } ?? "?"
+                return "\(b.buddy) \(b.state) at \(tile)"
+            }
+            problems.append("not finished after \(Int(limit)) s; jobs \(jobs), states \(states)")
+        }
+        return (problems.isEmpty ? nil : problems.prefix(4).joined(separator: " | "), w.time)
+    }
+
     func testFlareBuddyCrossesIceAndMeltsTheWallIn1_1() throws {
         // Several seeds: the reaction delay is random in the app, and one lucky run proves little.
         for seed in UInt64(1)...6 {
@@ -117,30 +177,13 @@ final class CompanionTests: XCTestCase {
         }
     }
 
-    func testFrostBuddyFreezesFromTheWallIn2_4() throws {
-        let w = GameWorld(level: try level("2-4"))
-        let b = brain(w, buddy: .frost)
-        let log = play(w, b, seconds: 10) { w.isFrozen(11, 10) }
-        XCTAssertTrue(w.isFrozen(11, 10), "2-4: Frost did not freeze the water (jobs: \(log))")
-    }
-
-    func testFlareBuddyHoldsThePlateIn2_4() throws {
-        let w = GameWorld(level: try level("2-4"))
-        let b = brain(w, buddy: .flare)
-        // Flare waits by the water; the player (Frost) freezes it from the wall and walks on to the lava.
-        play(w, b, seconds: 1)
-        place(w, .frost, 8, 7)
-        _ = w.usePower(.frost)
-        b.note(.power(.frost, hit: true), time: w.time)
-        place(w, .frost, 15, 9)
-        let log = play(w, b, seconds: 15) { w.isActive("plate1") }
-        XCTAssertTrue(w.isActive("plate1"), "2-4: Flare did not hold the plate (jobs: \(log))")
-    }
-
     func testBuddyTeleportsBackWhenLeftFarBehind() throws {
         let w = GameWorld(level: try level("2-4"))
-        let b = brain(w, buddy: .frost)
-        // Freeze done, then the player runs far ahead onto the right side.
+        // No script: the buddy only follows, so this does not depend on the level's jobs.
+        let b = CompanionBrain(buddy: .frost, script: nil, lines: LineBook())
+        b.synchronousNav = true
+        b.levelStarted(time: 0)
+        // The player runs far ahead onto the right side.
         place(w, .flare, 22, 9)
         play(w, b, seconds: 6)
         let p = w.heroTile(.flare)!, me = w.heroTile(.frost)!

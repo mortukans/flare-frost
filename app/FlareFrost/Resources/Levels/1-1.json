@@ -5,7 +5,7 @@
  "world": 1,
  "worldName": "Ember Ruins",
  "name": "First Steps",
- "parSeconds": 60,
+ "parSeconds": 45,
  "tileSize": 32,
  "width": 26,
  "height": 12,
@@ -47,12 +47,12 @@
   {
    "hero": "frost",
    "x": 10,
-   "y": 8
+   "y": 9
   },
   {
    "hero": "flare",
    "x": 13,
-   "y": 7
+   "y": 8
   }
  ],
  "objects": [],
@@ -65,28 +65,13 @@
   "version": 1,
   "flare": [
    {
-    "id": "fl1",
-    "do": "waitAt",
-    "at": {
-     "x": 7,
-     "y": 9
-    },
-    "face": "right",
+    "id": "fl4",
+    "do": "goToDoor",
     "when": {
-     "playerNear": {
-      "x": 7,
-      "y": 9,
-      "r": 3
-     }
+     "event": "iceMelted"
     },
     "until": {
-     "event": "waterFrozen"
-    },
-    "say": "flare.waitFreeze",
-    "hint": "flare.hint.playerFreeze",
-    "hintPoint": {
-     "x": 10,
-     "y": 10
+     "atDoor": true
     }
    },
    {
@@ -95,9 +80,7 @@
     "gem": 1,
     "optional": true,
     "when": {
-     "after": [
-      "fl1"
-     ]
+     "event": "waterFrozen"
     },
     "until": {
      "gemCollected": 1
@@ -112,12 +95,10 @@
     },
     "face": "right",
     "when": {
-     "after": [
-      "fl1"
-     ]
+     "event": "waterFrozen"
     },
     "until": {
-     "event": "iceMelted"
+     "gemCollected": 99
     },
     "say": "flare.offerMelt",
     "hint": "flare.hint.generic",
@@ -127,19 +108,54 @@
     }
    },
    {
-    "id": "fl4",
+    "id": "fl1",
+    "do": "waitAt",
+    "at": {
+     "x": 7,
+     "y": 9
+    },
+    "face": "right",
+    "until": {
+     "gemCollected": 99
+    },
+    "say": "flare.waitFreeze",
+    "hint": "flare.hint.playerFreeze",
+    "hintPoint": {
+     "x": 10,
+     "y": 10
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr3",
     "do": "goToDoor",
     "when": {
      "after": [
-      "fl3"
+      "flarePast"
      ]
     },
     "until": {
      "atDoor": true
     }
-   }
-  ],
-  "frost": [
+   },
+   {
+    "id": "fr2",
+    "do": "waitAt",
+    "at": {
+     "x": 12,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "flareOver"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    }
+   },
    {
     "id": "fr1",
     "do": "usePower",
@@ -148,15 +164,8 @@
      "y": 9
     },
     "face": "right",
-    "when": {
-     "playerNear": {
-      "x": 7,
-      "y": 9,
-      "r": 3
-     }
-    },
     "until": {
-     "event": "waterFrozen"
+     "gemCollected": 99
     },
     "say": "frost.offerFreeze",
     "hint": "frost.hint.freeze",
@@ -166,32 +175,29 @@
     }
    },
    {
-    "id": "fr2",
-    "do": "collectGem",
-    "gem": 0,
+    "id": "flareOver",
+    "do": "waitAt",
     "optional": true,
     "when": {
-     "after": [
-      "fr1"
-     ]
+     "gemCollected": 99
     },
     "until": {
-     "gemCollected": 0
+     "playerPast": {
+      "x": 13
+     }
     }
    },
    {
-    "id": "fr3",
-    "do": "goToDoor",
+    "id": "flarePast",
+    "do": "waitAt",
+    "optional": true,
     "when": {
-     "after": [
-      "fr1"
-     ],
+     "gemCollected": 99
+    },
+    "until": {
      "playerPast": {
       "x": 15
      }
-    },
-    "until": {
-     "atDoor": true
     }
    }
   ]

@@ -41,6 +41,9 @@ jobs:
       - name: Validate levels
         run: node tools/validate-levels.mjs
 
+      - name: Play every level with two bots (JS copy of the simulation)
+        run: node tools/sim/run.mjs --seeds 2
+
       - name: Generate Xcode project
         working-directory: app
         run: |

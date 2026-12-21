@@ -144,7 +144,9 @@ final class ScreensUITests: XCTestCase {
 
     /// Every level once, as the designer asked for real level shots.
     func test30_AllLevels() {
-        for id in ["1-1", "1-2", "1-3", "1-4", "1-5", "1-6", "1-7", "2-1", "2-2", "2-3", "2-4"] {
+        // Worlds 1-2 have 15 levels, worlds 3-4 have 12.
+        let ids = [(1, 15), (2, 15), (3, 12), (4, 12)].flatMap { w, n in (1...n).map { "\(w)-\($0)" } }
+        for id in ids {
             let app = open("game", ["-level", id], wait: 2.2)
             Shot.save(app, "L\(id)_level")
             app.terminate()

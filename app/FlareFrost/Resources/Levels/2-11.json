@@ -1,0 +1,328 @@
+{
+ "format": "flare-frost-level",
+ "version": 2,
+ "id": "2-11",
+ "world": 2,
+ "worldName": "Glacier Halls",
+ "name": "Round Trip",
+ "parSeconds": 70,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  ".....#............#.......",
+  ".....#............#.......",
+  ".....#............#.......",
+  "..................#.......",
+  "..................#....##.",
+  "..................#.......",
+  "#######...............#...",
+  "..........................",
+  "........##..........#.....",
+  "........##..........#.....",
+  "##########WWWWWW##########",
+  "##########WWWWWW##########"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 5,
+   "y": 9
+  },
+  "frost": {
+   "x": 7,
+   "y": 9
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 2,
+   "y": 4
+  },
+  "frost": {
+   "x": 4,
+   "y": 4
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 23,
+   "y": 3
+  },
+  {
+   "hero": "flare",
+   "x": 22,
+   "y": 5
+  },
+  {
+   "hero": "frost",
+   "x": 9,
+   "y": 6
+  },
+  {
+   "hero": "frost",
+   "x": 17,
+   "y": 9
+  }
+ ],
+ "objects": [
+  {
+   "id": "gate1",
+   "type": "gate",
+   "x": 5,
+   "y": 3,
+   "height": 3,
+   "openWhen": [
+    "lever1"
+   ]
+  },
+  {
+   "id": "plate1",
+   "type": "pressurePlate",
+   "x": 17,
+   "y": 9,
+   "width": 1
+  },
+  {
+   "id": "gate2",
+   "type": "gate",
+   "x": 18,
+   "y": 6,
+   "height": 4,
+   "openWhen": [
+    "plate1"
+   ]
+  },
+  {
+   "id": "lever1",
+   "type": "lever",
+   "x": 24,
+   "y": 3
+  }
+ ],
+ "hints": [
+  "The gate by the doors needs the lever at the top right. Frost freezes the lake so Flare can cross.",
+  "Frost stands on the plate by the lake: it opens the gate to the steps. Flare climbs up, walks over the lever and drops off the far end.",
+  "Frost stays on the plate and freezes the lake again from there, so Flare can come home."
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl1",
+    "do": "waitAt",
+    "at": {
+     "x": 7,
+     "y": 9
+    },
+    "face": "right",
+    "until": {
+     "event": "waterFrozen"
+    },
+    "say": "flare.waitFreeze",
+    "hint": "flare.hint.playerFreeze",
+    "hintPoint": {
+     "x": 12,
+     "y": 10
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "waitAt",
+    "at": {
+     "x": 16,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fl1"
+     ]
+    },
+    "until": {
+     "objectOn": "gate2"
+    },
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 17,
+     "y": 9
+    }
+   },
+   {
+    "id": "fl5",
+    "do": "waitAt",
+    "at": {
+     "x": 19,
+     "y": 9
+    },
+    "face": "left",
+    "when": {
+     "after": [
+      "fl2"
+     ],
+     "objectOn": "lever1"
+    },
+    "until": {
+     "event": "waterFrozen"
+    },
+    "say": "flare.waitFreeze",
+    "hint": "flare.hint.playerFreeze",
+    "hintPoint": {
+     "x": 12,
+     "y": 10
+    }
+   },
+   {
+    "id": "fl6",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fl5"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fl4",
+    "do": "pullLever",
+    "target": "lever1",
+    "at": {
+     "x": 24,
+     "y": 3
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fl2"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    },
+    "say": "flare.lever",
+    "hint": "flare.hint.lever",
+    "hintPoint": {
+     "x": 24,
+     "y": 3
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr1",
+    "do": "collectGem",
+    "gem": 2,
+    "optional": true,
+    "until": {
+     "gemCollected": 2
+    }
+   },
+   {
+    "id": "fr2",
+    "do": "usePower",
+    "at": {
+     "x": 9,
+     "y": 7
+    },
+    "face": "right",
+    "when": {
+     "playerNear": {
+      "x": 7,
+      "y": 9,
+      "r": 2
+     }
+    },
+    "until": {
+     "playerPast": {
+      "x": 16
+     }
+    },
+    "say": "frost.offerFreeze",
+    "hint": "frost.hint.freeze",
+    "hintPoint": {
+     "x": 12,
+     "y": 10
+    }
+   },
+   {
+    "id": "fr5",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fr2"
+     ],
+     "objectOn": "lever1",
+     "playerPast": {
+      "x": 12,
+      "dir": "left"
+     }
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fr4",
+    "do": "usePower",
+    "at": {
+     "x": 17,
+     "y": 9
+    },
+    "face": "left",
+    "when": {
+     "after": [
+      "fr2"
+     ],
+     "objectOn": "lever1",
+     "playerNear": {
+      "x": 19,
+      "y": 9,
+      "r": 1
+     }
+    },
+    "until": {
+     "objectOn": "lever1",
+     "playerPast": {
+      "x": 9,
+      "dir": "left"
+     }
+    },
+    "say": "frost.offerFreezeBack",
+    "hint": "frost.hint.freeze",
+    "hintPoint": {
+     "x": 12,
+     "y": 10
+    }
+   },
+   {
+    "id": "fr3",
+    "do": "holdPlate",
+    "target": "plate1",
+    "at": {
+     "x": 17,
+     "y": 9
+    },
+    "when": {
+     "after": [
+      "fr2"
+     ]
+    },
+    "until": {
+     "objectOn": "lever1",
+     "playerPast": {
+      "x": 9,
+      "dir": "left"
+     }
+    },
+    "say": "frost.lever",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 17,
+     "y": 9
+    }
+   }
+  ]
+ }
+}

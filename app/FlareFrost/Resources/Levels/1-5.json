@@ -1,11 +1,11 @@
 {
  "format": "flare-frost-level",
- "version": 1,
+ "version": 2,
  "id": "1-5",
  "world": 1,
  "worldName": "Ember Ruins",
  "name": "Two Lanes",
- "parSeconds": 60,
+ "parSeconds": 45,
  "tileSize": 32,
  "width": 26,
  "height": 12,
@@ -52,7 +52,7 @@
   {
    "hero": "flare",
    "x": 14,
-   "y": 8
+   "y": 9
   },
   {
    "hero": "frost",
@@ -62,7 +62,7 @@
   {
    "hero": "frost",
    "x": 16,
-   "y": 4
+   "y": 5
   }
  ],
  "objects": [
@@ -104,5 +104,182 @@
  "hints": [
   "Frost stands on the plate upstairs. It opens Flare's gate.",
   "Flare stands on the plate downstairs. It opens Frost's gate."
- ]
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl4",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "frostPast"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "holdPlate",
+    "target": "plateA",
+    "at": {
+     "x": 16,
+     "y": 9
+    },
+    "when": {
+     "after": [
+      "gateAOpen"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "say": "flare.plateMine",
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 16,
+     "y": 9
+    }
+   },
+   {
+    "id": "fl1",
+    "do": "collectGem",
+    "gem": 0,
+    "optional": true,
+    "until": {
+     "gemCollected": 0
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "waitAt",
+    "at": {
+     "x": 7,
+     "y": 9
+    },
+    "face": "right",
+    "until": {
+     "gemCollected": 99
+    },
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 5,
+     "y": 5
+    }
+   },
+   {
+    "id": "gateAOpen",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "objectOn": "plateB"
+    }
+   },
+   {
+    "id": "frostPast",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "playerPast": {
+      "x": 14
+     }
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr4",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "gateBOpen"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fr3",
+    "do": "waitAt",
+    "at": {
+     "x": 11,
+     "y": 5
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "flarePast"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 16,
+     "y": 9
+    }
+   },
+   {
+    "id": "fr1",
+    "do": "collectGem",
+    "gem": 2,
+    "optional": true,
+    "until": {
+     "gemCollected": 2
+    }
+   },
+   {
+    "id": "fr2",
+    "do": "holdPlate",
+    "target": "plateB",
+    "at": {
+     "x": 5,
+     "y": 5
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "say": "frost.lever",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 5,
+     "y": 5
+    }
+   },
+   {
+    "id": "flarePast",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "playerPast": {
+      "x": 10
+     }
+    }
+   },
+   {
+    "id": "gateBOpen",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "objectOn": "plateA"
+    }
+   }
+  ]
+ }
 }

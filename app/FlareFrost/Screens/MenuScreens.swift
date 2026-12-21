@@ -600,12 +600,16 @@ struct LevelSelectView: View {
                     VStack(spacing: 14) {
                         // R3-4: the row runs the full screen width (content inset = side margin) and is not
                         // clipped, so tiles peek at the edges and the "Play next" glow fades out softly.
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 16) {
-                                ForEach(levels, id: \.id) { l in tile(l, next: l.id == nextId) }
-                                if levels.count < Progression.levelsPerWorld { comingSoonTile }
+                        // 15 levels do not fit: open scrolled to the next level to play.
+                        ScrollViewReader { proxy in
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 16) {
+                                    ForEach(levels, id: \.id) { l in tile(l, next: l.id == nextId).id(l.id) }
+                                    if levels.count < Progression.levelsPerWorld { comingSoonTile }
+                                }
+                                .padding(.vertical, 24).padding(.horizontal, FFLayout.side)
                             }
-                            .padding(.vertical, 24).padding(.horizontal, FFLayout.side)
+                            .onAppear { if let nextId { proxy.scrollTo(nextId, anchor: .center) } }
                         }
                         .scrollClipDisabled()
                         .padding(.horizontal, -FFLayout.side)

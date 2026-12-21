@@ -5,7 +5,7 @@
  "world": 2,
  "worldName": "Glacier Halls",
  "name": "Frozen Crossing",
- "parSeconds": 90,
+ "parSeconds": 70,
  "tileSize": 32,
  "width": 26,
  "height": 12,
@@ -17,9 +17,9 @@
   "..........................",
   "..................#######.",
   ".#######..................",
-  "..........................",
-  "........#................#",
-  "........#................#",
+  ".........................#",
+  "........#...............##",
+  "........#...............##",
   "#########WWWWW##LLL#######",
   "#########WWWWW##LLL#######"
  ],
@@ -46,18 +46,18 @@
  "gems": [
   {
    "hero": "flare",
-   "x": 17,
-   "y": 7
+   "x": 13,
+   "y": 9
   },
   {
    "hero": "flare",
-   "x": 20,
-   "y": 3
+   "x": 4,
+   "y": 5
   },
   {
    "hero": "frost",
-   "x": 11,
-   "y": 8
+   "x": 8,
+   "y": 6
   },
   {
    "hero": "frost",
@@ -69,7 +69,7 @@
   {
    "id": "plate1",
    "type": "pressurePlate",
-   "x": 19,
+   "x": 14,
    "y": 9,
    "width": 1
   },
@@ -109,9 +109,8 @@
  ],
  "hints": [
   "Frost freezes the water so both can cross. The ice lasts 6 seconds.",
-  "Flare walks through the lava and holds the plate. A platform rises out of the lava for Frost.",
-  "Climb the right wall to the top ledge and pull the lever to open the gate by the doors.",
-  "Go back the same way and finish together."
+  "Flare holds the plate: the platform rises out of the lava for Frost. Frost climbs the right wall and takes the lever on the top ledge.",
+  "Frost drops back onto the platform and freezes the water again for the way home. The lever has opened the gate by the doors."
  ],
  "companion": {
   "version": 1,
@@ -120,17 +119,10 @@
     "id": "fl1",
     "do": "waitAt",
     "at": {
-     "x": 6,
+     "x": 7,
      "y": 9
     },
     "face": "right",
-    "when": {
-     "playerNear": {
-      "x": 7,
-      "y": 9,
-      "r": 3
-     }
-    },
     "until": {
      "event": "waterFrozen"
     },
@@ -160,85 +152,16 @@
     "do": "holdPlate",
     "target": "plate1",
     "at": {
-     "x": 19,
+     "x": 14,
      "y": 9
     },
     "when": {
      "after": [
       "fl1"
-     ],
-     "playerPast": {
-      "x": 14
-     }
-    },
-    "until": {
-     "playerPast": {
-      "x": 20
-     }
-    },
-    "say": "flare.plateMine",
-    "hint": "flare.hint.lift",
-    "hintPoint": {
-     "x": 17,
-     "y": 9
-    }
-   },
-   {
-    "id": "fl4",
-    "do": "collectGem",
-    "gem": 1,
-    "optional": true,
-    "when": {
-     "playerNear": {
-      "x": 22,
-      "y": 4,
-      "r": 3
-     }
-    },
-    "until": {
-     "gemCollected": 1
-    }
-   },
-   {
-    "id": "fl5",
-    "do": "pullLever",
-    "target": "lever1",
-    "at": {
-     "x": 21,
-     "y": 4
-    },
-    "face": "right",
-    "when": {
-     "playerNear": {
-      "x": 22,
-      "y": 4,
-      "r": 3
-     }
-    },
-    "until": {
-     "objectOn": "lever1"
-    },
-    "say": "flare.lever",
-    "hint": "flare.hint.lever",
-    "hintPoint": {
-     "x": 22,
-     "y": 4
-    }
-   },
-   {
-    "id": "fl6",
-    "do": "holdPlate",
-    "target": "plate1",
-    "at": {
-     "x": 19,
-     "y": 9
-    },
-    "when": {
-     "after": [
-      "fl5"
      ]
     },
     "until": {
+     "objectOn": "lever1",
      "playerPast": {
       "x": 15,
       "dir": "left"
@@ -252,49 +175,44 @@
     }
    },
    {
-    "id": "fl8",
-    "do": "goToDoor",
+    "id": "fl5",
+    "do": "collectGem",
+    "gem": 1,
+    "optional": true,
     "when": {
      "after": [
-      "fl6"
-     ],
-     "playerNear": {
-      "x": 6,
-      "y": 5,
-      "r": 4
-     }
-    },
-    "until": {
-     "atDoor": true
-    }
-   },
-   {
-    "id": "fl7",
-    "do": "waitAt",
-    "at": {
-     "x": 14,
-     "y": 9
-    },
-    "face": "left",
-    "when": {
-     "after": [
-      "fl6"
+      "fl3"
      ]
     },
     "until": {
-     "event": "waterFrozen"
+     "gemCollected": 1
+    }
+   },
+   {
+    "id": "fl6",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fl3"
+     ]
     },
-    "say": "flare.waitFreeze",
-    "hint": "flare.hint.playerFreeze",
-    "hintPoint": {
-     "x": 11,
-     "y": 10
+    "until": {
+     "atDoor": true
     }
    }
   ],
   "frost": [
    {
     "id": "fr1",
+    "do": "collectGem",
+    "gem": 2,
+    "optional": true,
+    "until": {
+     "gemCollected": 2
+    }
+   },
+   {
+    "id": "fr2",
     "do": "usePower",
     "at": {
      "x": 8,
@@ -309,27 +227,15 @@
      }
     },
     "until": {
-     "event": "waterFrozen"
+     "playerPast": {
+      "x": 13
+     }
     },
     "say": "frost.offerFreeze",
     "hint": "frost.hint.freeze",
     "hintPoint": {
      "x": 11,
      "y": 10
-    }
-   },
-   {
-    "id": "fr2",
-    "do": "collectGem",
-    "gem": 2,
-    "optional": true,
-    "when": {
-     "after": [
-      "fr1"
-     ]
-    },
-    "until": {
-     "gemCollected": 2
     }
    },
    {
@@ -342,11 +248,8 @@
     "face": "right",
     "when": {
      "after": [
-      "fr1"
-     ],
-     "playerPast": {
-      "x": 14
-     }
+      "fr2"
+     ]
     },
     "until": {
      "objectAt": {
@@ -357,44 +260,36 @@
     "say": "frost.waitLift",
     "hint": "frost.hint.plate",
     "hintPoint": {
-     "x": 19,
+     "x": 14,
      "y": 9
     }
    },
    {
-    "id": "fr3b",
-    "do": "goTo",
+    "id": "fr6",
+    "do": "usePower",
     "at": {
-     "x": 21,
+     "x": 15,
      "y": 9
     },
+    "face": "left",
     "when": {
      "after": [
       "fr3"
-     ]
+     ],
+     "objectOn": "lever1"
     },
     "until": {
-     "playerNear": {
-      "x": 22,
-      "y": 4,
-      "r": 3
-     }
-    }
-   },
-   {
-    "id": "fr4",
-    "do": "collectGem",
-    "gem": 3,
-    "optional": true,
-    "when": {
-     "playerNear": {
-      "x": 22,
-      "y": 4,
-      "r": 3
+     "objectOn": "lever1",
+     "playerPast": {
+      "x": 10,
+      "dir": "left"
      }
     },
-    "until": {
-     "gemCollected": 3
+    "say": "frost.offerFreezeBack",
+    "hint": "frost.hint.freeze",
+    "hintPoint": {
+     "x": 11,
+     "y": 10
     }
    },
    {
@@ -402,19 +297,21 @@
     "do": "pullLever",
     "target": "lever1",
     "at": {
-     "x": 21,
+     "x": 22,
      "y": 4
     },
-    "face": "right",
+    "face": "left",
     "when": {
-     "playerNear": {
-      "x": 22,
-      "y": 4,
-      "r": 3
-     }
+     "after": [
+      "fr3"
+     ]
     },
     "until": {
-     "objectOn": "lever1"
+     "objectOn": "lever1",
+     "playerPast": {
+      "x": 10,
+      "dir": "left"
+     }
     },
     "say": "frost.lever",
     "hint": "frost.hint.lever",
@@ -428,45 +325,11 @@
     "do": "goToDoor",
     "when": {
      "after": [
-      "fr5"
-     ],
-     "playerNear": {
-      "x": 6,
-      "y": 5,
-      "r": 4
-     }
+      "fr6"
+     ]
     },
     "until": {
      "atDoor": true
-    }
-   },
-   {
-    "id": "fr6",
-    "do": "usePower",
-    "at": {
-     "x": 14,
-     "y": 9
-    },
-    "face": "left",
-    "when": {
-     "after": [
-      "fr5"
-     ],
-     "playerDirection": "left",
-     "playerNear": {
-      "x": 15,
-      "y": 9,
-      "r": 3
-     }
-    },
-    "until": {
-     "event": "waterFrozen"
-    },
-    "say": "frost.offerFreezeBack",
-    "hint": "frost.hint.freeze",
-    "hintPoint": {
-     "x": 11,
-     "y": 10
     }
    }
   ]

@@ -29,6 +29,12 @@ enum Physics {
     static let spawnSafeTime: TimeInterval = 3
 }
 
+/// Fans (updrafts, World 3): upward push on a hero in the air, and the top rising speed.
+enum FanPhysics {
+    static let lift: CGFloat = 3000
+    static let maxRise: CGFloat = 260
+}
+
 enum Powers {
     /// Frost: water top row becomes solid ice.
     static let freezeDuration: TimeInterval = 6

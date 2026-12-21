@@ -1,0 +1,287 @@
+{
+ "format": "flare-frost-level",
+ "version": 2,
+ "id": "2-5",
+ "world": 2,
+ "worldName": "Glacier Halls",
+ "name": "Ice Stairs",
+ "parSeconds": 55,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  "......................I...",
+  "......................I...",
+  "......................I...",
+  "...................IIII...",
+  "......................I...",
+  "......................I...",
+  "..................#WWWW###",
+  "..................########",
+  ".............#WWWW########",
+  ".............#############",
+  "#########WWWW#############",
+  "##########################"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 5,
+   "y": 9
+  },
+  "frost": {
+   "x": 7,
+   "y": 9
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 23,
+   "y": 4
+  },
+  "frost": {
+   "x": 24,
+   "y": 4
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 13,
+   "y": 6
+  },
+  {
+   "hero": "flare",
+   "x": 18,
+   "y": 4
+  },
+  {
+   "hero": "frost",
+   "x": 11,
+   "y": 10
+  },
+  {
+   "hero": "frost",
+   "x": 23,
+   "y": 4
+  }
+ ],
+ "objects": [],
+ "hints": [
+  "Frost swims through the low pool and climbs out on the pillar. From up there one Freeze reaches both lower pools.",
+  "Flare climbs the frozen steps. On the top pillar Flare melts the ice before Frost freezes the last pool.",
+  "Freeze the top pool and walk to the doors."
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl1",
+    "do": "waitAt",
+    "at": {
+     "x": 8,
+     "y": 9
+    },
+    "face": "right",
+    "until": {
+     "event": "waterFrozen"
+    },
+    "say": "flare.waitFreeze",
+    "hint": "flare.hint.playerFreeze",
+    "hintPoint": {
+     "x": 11,
+     "y": 10
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "collectGem",
+    "gem": 0,
+    "optional": true,
+    "when": {
+     "after": [
+      "fl1"
+     ]
+    },
+    "until": {
+     "gemCollected": 0
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "usePower",
+    "at": {
+     "x": 18,
+     "y": 5
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fl1"
+     ]
+    },
+    "until": {
+     "event": "iceMelted"
+    },
+    "say": "flare.offerMelt",
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 19,
+     "y": 3
+    }
+   },
+   {
+    "id": "fl4",
+    "do": "collectGem",
+    "gem": 1,
+    "optional": true,
+    "when": {
+     "after": [
+      "fl3"
+     ]
+    },
+    "until": {
+     "gemCollected": 1
+    }
+   },
+   {
+    "id": "fl5",
+    "do": "waitAt",
+    "at": {
+     "x": 18,
+     "y": 5
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fl3"
+     ]
+    },
+    "until": {
+     "event": "waterFrozen"
+    },
+    "say": "flare.waitFreeze",
+    "hint": "flare.hint.playerFreeze",
+    "hintPoint": {
+     "x": 20,
+     "y": 6
+    }
+   },
+   {
+    "id": "fl6",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fl5"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr1",
+    "do": "collectGem",
+    "gem": 2,
+    "optional": true,
+    "until": {
+     "gemCollected": 2
+    }
+   },
+   {
+    "id": "fr2",
+    "do": "usePower",
+    "at": {
+     "x": 13,
+     "y": 7
+    },
+    "face": "right",
+    "until": {
+     "playerPast": {
+      "x": 13
+     }
+    },
+    "say": "frost.offerFreeze",
+    "hint": "frost.hint.freeze",
+    "hintPoint": {
+     "x": 11,
+     "y": 10
+    }
+   },
+   {
+    "id": "fr3",
+    "do": "waitAt",
+    "at": {
+     "x": 18,
+     "y": 5
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fr2"
+     ]
+    },
+    "until": {
+     "event": "iceMelted"
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 19,
+     "y": 3
+    }
+   },
+   {
+    "id": "fr4",
+    "do": "usePower",
+    "at": {
+     "x": 18,
+     "y": 5
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fr3"
+     ]
+    },
+    "until": {
+     "playerPast": {
+      "x": 23
+     }
+    },
+    "say": "frost.offerFreeze",
+    "hint": "frost.hint.freeze",
+    "hintPoint": {
+     "x": 20,
+     "y": 6
+    }
+   },
+   {
+    "id": "fr5",
+    "do": "collectGem",
+    "gem": 3,
+    "optional": true,
+    "when": {
+     "after": [
+      "fr4"
+     ]
+    },
+    "until": {
+     "gemCollected": 3
+    }
+   },
+   {
+    "id": "fr6",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fr4"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   }
+  ]
+ }
+}

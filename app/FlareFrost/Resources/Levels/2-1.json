@@ -1,6 +1,6 @@
 {
  "format": "flare-frost-level",
- "version": 1,
+ "version": 2,
  "id": "2-1",
  "world": 2,
  "worldName": "Glacier Halls",
@@ -46,23 +46,23 @@
  "gems": [
   {
    "hero": "frost",
-   "x": 9,
-   "y": 8
+   "x": 10,
+   "y": 11
   },
   {
    "hero": "frost",
    "x": 17,
-   "y": 8
+   "y": 11
   },
   {
    "hero": "flare",
    "x": 13,
-   "y": 7
+   "y": 8
   },
   {
    "hero": "flare",
-   "x": 21,
-   "y": 7
+   "x": 19,
+   "y": 8
   }
  ],
  "objects": [],
@@ -70,5 +70,241 @@
   "Frost freezes the first lake for Flare.",
   "Flare melts the tall ice wall.",
   "Freeze the second lake too, then climb the steps."
- ]
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl1",
+    "do": "waitAt",
+    "at": {
+     "x": 6,
+     "y": 9
+    },
+    "face": "right",
+    "until": {
+     "event": "waterFrozen"
+    },
+    "say": "flare.waitFreeze",
+    "hint": "flare.hint.playerFreeze",
+    "hintPoint": {
+     "x": 10,
+     "y": 10
+    }
+   },
+   {
+    "id": "fl1b",
+    "do": "waitAt",
+    "at": {
+     "x": 13,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fl1"
+     ]
+    },
+    "until": {
+     "playerPast": {
+      "x": 12
+     }
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "usePower",
+    "at": {
+     "x": 13,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fl1b"
+     ]
+    },
+    "until": {
+     "event": "iceMelted"
+    },
+    "say": "flare.offerMelt",
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 14,
+     "y": 8
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "collectGem",
+    "gem": 2,
+    "optional": true,
+    "when": {
+     "after": [
+      "fl2"
+     ]
+    },
+    "until": {
+     "gemCollected": 2
+    }
+   },
+   {
+    "id": "fl4",
+    "do": "waitAt",
+    "at": {
+     "x": 14,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fl2"
+     ]
+    },
+    "until": {
+     "event": "waterFrozen"
+    },
+    "say": "flare.waitFreeze",
+    "hint": "flare.hint.playerFreeze",
+    "hintPoint": {
+     "x": 17,
+     "y": 10
+    }
+   },
+   {
+    "id": "fl5",
+    "do": "collectGem",
+    "gem": 3,
+    "optional": true,
+    "when": {
+     "after": [
+      "fl4"
+     ]
+    },
+    "until": {
+     "gemCollected": 3
+    }
+   },
+   {
+    "id": "fl6",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fl4"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr1",
+    "do": "collectGem",
+    "gem": 0,
+    "optional": true,
+    "until": {
+     "gemCollected": 0
+    }
+   },
+   {
+    "id": "fr2",
+    "do": "usePower",
+    "at": {
+     "x": 7,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "playerNear": {
+      "x": 6,
+      "y": 9,
+      "r": 3
+     }
+    },
+    "until": {
+     "playerPast": {
+      "x": 13
+     }
+    },
+    "say": "frost.offerFreeze",
+    "hint": "frost.hint.freeze",
+    "hintPoint": {
+     "x": 10,
+     "y": 10
+    }
+   },
+   {
+    "id": "fr2b",
+    "do": "waitAt",
+    "at": {
+     "x": 13,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fr2"
+     ]
+    },
+    "until": {
+     "playerPast": {
+      "x": 14
+     }
+    }
+   },
+   {
+    "id": "fr3",
+    "do": "collectGem",
+    "gem": 1,
+    "optional": true,
+    "when": {
+     "after": [
+      "fr2b"
+     ]
+    },
+    "until": {
+     "gemCollected": 1
+    }
+   },
+   {
+    "id": "fr4",
+    "do": "usePower",
+    "at": {
+     "x": 14,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fr2b"
+     ]
+    },
+    "until": {
+     "playerPast": {
+      "x": 19
+     }
+    },
+    "say": "frost.offerFreeze",
+    "hint": "frost.hint.freeze",
+    "hintPoint": {
+     "x": 17,
+     "y": 10
+    }
+   },
+   {
+    "id": "fr6",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fr4"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   }
+  ]
+ }
 }

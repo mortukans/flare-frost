@@ -1,0 +1,424 @@
+{
+ "format": "flare-frost-level",
+ "version": 2,
+ "id": "1-10",
+ "world": 1,
+ "worldName": "Ember Ruins",
+ "name": "Leapfrog",
+ "parSeconds": 55,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  ".....................#....",
+  ".....................#....",
+  ".....................#....",
+  "..........................",
+  "##########................",
+  "..........................",
+  ".................#########",
+  ".................#########",
+  ".................#########",
+  ".................#########",
+  "##########OO###OO#########",
+  "##########OO###OO#########"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 8,
+   "y": 9
+  },
+  "frost": {
+   "x": 5,
+   "y": 9
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 23,
+   "y": 4
+  },
+  "frost": {
+   "x": 4,
+   "y": 2
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 16,
+   "y": 9
+  },
+  {
+   "hero": "flare",
+   "x": 22,
+   "y": 5
+  },
+  {
+   "hero": "frost",
+   "x": 11,
+   "y": 9
+  },
+  {
+   "hero": "frost",
+   "x": 6,
+   "y": 3
+  }
+ ],
+ "objects": [
+  {
+   "id": "plate1",
+   "type": "pressurePlate",
+   "x": 6,
+   "y": 9,
+   "width": 1
+  },
+  {
+   "id": "lift1",
+   "type": "movingPlatform",
+   "width": 2,
+   "from": {
+    "x": 15,
+    "y": 10
+   },
+   "to": {
+    "x": 15,
+    "y": 6
+   },
+   "speed": 2,
+   "activeWhile": [
+    "plate1"
+   ]
+  },
+  {
+   "id": "plate2",
+   "type": "pressurePlate",
+   "x": 18,
+   "y": 5,
+   "width": 1
+  },
+  {
+   "id": "lift2",
+   "type": "movingPlatform",
+   "width": 2,
+   "from": {
+    "x": 10,
+    "y": 10
+   },
+   "to": {
+    "x": 10,
+    "y": 4
+   },
+   "speed": 3,
+   "activeWhile": [
+    "plate2"
+   ]
+  },
+  {
+   "id": "lever1",
+   "type": "lever",
+   "x": 2,
+   "y": 3
+  },
+  {
+   "id": "gate1",
+   "type": "gate",
+   "x": 21,
+   "y": 3,
+   "height": 3,
+   "openWhen": [
+    "lever1"
+   ]
+  }
+ ],
+ "hints": [
+  "Flare rides the right lift while Frost stands on the plate below. Flare waits on the high floor.",
+  "Frost steps onto the left lift. Flare's plate up there carries Frost to the top ledge.",
+  "Frost pulls the lever at the far end of the ledge to open Flare's gate."
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl5",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "gateOpen"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fl4",
+    "do": "holdPlate",
+    "target": "plate2",
+    "at": {
+     "x": 18,
+     "y": 5
+    },
+    "when": {
+     "after": [
+      "frostAboard"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "say": "flare.plateMine",
+    "hint": "flare.hint.lift",
+    "hintPoint": {
+     "x": 11,
+     "y": 9
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "waitAt",
+    "at": {
+     "x": 17,
+     "y": 5
+    },
+    "face": "left",
+    "when": {
+     "after": [
+      "lift1Top"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "waitAt",
+    "when": {
+     "gemCollected": 0
+    },
+    "until": {
+     "gemCollected": 99
+    }
+   },
+   {
+    "id": "fl1",
+    "do": "waitAt",
+    "at": {
+     "x": 16,
+     "y": 9
+    },
+    "face": "left",
+    "until": {
+     "gemCollected": 99
+    },
+    "hint": "flare.hint.lift",
+    "hintPoint": {
+     "x": 6,
+     "y": 9
+    }
+   },
+   {
+    "id": "lift1Top",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "objectAt": {
+      "id": "lift1",
+      "end": "to"
+     }
+    }
+   },
+   {
+    "id": "frostAboard",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "playerNear": {
+      "x": 11,
+      "y": 9,
+      "r": 0
+     }
+    }
+   },
+   {
+    "id": "gateOpen",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "objectOn": "lever1"
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr6",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "leverOn"
+     ]
+    },
+    "until": {
+     "atDoor": true,
+     "objectOn": "lever1"
+    }
+   },
+   {
+    "id": "fr5",
+    "do": "pullLever",
+    "target": "lever1",
+    "at": {
+     "x": 2,
+     "y": 3
+    },
+    "face": "left",
+    "when": {
+     "after": [
+      "lift2Top"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "say": "frost.lever",
+    "hint": "frost.hint.lever",
+    "hintPoint": {
+     "x": 2,
+     "y": 3
+    }
+   },
+   {
+    "id": "fr4",
+    "do": "waitAt",
+    "when": {
+     "gemCollected": 2
+    },
+    "until": {
+     "gemCollected": 99
+    }
+   },
+   {
+    "id": "fr3",
+    "do": "waitAt",
+    "at": {
+     "x": 11,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "flareOnTop"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.lift",
+    "hintPoint": {
+     "x": 18,
+     "y": 5
+    }
+   },
+   {
+    "id": "fr2",
+    "do": "holdPlate",
+    "target": "plate1",
+    "at": {
+     "x": 6,
+     "y": 9
+    },
+    "when": {
+     "after": [
+      "flareAboard"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 6,
+     "y": 9
+    }
+   },
+   {
+    "id": "fr1",
+    "do": "waitAt",
+    "at": {
+     "x": 5,
+     "y": 9
+    },
+    "face": "right",
+    "until": {
+     "gemCollected": 99
+    }
+   },
+   {
+    "id": "flareAboard",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "playerNear": {
+      "x": 16,
+      "y": 9,
+      "r": 0
+     }
+    }
+   },
+   {
+    "id": "flareOnTop",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "playerNear": {
+      "x": 17,
+      "y": 5,
+      "r": 0
+     }
+    }
+   },
+   {
+    "id": "lift2Top",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "objectAt": {
+      "id": "lift2",
+      "end": "to"
+     }
+    }
+   },
+   {
+    "id": "leverOn",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "objectOn": "lever1"
+    }
+   }
+  ]
+ }
+}

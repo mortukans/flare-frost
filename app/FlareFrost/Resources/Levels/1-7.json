@@ -1,11 +1,11 @@
 {
  "format": "flare-frost-level",
- "version": 1,
+ "version": 2,
  "id": "1-7",
  "world": 1,
  "worldName": "Ember Ruins",
  "name": "Ooze Ferry",
- "parSeconds": 90,
+ "parSeconds": 55,
  "tileSize": 32,
  "width": 26,
  "height": 12,
@@ -46,23 +46,23 @@
  "gems": [
   {
    "hero": "flare",
-   "x": 3,
-   "y": 7
+   "x": 12,
+   "y": 8
   },
   {
    "hero": "flare",
-   "x": 17,
-   "y": 7
+   "x": 20,
+   "y": 6
   },
   {
    "hero": "frost",
    "x": 6,
-   "y": 5
+   "y": 6
   },
   {
    "hero": "frost",
-   "x": 21,
-   "y": 3
+   "x": 12,
+   "y": 6
   }
  ],
  "objects": [
@@ -119,5 +119,281 @@
   "Flare steps onto the low ferry. Frost climbs the pillar and stands on the plate on top.",
   "Before Flare steps on the right plate, jump Frost from the pillar onto the high ferry.",
   "Flare on the right plate carries Frost over. Climb the steps to the doors."
- ]
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl4",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "frostOver"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "holdPlate",
+    "target": "plateR",
+    "at": {
+     "x": 18,
+     "y": 9
+    },
+    "when": {
+     "after": [
+      "frostOnFerry"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "say": "flare.plateMine",
+    "hint": "flare.hint.lift",
+    "hintPoint": {
+     "x": 8,
+     "y": 6
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "waitAt",
+    "at": {
+     "x": 17,
+     "y": 9
+    },
+    "face": "left",
+    "when": {
+     "after": [
+      "ferryOver"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    }
+   },
+   {
+    "id": "fl1b",
+    "do": "waitAt",
+    "when": {
+     "after": [
+      "plateLOn"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    }
+   },
+   {
+    "id": "fl1",
+    "do": "waitAt",
+    "at": {
+     "x": 9,
+     "y": 8
+    },
+    "face": "right",
+    "until": {
+     "gemCollected": 99
+    },
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 6,
+     "y": 7
+    }
+   },
+   {
+    "id": "plateLOn",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "objectOn": "plateL"
+    }
+   },
+   {
+    "id": "ferryOver",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "objectAt": {
+      "id": "ferry1",
+      "end": "to"
+     }
+    }
+   },
+   {
+    "id": "frostOnFerry",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "playerNear": {
+      "x": 9,
+      "y": 6,
+      "r": 0
+     }
+    }
+   },
+   {
+    "id": "frostOver",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "playerPast": {
+      "x": 17
+     }
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr4",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "ferry2Over"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fr3b",
+    "do": "waitAt",
+    "when": {
+     "after": [
+      "plateROn"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    }
+   },
+   {
+    "id": "fr3",
+    "do": "waitAt",
+    "at": {
+     "x": 9,
+     "y": 6
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "flareOff"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.lift",
+    "hintPoint": {
+     "x": 18,
+     "y": 9
+    }
+   },
+   {
+    "id": "fr2",
+    "do": "holdPlate",
+    "target": "plateL",
+    "at": {
+     "x": 6,
+     "y": 7
+    },
+    "when": {
+     "after": [
+      "flareAboard"
+     ]
+    },
+    "until": {
+     "gemCollected": 99
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 6,
+     "y": 7
+    }
+   },
+   {
+    "id": "fr1",
+    "do": "waitAt",
+    "at": {
+     "x": 5,
+     "y": 9
+    },
+    "face": "right",
+    "until": {
+     "gemCollected": 99
+    }
+   },
+   {
+    "id": "flareAboard",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "playerNear": {
+      "x": 9,
+      "y": 8,
+      "r": 0
+     }
+    }
+   },
+   {
+    "id": "flareOff",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "playerPast": {
+      "x": 17
+     }
+    }
+   },
+   {
+    "id": "plateROn",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "objectOn": "plateR"
+    }
+   },
+   {
+    "id": "ferry2Over",
+    "do": "waitAt",
+    "optional": true,
+    "when": {
+     "gemCollected": 99
+    },
+    "until": {
+     "objectAt": {
+      "id": "ferry2",
+      "end": "to"
+     }
+    }
+   }
+  ]
+ }
 }

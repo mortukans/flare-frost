@@ -1,0 +1,247 @@
+{
+ "format": "flare-frost-level",
+ "version": 2,
+ "id": "2-12",
+ "world": 2,
+ "worldName": "Glacier Halls",
+ "name": "Ice Ferry",
+ "parSeconds": 65,
+ "tileSize": 32,
+ "width": 26,
+ "height": 12,
+ "tiles": [
+  ".....#....................",
+  ".....#....................",
+  ".....#....................",
+  ".......................#..",
+  "..................######..",
+  "..................#.......",
+  "....######........#.......",
+  "..................#.......",
+  ".##...............#.......",
+  ".##...............#.......",
+  "##########WWWWWW##########",
+  "##########WWWWWW##########"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 5,
+   "y": 9
+  },
+  "frost": {
+   "x": 7,
+   "y": 9
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 7,
+   "y": 4
+  },
+  "frost": {
+   "x": 9,
+   "y": 4
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 2,
+   "y": 7
+  },
+  {
+   "hero": "flare",
+   "x": 6,
+   "y": 5
+  },
+  {
+   "hero": "frost",
+   "x": 20,
+   "y": 3
+  },
+  {
+   "hero": "frost",
+   "x": 12,
+   "y": 11
+  }
+ ],
+ "objects": [
+  {
+   "id": "block1",
+   "type": "pushBlock",
+   "x": 9,
+   "y": 9
+  },
+  {
+   "id": "lever1",
+   "type": "lever",
+   "x": 6,
+   "y": 9
+  },
+  {
+   "id": "lift1",
+   "type": "movingPlatform",
+   "width": 2,
+   "from": {
+    "x": 16,
+    "y": 10
+   },
+   "to": {
+    "x": 16,
+    "y": 4
+   },
+   "speed": 2,
+   "activeWhile": [
+    "lever1"
+   ]
+  },
+  {
+   "id": "plate2",
+   "type": "pressurePlate",
+   "x": 22,
+   "y": 3,
+   "width": 1
+  },
+  {
+   "id": "gate1",
+   "type": "gate",
+   "x": 5,
+   "y": 3,
+   "height": 3,
+   "openWhen": [
+    "plate2"
+   ]
+  }
+ ],
+ "hints": [
+  "The plate on the high ledge opens the gate by the doors. Frost freezes the lake and pushes the block across onto the lift.",
+  "When Frost and the block are on the lift, Flare pulls the lever: the lift rises. Frost pushes the block along the ledge onto the plate.",
+  "Frost drops back into the lake and swims home."
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "fl4",
+    "do": "goToDoor",
+    "when": {
+     "objectOn": "plate2"
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "waitAt",
+    "at": {
+     "x": 5,
+     "y": 9
+    },
+    "face": "left",
+    "when": {
+     "objectOn": "lever1"
+    },
+    "until": {
+     "atDoor": true
+    },
+    "hint": "flare.hint.lift",
+    "hintPoint": {
+     "x": 16,
+     "y": 9
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "pullLever",
+    "target": "lever1",
+    "at": {
+     "x": 6,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "playerNear": {
+      "x": 16,
+      "y": 9,
+      "r": 0
+     }
+    },
+    "until": {
+     "objectOn": "plate2"
+    },
+    "say": "flare.lever",
+    "hint": "flare.hint.lever",
+    "hintPoint": {
+     "x": 6,
+     "y": 9
+    }
+   },
+   {
+    "id": "fl2w",
+    "do": "waitAt",
+    "at": {
+     "x": 5,
+     "y": 9
+    },
+    "face": "right",
+    "until": {
+     "objectOn": "plate2"
+    },
+    "hint": "flare.hint.lever",
+    "hintPoint": {
+     "x": 6,
+     "y": 9
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr3",
+    "do": "goToDoor",
+    "when": {
+     "objectOn": "plate2"
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fr2",
+    "do": "pushBlock",
+    "target": "block1",
+    "face": "right",
+    "when": {
+     "event": "waterFrozen"
+    },
+    "until": {
+     "atDoor": true
+    },
+    "say": "frost.pushBlock",
+    "hint": "frost.hint.lift",
+    "hintPoint": {
+     "x": 16,
+     "y": 9
+    }
+   },
+   {
+    "id": "fr1",
+    "do": "usePower",
+    "at": {
+     "x": 8,
+     "y": 9
+    },
+    "face": "right",
+    "until": {
+     "event": "waterFrozen"
+    },
+    "say": "frost.offerFreeze",
+    "hint": "frost.hint.freeze",
+    "hintPoint": {
+     "x": 12,
+     "y": 10
+    }
+   }
+  ]
+ }
+}

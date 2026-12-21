@@ -98,6 +98,8 @@ struct NavSnapshot {
     let objectSolids: [CGRect]
     /// Lever tiles that are already on (avoid walking through them: touching toggles them back).
     let avoid: Set<Int>
+    /// Updrafts that are on (World 3).
+    var fans: [CGRect] = []
     let signature: String
 
     func key(_ c: Int, _ r: Int) -> Int { r * cols + c }
@@ -131,6 +133,8 @@ struct NavSnapshot {
         return objectSolids.contains { $0.intersects(rect) }
     }
     /// Conservative: any lethal tile touching the hero (no "surface brush" leniency).
+    func inFan(_ body: CGRect) -> Bool { fans.contains { $0.intersects(body.insetBy(dx: 3, dy: 0)) } }
+
     func touchesLethal(_ rect: CGRect) -> Bool {
         let r = rect.insetBy(dx: 2, dy: 2)
         let c0 = col(r.minX), c1 = col(r.maxX), r0 = row(r.maxY), r1 = row(r.minY)
@@ -179,7 +183,6 @@ final class CompanionNav {
     }
 
     static let holds: [Double] = [0.05, 0.14, 0.26, 1.0]
-    static let delays: [Double] = [0, 0.22]
 
     private func build() {
         let s = snap
@@ -199,8 +202,12 @@ final class CompanionNav {
                     out.append(NavMove(kind: .air, from: k, to: land, jump: false, hold: 0, moveDelay: 0, cost: cost(k, land) + 0.5))
                 }
             }
+            // Seconds before steering sideways; long waits (ride an updraft up first) only from tiles near a fan.
+            let x = (CGFloat(c) + 0.5) * s.ts
+            let nearFan = s.fans.contains { x > $0.minX - 3 * s.ts && x < $0.maxX + 3 * s.ts }
+            let delays: [Double] = nearFan ? [0, 0.22, 0.6, 1.0, 1.5] : [0, 0.22]
             for dc in -5...5 {
-                for delay in Self.delays where !(delay > 0 && dc == 0) {
+                for delay in delays where !(delay > 0 && dc == 0) {
                     for hold in Self.holds {
                         guard let land = simulate(c, r, toCol: c + dc, jump: true, hold: hold, delay: delay) else { continue }
                         if reached.contains(land) { continue }
@@ -245,7 +252,10 @@ final class CompanionNav {
         var left = false
         var settled = 0.0
         var blocked = 0.0
-        while t < 2.4 {
+        // Consecutive frames in the air (a walking hero is never lifted by a one-frame ground glitch).
+        var airFrames = jump ? 2 : 0
+        let horizon = delay > 0.22 ? 3.2 : 2.4
+        while t < horizon {
             let body = s.heroRect(p)
             let liquid = s.safeLiquid(s.col(body.midX), s.row(body.midY))
             let moveX = Self.steer(x: p.x, targetX: targetX, t: t, delay: delay)
@@ -256,6 +266,7 @@ final class CompanionNav {
             if cut && t >= hold && v.dy > 0 { v.dy *= Physics.jumpCutMultiplier; cut = false }
             if v.dy <= 0 { cut = false }
             v.dy = max(-Physics.maxFallSpeed, v.dy - Physics.gravity * (liquid ? 0.8 : 1) * CGFloat(dt))
+            if !onGround && airFrames >= 2 && s.inFan(body) { v.dy = min(FanPhysics.maxRise, v.dy + FanPhysics.lift * CGFloat(dt)); cut = false }
             // Horizontal, then vertical, stopping at solids (as GameWorld does).
             var nb = body.offsetBy(dx: v.dx * CGFloat(dt), dy: 0)
             if s.solid(nb.insetBy(dx: 0, dy: 0.5)) { nb = body; v.dx = 0 }
@@ -276,7 +287,7 @@ final class CompanionNav {
             p = CGPoint(x: vb.midX, y: vb.minY)
             // A few points of margin: the real buddy never ends up quite where the simulation did.
             if s.touchesLethal(vb.insetBy(dx: -3, dy: 0).offsetBy(dx: 0, dy: -3)) || p.y < 0 { return nil }
-            if !onGround { left = true }
+            if !onGround { left = true; airFrames += 1 } else { airFrames = 0 }
             t += dt
             // Pressing against a wall on the ground: this move does not go anywhere new.
             if onGround && abs(v.dx) < 1 && Self.steer(x: p.x, targetX: targetX, t: t, delay: delay) != 0 {
@@ -346,9 +357,14 @@ extension GameWorld {
         for l in levers where l.on { avoid.insert(key(col(l.rect.midX), row(l.rect.midY))) }
         let grid = (0..<rows).map { r in (0..<cols).map { c in tile(c, r) } }
         var sig = "\(ice.sorted())|\(gates.map { $0.amount < 0.9 })|\(melted.count)|\(avoid.sorted())|"
-        sig += platforms.map { "\(Int($0.origin.x / 8)),\(Int($0.origin.y / 8))" }.joined(separator: ";")
+        // A moving lift is planned for once it stops (the buddy rides it meanwhile).
+        sig += platforms.map { $0.delta != .zero ? "m" : "\(Int($0.origin.x / 2)),\(Int($0.origin.y / 2))" }.joined(separator: ";")
         sig += "|" + blocks.map { "\(Int($0.origin.x / 16)),\(Int($0.origin.y / 16))" }.joined(separator: ";")
-        return NavSnapshot(hero: hero, cols: cols, rows: rows, ts: ts, tiles: grid, solidIce: ice, objectSolids: solids, avoid: avoid, signature: sig)
+        let fanRects = fans.filter(fanOn).map(\.rect)
+        sig += "|" + fans.map { fanOn($0) ? "1" : "0" }.joined()
+        var snap = NavSnapshot(hero: hero, cols: cols, rows: rows, ts: ts, tiles: grid, solidIce: ice, objectSolids: solids, avoid: avoid, signature: sig)
+        snap.fans = fanRects
+        return snap
     }
 
     /// The tile a hero stands in (x from the left, y from the top, as in the level files).
@@ -450,6 +466,15 @@ final class CompanionBrain {
     var synchronousNav = false
     /// Reaction delays come from here; tests set a fixed seed.
     var rng = CompanionRNG(seed: UInt64.random(in: 1...UInt64.max))
+    /// Jobs whose spot was reached once (pushing and pulling move the buddy off it).
+    private var arrived: Set<String> = []
+    /// The gem job whose hop is in the air (keep Jump held for full height).
+    private var hopping: String?
+    /// A jump or fall is in progress this frame (it is finished even if the job changes).
+    private var flying = false
+    /// When a lift last moved and when the map was last made (a lift that stopped since makes the map stale).
+    private var lastLiftMove = -1.0
+    private var navBuiltAt = 0.0
     /// What the movement code did last, and a short trail of it, for death notes.
     private var mode = "idle"
     private var trail: [String] = []
@@ -485,6 +510,8 @@ final class CompanionBrain {
         case .door: return .atDoor
         }
     }
+
+    private func clearMove() { if !flying { move = nil } }
 
     var currentJobId: String? { if case .job(let id) = state { return id }; if case .hint(let id) = state { return id }; return nil }
     var hintTarget: TilePoint? {
@@ -529,9 +556,20 @@ final class CompanionBrain {
     func tick(world w: GameWorld) -> HeroInput {
         let t = w.time
         guard let me = w.heroes[buddy], me.alive, let pTile = w.heroTile(player), let pb = w.heroes[player] else { return HeroInput() }
+        if w.platforms.contains(where: { $0.delta != .zero }) { lastLiftMove = t }
         refreshNav(w, t)
         trackPlayer(pb, tile: pTile, t)
+        flying = false
+        if let current = move, current.0.kind == .air {
+            if !me.onGround { moveAirborne = true }
+            let landed = me.onGround && moveAirborne && t - current.start > 0.1
+            if !landed && t - current.start < 3.4 { flying = true } else { move = nil }
+        }
         markDone(w, pTile, t)
+        if flying, let current = move {
+            chooseJob(w, pTile, t)
+            return drive(current.0, current.start, me, t)
+        }
         if let input = catchUpIfNeeded(w, me: me, pTile: pTile, t) { return input }
         if t - lastTrail >= 0.25 {
             lastTrail = t
@@ -541,6 +579,8 @@ final class CompanionBrain {
         if let input = escapeThinIce(w, me, t) { return input }
         chooseJob(w, pTile, t)
         checkStuck(t)
+        // Between jobs (the short reaction pause): stand still rather than wander off following.
+        if state == .follow && pendingJob != nil { noPathSince = nil; return HeroInput() }
 
         switch state {
         case .job(let id):
@@ -573,12 +613,13 @@ final class CompanionBrain {
         navSignature = snap.signature
         if synchronousNav || nav == nil {
             nav = CompanionNav(snapshot: snap)
+            navBuiltAt = t
             return
         }
         navBuilding = true
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let n = CompanionNav(snapshot: snap)
-            DispatchQueue.main.async { self?.nav = n; self?.navBuilding = false }
+            DispatchQueue.main.async { self?.nav = n; self?.navBuilding = false; self?.navBuiltAt = t }
         }
     }
 
@@ -593,17 +634,18 @@ final class CompanionBrain {
     private func markDone(_ w: GameWorld, _ p: TilePoint, _ t: Double) {
         for job in jobs where !done.contains(job.id) {
             let started = startedAt[job.id]
-            if job.until.event != nil && started == nil { continue }
+            // Event conditions and the door only count once the job has started.
+            if (job.until.event != nil || job.do == .goToDoor) && started == nil { continue }
             if evaluate(job.until, w, p, since: started ?? 0, t) {
                 done.insert(job.id)
                 progress(t)
-                if currentJobId == job.id { state = .follow; move = nil }
+                if currentJobId == job.id { state = .follow; clearMove() }
             }
         }
         // Once the buddy has reached its door it stays there (and waves) until the level ends.
         if state != .door, jobs.contains(where: { $0.do == .goToDoor && done.contains($0.id) }) {
             state = .door
-            move = nil
+            clearMove()
         }
     }
 
@@ -626,7 +668,7 @@ final class CompanionBrain {
         }
         startedAt[job.id] = t
         state = .job(job.id)
-        move = nil
+        clearMove()
         log.append(job.id)
         if let key = job.say, let l = lines.pick(key, now: t, kind: .job) { onSay?(l) }
     }
@@ -634,7 +676,7 @@ final class CompanionBrain {
     private func perform(_ job: CompanionJob, _ w: GameWorld, _ me: HeroBody, _ t: Double) -> HeroInput {
         // Optional jobs (gems) never hold the buddy up for long.
         if job.optional == true, t - (startedAt[job.id] ?? t) > 6 {
-            done.insert(job.id); state = .follow; move = nil
+            done.insert(job.id); state = .follow; clearMove()
             return HeroInput()
         }
         var spot = job.at
@@ -643,7 +685,13 @@ final class CompanionBrain {
         if job.do == .holdPlate, spot == nil, let o = w.level.objects.first(where: { $0.id == job.target }), let x = o.x, let y = o.y {
             spot = TilePoint(x: x, y: y)
         }
-        if let spot, let input = go(to: spot, w, me, t, face: job.face) { return input }
+        if job.do == .collectGem && !me.onGround && hopping == job.id { var hold = HeroInput(); hold.jumpHeld = true; return hold }
+        // Pushing and pulling move the buddy off its spot: once there, keep leaning in.
+        let leaning = (job.do == .pushBlock || job.do == .pullLever) && arrived.contains(job.id)
+        if let spot, !leaning {
+            if let input = go(to: spot, w, me, t, face: job.face) { return input }
+            arrived.insert(job.id)
+        }
         var input = HeroInput()
         switch job.do {
         case .usePower:
@@ -661,6 +709,7 @@ final class CompanionBrain {
         case .collectGem:
             // The gem floats above the spot: hop for it.
             if me.onGround, let g = job.gem, g < w.gems.count, !w.gems[g].collected {
+                hopping = job.id
                 input.jumpPressed = true
                 input.jumpHeld = true
             }
@@ -712,10 +761,12 @@ final class CompanionBrain {
         if let current = move, current.0.kind == .air {
             if !me.onGround { moveAirborne = true }
             let landed = me.onGround && moveAirborne && t - current.start > 0.1
-            if !landed && t - current.start < 2.6 { return drive(current.0, current.start, me, t) }
+            if !landed && t - current.start < 3.4 { return drive(current.0, current.start, me, t) }
             move = nil
         }
         guard me.onGround else { return HeroInput() }
+        // On a lift that is moving: ride it; the map is rebuilt when it stops.
+        if onMovingLift(w, me) { mode = "riding"; noPathSince = nil; return HeroInput() }
         let here = s.key(s.col(me.pos.x), s.row(me.pos.y + 1))
         guard let goal else { noPath(t); return HeroInput() }
         if here == goal {
@@ -729,6 +780,8 @@ final class CompanionBrain {
             // On the graph but the goal is cut off (the ice melted): wait where it is safe.
             if nav.nodes.contains(here) { mode = "nopath-wait"; return HeroInput() }
             // Off the graph (mid-slope, edge of a ledge): edge toward the goal, never into a liquid.
+            // On a lift that stopped after the map was made: it is rebuilt within a moment, so wait rather than walk off.
+            if lastLiftMove >= navBuiltAt && onLift(w, me, moving: false) { mode = "lift-wait"; return HeroInput() }
             mode = "offgraph"
             var i = HeroInput()
             let gx = s.standPoint(goal % s.cols, goal / s.cols).x
@@ -763,6 +816,15 @@ final class CompanionBrain {
         return drive(first, t, me, t)
     }
 
+    private func onMovingLift(_ w: GameWorld, _ me: HeroBody) -> Bool { onLift(w, me, moving: true) }
+
+    private func onLift(_ w: GameWorld, _ me: HeroBody, moving: Bool) -> Bool {
+        let r = me.rect
+        return w.platforms.contains { p in
+            (!moving || p.delta != .zero) && abs(r.minY - p.rect.maxY) < 2 && r.maxX > p.rect.minX + 1 && r.minX < p.rect.maxX - 1
+        }
+    }
+
     private func drive(_ m: NavMove, _ start: Double, _ me: HeroBody, _ t: Double) -> HeroInput {
         guard let nav else { return HeroInput() }
         let s = nav.snap
@@ -774,7 +836,7 @@ final class CompanionBrain {
             i.jumpPressed = e < Physics.fixedStep * 0.5
             i.jumpHeld = e < m.hold
         }
-        if e > 2.6 { move = nil }
+        if e > 3.4 { move = nil }
         return i
     }
 
@@ -821,7 +883,7 @@ final class CompanionBrain {
         guard let myTile = w.heroTile(buddy) else { return nil }
         // Only when following: a buddy at a job spot may be far away on purpose.
         let following = state == .follow
-        let far = following && abs(pTile.x - myTile.x) + abs(pTile.y - myTile.y) > CompanionTuning.catchUpDistanceTiles
+        let far = following && pendingJob == nil && abs(pTile.x - myTile.x) + abs(pTile.y - myTile.y) > CompanionTuning.catchUpDistanceTiles
         let stuck = noPathSince.map { t - $0 > CompanionTuning.noPathSeconds } ?? false
         guard far || stuck, let target = teleportTile(w, near: pTile) else { return nil }
         teleport(w, me: me, to: target, t)
@@ -889,7 +951,7 @@ final class CompanionBrain {
         deaths.removeAll()
         state = .hint(job.id)
         startedAt[job.id] = startedAt[job.id] ?? t
-        move = nil
+        clearMove()
         let key = job.hint ?? "\(buddy.rawValue).hint.generic"
         if let l = lines.pick(lines.has(key) ? key : "\(buddy.rawValue).hint.generic", now: t, kind: .hint) { onSay?(l) }
     }

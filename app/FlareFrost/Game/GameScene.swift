@@ -20,6 +20,7 @@ final class GameScene: SKScene {
     private var gateNodes: [SKNode] = []
     private var platformNodes: [SKNode] = []
     private var blockNodes: [SKNode] = []
+    private var fanNodes: [SKNode] = []
     private var gemNodes: [SKNode] = []
     private var doorNodes: [Hero: SKSpriteNode] = [:]
     private var doorGlows: [Hero: SKSpriteNode] = [:]
@@ -102,12 +103,14 @@ final class GameScene: SKScene {
 
     // MARK: Build
 
-    private var worldTint: Color { world.level.world == 2 ? FFColor.coldBackground : Color(hex: "#1A100C") }
+    private var worldTint: Color { [2: FFColor.coldBackground, 3: Color(hex: "#1C150C"), 4: Color(hex: "#140C22")][world.level.world] ?? Color(hex: "#1A100C") }
+    /// Worlds 1 and 3 use the warm stone art, 2 and 4 the cold.
+    private var warmWorld: Bool { world.level.world % 2 == 1 }
 
     private func build() {
-        backgroundColor = UIColor(world.level.world == 2 ? Color(hex: "#070F1A") : Color(hex: "#100B09"))
+        backgroundColor = UIColor([2: Color(hex: "#070F1A"), 3: Color(hex: "#120D07"), 4: Color(hex: "#0A0612")][world.level.world] ?? Color(hex: "#100B09"))
         let ts = world.ts
-        let warm = world.level.world != 2
+        let warm = warmWorld
         // Cave backdrop (premium P4): dark gradient, far arches and icicles. It runs on past the level
         // edges, under the safe-area bars and the HUD, so the level is not boxed in (review R2-12).
         let m = ts * 12
@@ -159,7 +162,7 @@ final class GameScene: SKScene {
                     // Stone bricks with a light top edge where open air is above (premium P4).
                     for cc in c...end {
                         let open = r > 0 && world.tile(cc, r - 1) != .stone
-                        let n = SKSpriteNode(texture: SceneArt.brick(ts: ts, topEdge: open, warm: world.level.world != 2), size: CGSize(width: ts, height: ts))
+                        let n = SKSpriteNode(texture: SceneArt.brick(ts: ts, topEdge: open, warm: warmWorld), size: CGSize(width: ts, height: ts))
                         n.anchorPoint = .zero; n.position = CGPoint(x: CGFloat(cc) * ts, y: rect.minY); n.zPosition = 1
                         root.addChild(n)
                     }
@@ -332,6 +335,7 @@ final class GameScene: SKScene {
             root.addChild(n)
             blockNodes.append(n)
         }
+        for f in world.fans { let n = fanNode(f); root.addChild(n); fanNodes.append(n) }
         for e in world.elementGates {
             let n = SKShapeNode(rect: e.rect, cornerRadius: 4)
             n.fillColor = UIColor(e.allows == .flare ? FFColor.ember : FFColor.glacier).withAlphaComponent(0.35)
@@ -339,6 +343,40 @@ final class GameScene: SKScene {
             n.zPosition = 6
             root.addChild(n)
         }
+    }
+
+    /// Updraft: a brass grille on the floor and pale streaks rising through the column (World 3).
+    private func fanNode(_ f: FanState) -> SKNode {
+        let node = SKNode()
+        node.position = f.rect.origin
+        node.zPosition = 4
+        let glow = SKShapeNode(rect: CGRect(x: 2, y: 0, width: f.rect.width - 4, height: f.rect.height), cornerRadius: 6)
+        glow.fillColor = UIColor(Color(hex: "#D9A066")).withAlphaComponent(0.10)
+        glow.strokeColor = UIColor(Color(hex: "#D9A066")).withAlphaComponent(0.25)
+        glow.lineWidth = 1
+        node.addChild(glow)
+        let grille = SKShapeNode(rect: CGRect(x: 1, y: -3, width: f.rect.width - 2, height: 6), cornerRadius: 2)
+        grille.fillColor = UIColor(Color(hex: "#8A6A3E")); grille.strokeColor = UIColor(Color(hex: "#D9A066")); grille.lineWidth = 1
+        node.addChild(grille)
+        let streaks = SKNode()
+        streaks.name = "streaks"
+        let count = max(2, Int(f.rect.width / 10))
+        for i in 0..<count {
+            let x = f.rect.width * (CGFloat(i) + 0.5) / CGFloat(count)
+            let line = SKSpriteNode(color: UIColor.white.withAlphaComponent(0.35), size: CGSize(width: 2, height: 18))
+            line.position = CGPoint(x: x, y: 10)
+            line.anchorPoint = CGPoint(x: 0.5, y: 0)
+            let travel = max(20, f.rect.height - 28)
+            let offset = Double(i) * 0.37
+            let rise = SKAction.sequence([
+                .moveTo(y: 6, duration: 0), .fadeAlpha(to: 0.9, duration: 0.1),
+                .moveBy(x: 0, y: travel, duration: 1.1), .fadeAlpha(to: 0, duration: 0.15)])
+            line.alpha = 0
+            line.run(.sequence([.wait(forDuration: offset.truncatingRemainder(dividingBy: 1.2)), .repeatForever(rise)]))
+            streaks.addChild(line)
+        }
+        node.addChild(streaks)
+        return node
     }
 
     /// Rune doors with gold frames and a glow in the hero colour (premium P4).
@@ -513,6 +551,11 @@ final class GameScene: SKScene {
         }
         for (i, p) in world.platforms.enumerated() where i < platformNodes.count { platformNodes[i].position = p.origin }
         for (i, b) in world.blocks.enumerated() where i < blockNodes.count { blockNodes[i].position = b.origin }
+        for (i, f) in world.fans.enumerated() where i < fanNodes.count {
+            let on = world.fanOn(f)
+            fanNodes[i].childNode(withName: "streaks")?.isHidden = !on
+            fanNodes[i].alpha = on ? 1 : 0.55
+        }
         for (i, g) in world.gems.enumerated() where i < gemNodes.count {
             if g.collected && !gemNodes[i].isHidden {
                 gemNodes[i].isHidden = true
