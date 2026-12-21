@@ -20,8 +20,8 @@
   "..........................",
   "..........................",
   "..........................",
-  "##########LLLLLL##########",
-  "##########LLLLLL##########"
+  "##########LLLLL###########",
+  "##########LLLLL###########"
  ],
  "spawns": {
   "flare": {
@@ -91,7 +91,7 @@
     "y": 4
    },
    "to": {
-    "x": 14,
+    "x": 13,
     "y": 4
    },
    "speed": 2,
@@ -109,7 +109,7 @@
   {
    "id": "fan2",
    "type": "fan",
-   "x": 23,
+   "x": 15,
    "y": 9,
    "width": 1,
    "height": 7,
@@ -121,7 +121,7 @@
  "hints": [
   "Frost rides the left fan and steps onto the ferry at the top.",
   "Flare stands on the plate at the bottom of the lava: the ferry carries Frost over to the high ledge.",
-  "Frost stands on the plate up there. It starts the fan at the far right for Flare."
+  "Frost stands on the plate up there. It starts the fan by the lava for Flare."
  ],
  "companion": {
   "version": 1,

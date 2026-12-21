@@ -251,7 +251,7 @@ export default [
       '##########LL#LLL##########',
     ],
     spawns: { flare: { x: 7, y: 9 }, frost: { x: 5, y: 9 } },
-    doors: { flare: { x: 19, y: 8 }, frost: { x: 19, y: 2 } },
+    doors: { flare: { x: 18, y: 8 }, frost: { x: 19, y: 2 } },
     gems: [{ hero: 'flare', x: 11, y: 11 }, { hero: 'flare', x: 18, y: 9 }, { hero: 'frost', x: 8, y: 8 }, { hero: 'frost', x: 15, y: 3 }],
     objects: [
       { id: 'plate1', type: 'pressurePlate', x: 14, y: 11, width: 1 },
@@ -292,8 +292,8 @@ export default [
       '..........................',
       '..........................',
       '..........................',
-      '##########LLLLLL##########',
-      '##########LLLLLL##########',
+      '##########LLLLL###########',
+      '##########LLLLL###########',
     ],
     spawns: { flare: { x: 5, y: 9 }, frost: { x: 7, y: 9 } },
     doors: { flare: { x: 21, y: 2 }, frost: { x: 19, y: 2 } },
@@ -301,11 +301,11 @@ export default [
     objects: [
       { id: 'fan1', type: 'fan', x: 8, y: 9, width: 1, height: 7, activeWhile: [] },
       { id: 'plateF', type: 'pressurePlate', x: 12, y: 11, width: 1 },
-      { id: 'ferry', type: 'movingPlatform', width: 2, from: { x: 9, y: 4 }, to: { x: 14, y: 4 }, speed: 2, activeWhile: ['plateF'] },
+      { id: 'ferry', type: 'movingPlatform', width: 2, from: { x: 9, y: 4 }, to: { x: 13, y: 4 }, speed: 2, activeWhile: ['plateF'] },
       { id: 'plate2', type: 'pressurePlate', x: 17, y: 3, width: 1 },
-      { id: 'fan2', type: 'fan', x: 23, y: 9, width: 1, height: 7, activeWhile: ['plate2'] },
+      { id: 'fan2', type: 'fan', x: 15, y: 9, width: 1, height: 7, activeWhile: ['plate2'] },
     ],
-    hints: ['Frost rides the left fan and steps onto the ferry at the top.', 'Flare stands on the plate at the bottom of the lava: the ferry carries Frost over to the high ledge.', 'Frost stands on the plate up there. It starts the fan at the far right for Flare.'],
+    hints: ['Frost rides the left fan and steps onto the ferry at the top.', 'Flare stands on the plate at the bottom of the lava: the ferry carries Frost over to the high ledge.', 'Frost stands on the plate up there. It starts the fan by the lava for Flare.'],
     companion: {
       flare: [
         { id: 'fl5', do: 'goToDoor', when: { objectOn: 'plate2' }, until: { atDoor: true } },

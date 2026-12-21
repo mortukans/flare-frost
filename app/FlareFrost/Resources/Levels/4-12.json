@@ -153,32 +153,11 @@
    ]
   },
   {
-   "id": "trapHigh0",
+   "id": "trapHigh",
    "type": "gate",
    "x": 20,
    "y": 4,
-   "height": 1,
-   "openWhen": [
-    "plate6",
-    "lever8"
-   ]
-  },
-  {
-   "id": "trapHigh",
-   "type": "gate",
-   "x": 21,
-   "y": 4,
-   "height": 1,
-   "openWhen": [
-    "plate6",
-    "lever8"
-   ]
-  },
-  {
-   "id": "trapHigh2",
-   "type": "gate",
-   "x": 22,
-   "y": 4,
+   "width": 3,
    "height": 1,
    "openWhen": [
     "plate6",
@@ -192,20 +171,11 @@
    "y": 3
   },
   {
-   "id": "trapFrost0",
+   "id": "trapFrost",
    "type": "gate",
    "x": 23,
    "y": 4,
-   "height": 1,
-   "openWhen": [
-    "leverU"
-   ]
-  },
-  {
-   "id": "trapFrost",
-   "type": "gate",
-   "x": 24,
-   "y": 4,
+   "width": 2,
    "height": 1,
    "openWhen": [
     "leverU"

@@ -45,6 +45,9 @@ jobs:
       - name: Validate levels
         run: node tools/validate-levels.mjs
 
+      - name: Nothing under the controls on any device (JS copy of the unit test)
+        run: node tools/control-check.mjs
+
       - name: Play every level with two bots (JS copy of the simulation)
         run: node tools/sim/run.mjs --seeds 2
 

@@ -54,7 +54,7 @@ export class World {
       case 'pressurePlate': { const w = (o.width ?? 1) * ts, b = this.tileRect(x, y); this.plates.push({ id: o.id, rect: R(b.x + 2, b.y, w - 4, 6), pressed: false }); break; }
       case 'lever': this.levers.push({ id: o.id, rect: inset(this.tileRect(x, y), 6, 0), on: false, touching: new Set() }); break;
       case 'gate': { const h = (o.height ?? 2) * ts, bottom = this.tileRect(x, y + (o.height ?? 2) - 1).y;
-        this.gates.push({ id: o.id, rect: R(x * ts + 4, bottom, ts - 8, h), openWhen: o.openWhen ?? [], open: false, amount: 0 }); break; }
+        this.gates.push({ id: o.id, rect: R(x * ts + 4, bottom, (o.width ?? 1) * ts - 8, h), openWhen: o.openWhen ?? [], open: false, amount: 0 }); break; }
       case 'movingPlatform': { const w = (o.width ?? 2) * ts;
         const from = o.from ? this.tileRect(o.from.x, o.from.y) : this.tileRect(x, y); const to = o.to ? this.tileRect(o.to.x, o.to.y) : from;
         this.platforms.push({ id: o.id, from: { x: from.x, y: from.y }, to: { x: to.x, y: to.y }, size: { w, h: 14 }, speed: (o.speed ?? 2) * ts,

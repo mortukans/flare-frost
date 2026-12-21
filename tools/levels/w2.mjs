@@ -1,5 +1,9 @@
 // World 2: Glacier Halls. Level sources; node tools/make-levels.mjs writes app/FlareFrost/Resources/Levels/<id>.json.
 // Format and rules: tools/levels/README.md.
+// Helpers (same as World 1): a latch is a job that never runs and only records when its `until` first held.
+const NEVER = { gemCollected: 99 };
+const latch = (id, until) => ({ id, do: 'waitAt', optional: true, when: NEVER, until });
+
 export default [
   {
     id: "2-1",
@@ -108,7 +112,7 @@ export default [
       '##########WWWW############',
     ],
     spawns: {"flare":{"x":5,"y":9},"frost":{"x":7,"y":9}},
-    doors: {"flare":{"x":19,"y":8},"frost":{"x":23,"y":4}},
+    doors: {"flare":{"x":18,"y":8},"frost":{"x":23,"y":4}},
     gems: [{"hero":"flare","x":14,"y":8},{"hero":"flare","x":20,"y":6},{"hero":"frost","x":12,"y":11},{"hero":"frost","x":22,"y":4}],
     objects: [
       {"id":"block1","type":"pushBlock","x":9,"y":9},
@@ -244,7 +248,7 @@ export default [
       '##########################',
     ],
     spawns: {"flare":{"x":5,"y":9},"frost":{"x":7,"y":9}},
-    doors: {"flare":{"x":18,"y":8},"frost":{"x":19,"y":8}},
+    doors: {"flare":{"x":18,"y":8},"frost":{"x":16,"y":8}},
     gems: [{"hero":"flare","x":13,"y":8},{"hero":"flare","x":16,"y":8},{"hero":"frost","x":9,"y":8},{"hero":"frost","x":14,"y":8}],
     objects: [
       {"id":"block1","type":"pushBlock", "sinks": true,"x":9,"y":9},
@@ -378,7 +382,7 @@ export default [
       '#######WWWWW#LLIII########',
     ],
     spawns: {"flare":{"x":5,"y":9},"frost":{"x":3,"y":7}},
-    doors: {"flare":{"x":22,"y":6},"frost":{"x":18,"y":8}},
+    doors: { flare: { x: 16, y: 8 }, frost: { x: 18, y: 8 } },
     gems: [{"hero":"flare","x":14,"y":11},{"hero":"flare","x":21,"y":7},{"hero":"frost","x":9,"y":11},{"hero":"frost","x":14,"y":9}],
     objects: [
       {"id":"plate1","type":"pressurePlate","x":18,"y":9,"width":1},
@@ -632,45 +636,54 @@ export default [
     id: "2-15",
     name: "Glacier Heart",
     parSeconds: 60,
+    // Designer R5: the finale has its own layout (it reused 2-7's lake). Frozen lake, ice pillar, a lever
+    // that opens the stair gate, then a timed freeze on the high basin and the ice wall in front of the doors.
     tiles: [
       '..........................',
-      '.....IIIIIIII.............',
+      '..........................',
       '.....I....................',
       '.....I....................',
-      '.#####WWWWWW#.............',
-      '#############.............',
-      '...............######.....',
-      '.................#........',
-      '######........#..#....#...',
-      '######........#..#....#...',
-      '######WWWWWW######W#######',
-      '######WWWWWWWWWWWWW#######',
+      '########WWWWW######.......',
+      '##################........',
+      '##################.###....',
+      '..........................',
+      '#####.........I........###',
+      '#####.........I...........',
+      '#######WWWWWW#############',
+      '#######WWWWWW#############',
     ],
-    spawns: {"flare":{"x":5,"y":7},"frost":{"x":3,"y":7}},
+    spawns: {"flare":{"x":5,"y":9},"frost":{"x":3,"y":7}},
     doors: {"flare":{"x":2,"y":2},"frost":{"x":4,"y":2}},
-    gems: [{"hero":"flare","x":2,"y":6},{"hero":"flare","x":15,"y":5},{"hero":"frost","x":16,"y":11},{"hero":"frost","x":19,"y":9}],
+    gems: [{"hero":"flare","x":15,"y":8},{"hero":"flare","x":16,"y":2},{"hero":"frost","x":9,"y":11},{"hero":"frost","x":1,"y":3}],
     objects: [
-      {"id":"plateW","type":"pressurePlate","x":7,"y":11,"width":2},
-      {"id":"gate1","type":"gate","x":12,"y":6,"height":4,"openWhen":["plateW"]},
-      {"id":"lever1","type":"lever","x":13,"y":9},
-      {"id":"gate2","type":"gate","x":14,"y":11,"height":1,"openWhen":["lever1"]},
+      {"id":"lever1","type":"lever","x":16,"y":9},
+      {"id":"gate1","type":"gate","x":17,"y":2,"height":2,"openWhen":["lever1"]},
     ],
-    hints: ["Frost dives onto the plate at the bottom of the lake and freezes the lake from below. Flare walks over the ice, through the gate and over the lever.","The lever opens Frost's underwater tunnel. Up on the roof, Flare melts the ice strip from the edge of the basin BEFORE Frost freezes the basin.","Frost swims out, climbs up and freezes the basin. Walk over it to the doors."],
+    hints: ["Frost freezes the lake so Flare can walk over it. Flare melts the ice pillar on the island.","Flare pulls the lever: the gate at the top of the stairs opens.","Frost freezes the high basin; Flare crosses before it thaws and melts the ice wall by the doors."],
     companion: {
       flare: [
-        {"id":"fl1","do":"collectGem","gem":0,"optional":true,"until":{"gemCollected":0}},
-        {"id":"fl2","do":"waitAt","at":{"x":5,"y":7},"face":"right","until":{"event":"waterFrozen"},"say":"flare.waitFreeze","hint":"flare.hint.playerFreeze","hintPoint":{"x":8,"y":10}},
-        {"id":"fl7","do":"goToDoor","when":{"after":["fl2"],"event":"iceMelted","playerNear":{"x":12,"y":3,"r":0}},"until":{"atDoor":true}},
-        {"id":"fl6","do":"waitAt","at":{"x":12,"y":3},"face":"left","when":{"after":["fl2"],"event":"iceMelted"},"until":{"atDoor":true},"say":"flare.waitFreeze","hint":"flare.hint.playerFreeze","hintPoint":{"x":9,"y":4}},
-        {"id":"fl4","do":"usePower","at":{"x":12,"y":3},"face":"left","when":{"after":["fl2"],"objectOn":"lever1"},"until":{"atDoor":true},"say":"flare.offerMelt","hint":"flare.hint.generic","hintPoint":{"x":12,"y":1}},
-        {"id":"fl3","do":"pullLever","target":"lever1","at":{"x":13,"y":9},"face":"right","when":{"after":["fl2"]},"until":{"atDoor":true},"say":"flare.lever","hint":"flare.hint.lever","hintPoint":{"x":13,"y":9}},
+        {"id":"fl8","do":"goToDoor","when":{"after":["fl7"]},"until":{"atDoor":true}},
+        {"id":"fl7","do":"usePower","at":{"x":6,"y":3},"face":"left","when":{"after":["fl5"]},"until":{"event":"iceMelted"},"say":"flare.offerMelt","hint":"flare.hint.generic","hintPoint":{"x":5,"y":3}},
+        {"id":"fl4","do":"collectGem","gem":1,"optional":true,"when":{"after":["gateOpen"]},"until":{"gemCollected":1}},
+        {"id":"fl5","do":"waitAt","at":{"x":13,"y":3},"face":"left","when":{"after":["gateOpen"]},"until":{"event":"waterFrozen"},"say":"flare.waitFreeze","hint":"flare.hint.playerFreeze","hintPoint":{"x":10,"y":4}},
+        {"id":"fl0","do":"collectGem","gem":0,"optional":true,"when":{"after":["fl2"]},"until":{"gemCollected":0}},
+        {"id":"fl3","do":"pullLever","target":"lever1","at":{"x":16,"y":9},"face":"right","when":{"after":["fl2"]},"until":NEVER,"say":"flare.lever","hint":"flare.hint.lever","hintPoint":{"x":16,"y":9}},
+        {"id":"fl2","do":"usePower","at":{"x":13,"y":9},"face":"right","when":{"after":["fl1"]},"until":{"event":"iceMelted"},"say":"flare.offerMelt","hint":"flare.hint.generic","hintPoint":{"x":14,"y":9}},
+        {"id":"fl1","do":"waitAt","at":{"x":6,"y":9},"face":"right","until":{"event":"waterFrozen"},"say":"flare.waitFreeze","hint":"flare.hint.playerFreeze","hintPoint":{"x":9,"y":10}},
+        latch("gateOpen", {"objectOn":"gate1"}),
       ],
       frost: [
-        {"id":"fr4","do":"goToDoor","when":{"event":"iceMelted","playerPast":{"x":4,"dir":"left"}},"until":{"atDoor":true}},
-        {"id":"fr3","do":"usePower","at":{"x":12,"y":3},"face":"left","when":{"objectOn":"lever1","event":"iceMelted"},"until":{"atDoor":true},"say":"frost.offerFreeze","hint":"frost.hint.freeze","hintPoint":{"x":9,"y":4}},
-        {"id":"fr3w","do":"waitAt","at":{"x":13,"y":5},"face":"left","when":{"objectOn":"lever1"},"until":{"atDoor":true},"hint":"frost.hint.generic","hintPoint":{"x":12,"y":1}},
-        {"id":"fr1","do":"usePower","at":{"x":7,"y":11},"face":"right","until":{"playerPast":{"x":12}},"say":"frost.offerFreeze","hint":"frost.hint.freeze","hintPoint":{"x":8,"y":10}},
-        {"id":"fr2","do":"holdPlate","target":"plateW","at":{"x":7,"y":11},"when":{"after":["fr1"]},"until":{"atDoor":true},"hint":"frost.hint.plate","hintPoint":{"x":7,"y":11}},
+        {"id":"fr0","do":"collectGem","gem":3,"optional":true,"when":{"after":["fr6"]},"until":{"gemCollected":3}},
+        {"id":"fr7","do":"goToDoor","when":{"after":["fr6"]},"until":{"atDoor":true}},
+        {"id":"fr6","do":"waitAt","at":{"x":7,"y":3},"face":"left","when":{"after":["fr5"]},"until":{"playerNear":{"x":3,"y":3,"r":2}}},
+        {"id":"fr5","do":"usePower","at":{"x":14,"y":3},"face":"left","when":{"after":["flareAtBasin"]},"until":{"playerNear":{"x":6,"y":3,"r":1}},"say":"frost.offerFreeze","hint":"frost.hint.freeze","hintPoint":{"x":10,"y":4}},
+        {"id":"fr4","do":"waitAt","at":{"x":15,"y":3},"face":"left","when":{"after":["gateOpen"]},"until":NEVER},
+        {"id":"fr2","do":"collectGem","gem":2,"optional":true,"when":{"after":["flareOver1"]},"until":{"gemCollected":2}},
+        {"id":"fr3","do":"waitAt","at":{"x":12,"y":9},"face":"right","when":{"after":["flareOver1"]},"until":NEVER,"hint":"frost.hint.generic","hintPoint":{"x":16,"y":9}},
+        {"id":"fr1","do":"usePower","at":{"x":6,"y":9},"face":"right","until":{"playerPast":{"x":12}},"say":"frost.offerFreeze","hint":"frost.hint.freeze","hintPoint":{"x":9,"y":10}},
+        latch("flareOver1", {"playerPast":{"x":12}}),
+        latch("gateOpen", {"objectOn":"gate1"}),
+        latch("flareAtBasin", {"playerNear":{"x":13,"y":3,"r":0}}),
       ],
     },
   },

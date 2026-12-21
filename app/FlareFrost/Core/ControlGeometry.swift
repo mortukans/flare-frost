@@ -26,7 +26,10 @@ struct LevelFrame: Equatable {
         let scale = min(w / worldW, h / worldH)
         let x = fit.left + (w - worldW * scale) / 2
         // GameScene positions from the bottom; convert to a top-left origin.
-        let yFromBottom = fit.bottom + (h - worldH * scale) / 2
+        var yFromBottom = fit.bottom + (h - worldH * scale) / 2
+        // R4-4 (same rule as GameScene.layoutRoot): centre on the whole screen when that still clears the HUD.
+        let centred = (screen.height - worldH * scale) / 2
+        if centred > yFromBottom, centred + worldH * scale <= screen.height - fit.top { yFromBottom = centred }
         let y = screen.height - yFromBottom - worldH * scale
         return LevelFrame(rect: CGRect(x: x, y: y, width: worldW * scale, height: worldH * scale), tile: tileSize * scale, cols: cols, rows: rows)
     }

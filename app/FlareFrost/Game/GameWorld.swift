@@ -153,7 +153,9 @@ final class GameWorld {
         case .gate:
             let h = CGFloat(o.height ?? 2) * ts
             let bottom = tileRect(x, y + (o.height ?? 2) - 1).minY
-            gates.append(GateState(id: o.id, rect: CGRect(x: CGFloat(x) * ts + 4, y: bottom, width: ts - 8, height: h), openWhen: o.openWhen ?? []))
+            // `width` > 1: one wide gate (a trapdoor row) instead of several 1-tile gates (R5 density).
+            let w = CGFloat(o.width ?? 1) * ts
+            gates.append(GateState(id: o.id, rect: CGRect(x: CGFloat(x) * ts + 4, y: bottom, width: w - 8, height: h), openWhen: o.openWhen ?? []))
         case .movingPlatform:
             let w = CGFloat(o.width ?? 2) * ts
             let from = o.from.map { tileRect($0.x, $0.y).origin } ?? tileRect(x, y).origin

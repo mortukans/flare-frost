@@ -129,11 +129,17 @@ final class GameWorldTests: XCTestCase {
                     for h in Hero.allCases {
                         let s = l.spawn(for: h)!, d = l.door(for: h)!
                         things.append(("\(h) spawn", frame.tileRect(s.x, s.y)))
-                        things.append(("\(h) door", frame.tileRect(d.x, d.y, height: 2)))
+                        // R4-8: half a tile of clear space around each door, so the Power ring never touches it.
+                        things.append(("\(h) door", frame.tileRect(d.x, d.y, height: 2).insetBy(dx: -frame.tile / 2, dy: -frame.tile / 2)))
                     }
                     for gem in l.gems { things.append(("gem \(gem.x),\(gem.y)", frame.tileRect(gem.x, gem.y))) }
                     for o in l.objects where [.pressurePlate, .lever, .pushBlock].contains(o.type) {
                         things.append((o.id, frame.tileRect(o.x!, o.y!, width: o.width ?? 1)))
+                    }
+                    // R5-5: a fan's housing and its whole air column.
+                    for o in l.objects where o.type == .fan {
+                        let h = o.height ?? 4
+                        things.append(("\(o.id) (fan)", frame.tileRect(o.x!, o.y! - h + 1, width: o.width ?? 1, height: h)))
                     }
                     // R3-11: water, lava and ooze in the bottom rows, plus one tile past each end of a pool.
                     for (y, row) in l.tiles.enumerated() where y >= l.height - 4 {
@@ -147,7 +153,7 @@ final class GameWorldTests: XCTestCase {
                         XCTAssertFalse(hit, "\(name)\(leftHanded ? " left-handed" : ""): a control covers \(id) \(what)")
                     }
                 }
-                print("R2-1 \(name)\(leftHanded ? " (left-handed)" : ""): tile \(Int(frame.tile)) pt, Jump \(Int(g.jumpSize)) pt, Power \(Int(g.powerSize)) pt, \(allLevelIds.count) levels clear (hazards included)")
+                print("R2-1 \(name)\(leftHanded ? " (left-handed)" : ""): tile \(Int(frame.tile)) pt, Jump \(Int(g.jumpSize)) pt, Power \(Int(g.powerSize)) pt, \(allLevelIds.count) levels clear (hazards, door margins and fans included; tools/control-check.mjs is the JS copy)")
             }
         }
     }
