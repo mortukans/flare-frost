@@ -89,6 +89,76 @@
  ],
  "companion": {
   "version": 1,
+  "flare": [
+   {
+    "id": "fl1",
+    "do": "pullLever",
+    "target": "lever1",
+    "at": {
+     "x": 5,
+     "y": 9
+    },
+    "face": "left",
+    "until": {
+     "objectOn": "lever1"
+    },
+    "say": "flare.lever",
+    "hint": "flare.hint.lever",
+    "hintPoint": {
+     "x": 5,
+     "y": 9
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "collectGem",
+    "gem": 0,
+    "optional": true,
+    "when": {
+     "after": [
+      "fl1"
+     ]
+    },
+    "until": {
+     "gemCollected": 0
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "waitAt",
+    "at": {
+     "x": 13,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "after": [
+      "fl1"
+     ]
+    },
+    "until": {
+     "event": "waterFrozen"
+    },
+    "say": "flare.waitFreeze",
+    "hint": "flare.hint.playerFreeze",
+    "hintPoint": {
+     "x": 16,
+     "y": 10
+    }
+   },
+   {
+    "id": "fl4",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fl3"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   }
+  ],
   "frost": [
    {
     "id": "fr0",
@@ -155,76 +225,6 @@
     "when": {
      "after": [
       "fr1"
-     ]
-    },
-    "until": {
-     "atDoor": true
-    }
-   }
-  ],
-  "flare": [
-   {
-    "id": "fl1",
-    "do": "pullLever",
-    "target": "lever1",
-    "at": {
-     "x": 5,
-     "y": 9
-    },
-    "face": "left",
-    "until": {
-     "objectOn": "lever1"
-    },
-    "say": "flare.lever",
-    "hint": "flare.hint.lever",
-    "hintPoint": {
-     "x": 5,
-     "y": 9
-    }
-   },
-   {
-    "id": "fl2",
-    "do": "collectGem",
-    "gem": 0,
-    "optional": true,
-    "when": {
-     "after": [
-      "fl1"
-     ]
-    },
-    "until": {
-     "gemCollected": 0
-    }
-   },
-   {
-    "id": "fl3",
-    "do": "waitAt",
-    "at": {
-     "x": 13,
-     "y": 9
-    },
-    "face": "right",
-    "when": {
-     "after": [
-      "fl1"
-     ]
-    },
-    "until": {
-     "event": "waterFrozen"
-    },
-    "say": "flare.waitFreeze",
-    "hint": "flare.hint.playerFreeze",
-    "hintPoint": {
-     "x": 16,
-     "y": 10
-    }
-   },
-   {
-    "id": "fl4",
-    "do": "goToDoor",
-    "when": {
-     "after": [
-      "fl3"
      ]
     },
     "until": {

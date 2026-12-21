@@ -1,0 +1,462 @@
+// JavaScript copy of app/FlareFrost/Game/Companion.swift (nav graph + brain, no lines). Keep in step with Swift.
+import { Physics, Fan, HERO_W, HERO_H, R, maxX, maxY, midX, inset, off, hits, isSolidTile, kills, other } from './world.mjs';
+
+export const Tuning = {
+  followMinTiles: 2, followMaxTiles: 3, reactionDelay: [0.25, 0.45], replanInterval: 0.25, catchUpDistanceTiles: 9, noPathSeconds: 3,
+  frozenWaterMinSecondsLeft: 2.5, stuckSeconds: 60, stuckDeaths: 3, hintLevel2Delay: 45, maxNudgesPerAttempt: 3, usePowerRetry: 1.5, maxGemDetour: 12,
+};
+
+// SplitMix64, as CompanionRNG in Swift.
+export class RNG {
+  constructor(seed) { this.s = BigInt.asUintN(64, BigInt(seed)); }
+  next() {
+    this.s = BigInt.asUintN(64, this.s + 0x9E3779B97F4A7C15n);
+    let z = this.s;
+    z = BigInt.asUintN(64, (z ^ (z >> 30n)) * 0xBF58476D1CE4E5B9n);
+    z = BigInt.asUintN(64, (z ^ (z >> 27n)) * 0x94D049BB133111EBn);
+    return z ^ (z >> 31n);
+  }
+  double(lo, hi) { return lo + (hi - lo) * (Number(this.next() >> 11n) * 2 ** -53); }
+}
+
+export function navSnapshot(w, hero) {
+  const ice = new Set();
+  for (let r = 0; r < w.rows; r++) for (let c = 0; c < w.cols; c++) if (w.tile(c, r) === 'W' && w.frozenTimeLeft(c, r) >= Tuning.frozenWaterMinSecondsLeft) ice.add(w.key(c, r));
+  const solids = [];
+  for (const g of w.gates) if (g.amount < 0.9) solids.push(g.rect);
+  for (const e of w.elementGates) if (e.allows !== hero) solids.push(e.rect);
+  for (const b of w.blocks) solids.push(w.blockRect(b));
+  for (const p of w.platforms) solids.push(w.platRect(p));
+  const fans = w.fans.filter((f) => w.fanOn(f)).map((f) => f.rect);
+  const avoid = new Set();
+  for (const l of w.levers) if (l.on) avoid.add(w.key(w.col(midX(l.rect)), w.row(l.rect.y + l.rect.h / 2)));
+  const grid = w.tiles.map((r) => r.slice());
+  let sig = `${[...ice].sort((a, b) => a - b)}|${w.gates.map((g) => g.amount < 0.9)}|${w.melted.size}|${[...avoid].sort((a, b) => a - b)}|`;
+  sig += w.platforms.map((p) => `${Math.trunc(p.origin.x / 8)},${Math.trunc(p.origin.y / 8)}`).join(';');
+  sig += '|' + w.blocks.map((b) => `${Math.trunc(b.origin.x / 16)},${Math.trunc(b.origin.y / 16)}`).join(';');
+  sig += '|' + fans.length;
+  return new Snap({ hero, cols: w.cols, rows: w.rows, ts: w.ts, tiles: grid, solidIce: ice, objectSolids: solids, fans, avoid, signature: sig });
+}
+
+export class Snap {
+  constructor(o) { Object.assign(this, o); }
+  key(c, r) { return r * this.cols + c; }
+  tile(c, r) { return r < 0 || r >= this.rows || c < 0 || c >= this.cols ? '#' : this.tiles[r][c]; }
+  tileRect(c, r) { return R(c * this.ts, (this.rows - 1 - r) * this.ts, this.ts, this.ts); }
+  col(x) { return Math.floor(x / this.ts); }
+  row(y) { return this.rows - 1 - Math.floor(y / this.ts); }
+  tileSolid(c, r) { const t = this.tile(c, r); return isSolidTile(t) || (t === 'W' && this.solidIce.has(this.key(c, r))); }
+  lethal(c, r) { const t = this.tile(c, r); return kills(t, this.hero) && !(t === 'W' && this.solidIce.has(this.key(c, r))); }
+  safeLiquid(c, r) { const t = this.tile(c, r); return (t === 'W' && this.hero === 'frost' && !this.solidIce.has(this.key(c, r))) || (t === 'L' && this.hero === 'flare'); }
+  solid(rect) {
+    const c0 = this.col(rect.x), c1 = this.col(maxX(rect) - 0.001), r0 = this.row(maxY(rect) - 0.001), r1 = this.row(rect.y);
+    if (r0 <= r1 && c0 <= c1) for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (this.tileSolid(c, r)) return true;
+    return this.objectSolids.some((s) => hits(s, rect));
+  }
+  touchesLethal(rect) {
+    const r = inset(rect, 2, 2);
+    const c0 = this.col(r.x), c1 = this.col(maxX(r)), r0 = this.row(maxY(r)), r1 = this.row(r.y);
+    if (r0 > r1 || c0 > c1) return false;
+    for (let rr = r0; rr <= r1; rr++) for (let c = c0; c <= c1; c++) if (this.lethal(c, rr)) return true;
+    return false;
+  }
+  inFan(body) { return this.fans.some((f) => hits(f, inset(body, 3, 0))); }
+  standPoint(c, r) { return { x: (c + 0.5) * this.ts, y: (this.rows - 1 - r) * this.ts }; }
+  heroRect(p) { return R(p.x - HERO_W / 2, p.y, HERO_W, HERO_H); }
+  standable(c, r) {
+    if (c < 0 || c >= this.cols || r < 0 || r >= this.rows) return false;
+    const body = this.heroRect(this.standPoint(c, r));
+    if (this.solid(inset(body, 1, 1)) || this.touchesLethal(body)) return false;
+    return this.solid(R(body.x + 2, body.y - 3, body.w - 4, 3));
+  }
+}
+
+const moveId = (m) => `${m.from}>${m.to}${m.jump ? 'j' : 'f'}`;
+const steer = (x, targetX, t, delay) => { if (t < delay) return 0; const dx = targetX - x; if (Math.abs(dx) < 3) return 0; return Math.max(-1, Math.min(1, dx / 20)); };
+
+export class Nav {
+  static holds = [0.05, 0.14, 0.26, 1.0];
+  constructor(snap) {
+    this.snap = snap; this.nodes = new Set(); this.edges = new Map();
+    this.delays = snap.fans.length ? [0, 0.22, 0.6, 1.0, 1.5] : [0, 0.22];
+    this.build();
+  }
+  build() {
+    const s = this.snap;
+    for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++) if (s.standable(c, r)) this.nodes.add(s.key(c, r));
+    for (const k of this.nodes) {
+      const c = k % s.cols, r = Math.floor(k / s.cols);
+      const out = [], reached = new Set([k]);
+      for (const dc of [-1, 1]) if (this.nodes.has(s.key(c + dc, r))) {
+        out.push({ kind: 'walk', from: k, to: s.key(c + dc, r), jump: false, hold: 0, moveDelay: 0, cost: 1 + this.avoidCost(c + dc, r) });
+        reached.add(s.key(c + dc, r));
+      }
+      for (const dc of [-1, 1]) {
+        const land = this.simulate(c, r, c + dc, false, 0, 0);
+        if (land != null && !reached.has(land)) { reached.add(land); out.push({ kind: 'air', from: k, to: land, jump: false, hold: 0, moveDelay: 0, cost: this.cost(k, land) + 0.5 }); }
+      }
+      for (let dc = -5; dc <= 5; dc++) for (const delay of this.delays) {
+        if (delay > 0 && dc === 0) continue;
+        for (const hold of Nav.holds) {
+          const land = this.simulate(c, r, c + dc, true, hold, delay);
+          if (land == null || reached.has(land)) continue;
+          reached.add(land);
+          out.push({ kind: 'air', from: k, to: land, jump: true, hold, moveDelay: delay, cost: this.cost(k, land) + 1.5 });
+        }
+      }
+      this.edges.set(k, out);
+    }
+  }
+  avoidCost(c, r) { return this.snap.avoid.has(this.snap.key(c, r)) ? 30 : 0; }
+  cost(a, b) {
+    const s = this.snap, ca = a % s.cols, ra = Math.floor(a / s.cols), cb = b % s.cols, rb = Math.floor(b / s.cols);
+    return Math.abs(ca - cb) + Math.abs(ra - rb) * 0.7 + this.avoidCost(cb, rb);
+  }
+  simulate(c, r, tc, jump, hold, delay) {
+    const s = this.snap;
+    if (tc < 0 || tc >= s.cols) return null;
+    let p = s.standPoint(c, r); const v = { dx: 0, dy: 0 };
+    let onGround = true, cut = jump;
+    const targetX = (tc + 0.5) * s.ts, dt = Physics.fixedStep;
+    if (jump) { v.dy = Physics.jumpVelocity; onGround = false; }
+    let t = 0, left = false, settled = 0, blocked = 0;
+    const horizon = s.fans.length ? 3.2 : 2.4;
+    while (t < horizon) {
+      const body = s.heroRect(p);
+      const liquid = s.safeLiquid(s.col(midX(body)), s.row(body.y + body.h / 2));
+      const mx = steer(p.x, targetX, t, delay);
+      const accel = onGround ? Physics.groundAcceleration : Physics.airAcceleration;
+      const target = mx * Physics.runSpeed * (liquid ? 0.75 : 1), dv = accel * dt;
+      if (v.dx < target) v.dx = Math.min(target, v.dx + dv); else if (v.dx > target) v.dx = Math.max(target, v.dx - dv);
+      if (cut && t >= hold && v.dy > 0) { v.dy *= Physics.jumpCutMultiplier; cut = false; }
+      if (v.dy <= 0) cut = false;
+      v.dy = Math.max(-Physics.maxFallSpeed, v.dy - Physics.gravity * (liquid ? 0.8 : 1) * dt);
+      if (!onGround && s.inFan(body)) { v.dy = Math.min(Fan.maxRise, v.dy + Fan.lift * dt); cut = false; }
+      let nb = off(body, v.dx * dt, 0);
+      if (s.solid(inset(nb, 0, 0.5))) { nb = body; v.dx = 0; }
+      let vb = off(nb, 0, v.dy * dt);
+      onGround = false;
+      if (s.solid(inset(vb, 0.5, 0))) {
+        if (v.dy < 0) {
+          let y = vb.y;
+          for (let i = 0; i < 40 && s.solid(R(vb.x + 0.5, y, vb.w - 1, vb.h)); i++) y += 1;
+          vb = R(vb.x, y, vb.w, vb.h); onGround = true;
+        } else vb = nb;
+        v.dy = 0;
+      }
+      p = { x: midX(vb), y: vb.y };
+      if (s.touchesLethal(off(inset(vb, -3, 0), 0, -3)) || p.y < 0) return null;
+      if (!onGround) left = true;
+      t += dt;
+      if (onGround && Math.abs(v.dx) < 1 && steer(p.x, targetX, t, delay) !== 0) {
+        blocked += dt;
+        if (blocked > 0.15 && (left || !jump)) return null;
+      } else blocked = 0;
+      if (onGround && (left || !jump)) {
+        const home = s.col(p.x) === c && s.row(p.y + 1) === r;
+        if (Math.abs(v.dx) < 8 && steer(p.x, targetX, t, delay) === 0) {
+          settled += dt;
+          if (settled > 0.05) { const k = s.key(s.col(p.x), s.row(p.y + 1)); return home || !this.nodes.has(k) ? null : k; }
+        }
+      }
+    }
+    return null;
+  }
+  path(start, goal, banned = new Set()) {
+    if (!this.nodes.has(start) || !this.nodes.has(goal)) return null;
+    if (start === goal) return [];
+    const dist = new Map([[start, 0]]), prev = new Map(), open = new Set([start]), closed = new Set();
+    const d0 = (k) => dist.get(k) ?? Infinity;
+    while (open.size) {
+      let u = null;
+      for (const k of open) if (u === null || d0(k) < d0(u) || (d0(k) === d0(u) && k < u)) u = k;
+      open.delete(u);
+      if (u === goal) break;
+      closed.add(u);
+      for (const e of this.edges.get(u) ?? []) {
+        if (closed.has(e.to) || banned.has(moveId(e))) continue;
+        const d = d0(u) + e.cost;
+        if (d < d0(e.to)) { dist.set(e.to, d); prev.set(e.to, e); open.add(e.to); }
+      }
+    }
+    if (!prev.has(goal)) return null;
+    const out = []; let n = goal;
+    while (n !== start && prev.has(n)) { const e = prev.get(n); out.push(e); n = e.from; }
+    return out.reverse();
+  }
+  nearestNode(c, r, within = 4) {
+    let best = null;
+    for (const k of this.nodes) {
+      const d = Math.abs((k % this.snap.cols) - c) * 2 + Math.abs(Math.floor(k / this.snap.cols) - r);
+      if (d <= within * 2 && (best === null || d < best[1] || (d === best[1] && k < best[0]))) best = [k, d];
+    }
+    return best ? best[0] : null;
+  }
+}
+
+export class Brain {
+  constructor(buddy, script, seed = 1) {
+    this.buddy = buddy; this.player = other(buddy);
+    this.jobs = (script?.[buddy]) ?? [];
+    this.state = { k: 'follow' };
+    this.done = new Set(); this.startedAt = new Map(); this.lastPower = new Map(); this.pendingJob = null; this.events = [];
+    this.lastProgress = 0; this.deaths = []; this.nudges = 0; this.hintSince = 0; this.noPathSince = null;
+    this.dirSince = { dir: 0, time: 0 }; this.playerIdleSince = 0; this.lastPlayerTile = { x: -1, y: -1 };
+    this.nav = null; this.navSignature = ''; this.lastNavCheck = -1;
+    this.move = null; this.moveAirborne = false; this.banned = new Set(); this.deathNotes = []; this.log = [];
+    this.rng = new RNG(seed); this.mode = 'idle'; this.trail = []; this.lastTrail = -1; this.teleports = 0; this.navBuilds = 0;
+  }
+  currentJobId() { return this.state.k === 'job' || this.state.k === 'hint' ? this.state.id : null; }
+  note(e, time) {
+    const add = (name) => this.events.push({ name, time });
+    if (e.type === 'power' && e.hit) { add(e.hero === 'frost' ? 'waterFrozen' : 'iceMelted'); this.progress(time); }
+    else if (e.type === 'lever' && e.on) { add('leverPulled'); this.progress(time); }
+    else if (e.type === 'plate' && e.on) add('platePressed');
+    else if (e.type === 'gem') { add('gem'); this.progress(time); }
+    else if (e.type === 'atDoor' && e.at) this.progress(time);
+  }
+  levelStarted(t) { this.lastProgress = t; this.playerIdleSince = t; }
+  progress(t) { this.lastProgress = t; if (this.state.k === 'hint') this.state = { k: 'follow' }; }
+
+  tick(w) {
+    const t = w.time, me = w.heroes[this.buddy], pb = w.heroes[this.player];
+    if (!me.alive || !pb) return {};
+    const pTile = w.heroTile(this.player);
+    this.refreshNav(w, t);
+    this.trackPlayer(pb, pTile, t);
+    this.markDone(w, pTile, t);
+    const cu = this.catchUpIfNeeded(w, me, pTile, t); if (cu) return cu;
+    if (t - this.lastTrail >= 0.25) { this.lastTrail = t; this.trail.push(`${t.toFixed(2)} (${me.pos.x.toFixed(0)},${me.pos.y.toFixed(0)}) ${this.mode}`); if (this.trail.length > 10) this.trail.shift(); }
+    const esc = this.escapeThinIce(w, me, t); if (esc) return esc;
+    this.chooseJob(w, pTile, t);
+    this.checkStuck(t);
+    const st = this.state;
+    if (st.k === 'job') { const job = this.jobs.find((j) => j.id === st.id); if (job) return this.perform(job, w, me, t); this.state = { k: 'follow' }; }
+    else if (st.k === 'hint') {
+      const job = this.jobs.find((j) => j.id === st.id);
+      if (job) { const spot = job.hintAt ?? job.at ?? pTile; const i = this.go(spot, w, me, t); if (i) return i; return this.perform(job, w, me, t); }
+      this.state = { k: 'follow' };
+    } else if (st.k === 'door') {
+      const d = w.level.doors[this.buddy]; if (d) return this.go({ x: d.x, y: d.y + 1 }, w, me, t) ?? {};
+    }
+    return this.follow(w, me, pTile, pb, t);
+  }
+
+  refreshNav(w, t) {
+    if (!(t - this.lastNavCheck >= Tuning.replanInterval || !this.nav)) return;
+    this.lastNavCheck = t;
+    const snap = navSnapshot(w, this.buddy);
+    if (snap.signature === this.navSignature) return;
+    this.navSignature = snap.signature;
+    this.nav = new Nav(snap); this.navBuilds++;
+  }
+  trackPlayer(pb, tile, t) {
+    const dir = pb.vel.dx > 20 ? 1 : pb.vel.dx < -20 ? -1 : 0;
+    if (dir !== this.dirSince.dir) this.dirSince = { dir, time: t };
+    if (tile.x !== this.lastPlayerTile.x || tile.y !== this.lastPlayerTile.y) { this.lastPlayerTile = tile; this.playerIdleSince = t; }
+  }
+  markDone(w, p, t) {
+    for (const job of this.jobs) {
+      if (this.done.has(job.id)) continue;
+      const started = this.startedAt.get(job.id);
+      if (job.until.event != null && started == null) continue;
+      if (this.evaluate(job.until, w, p, started ?? 0, t)) {
+        this.done.add(job.id); this.progress(t);
+        if (this.currentJobId() === job.id) { this.state = { k: 'follow' }; this.move = null; }
+      }
+    }
+    if (this.state.k !== 'door' && this.jobs.some((j) => j.do === 'goToDoor' && this.done.has(j.id))) { this.state = { k: 'door' }; this.move = null; }
+  }
+  chooseJob(w, p, t) {
+    if (this.state.k === 'hint' || this.state.k === 'door') return;
+    const job = this.jobs.find((j) => !this.done.has(j.id) && (j.when?.after ?? []).every((a) => this.done.has(a)) && this.evaluate(j.when, w, p, 0, t));
+    if (!job) { this.pendingJob = null; return; }
+    if (this.currentJobId() === job.id) return;
+    if (this.pendingJob?.id !== job.id) this.pendingJob = { id: job.id, at: t + this.rng.double(...Tuning.reactionDelay) };
+    if (t < this.pendingJob.at) return;
+    this.pendingJob = null;
+    if (job.do === 'collectGem') {
+      const spot = this.gemSpot(job, w); const n = spot ? this.pathLength(w.heroTile(this.buddy), spot) : null;
+      if (!spot || n == null || n > Tuning.maxGemDetour) { this.done.add(job.id); return; }
+    }
+    this.startedAt.set(job.id, t);
+    this.state = { k: 'job', id: job.id };
+    this.move = null;
+    this.log.push(job.id);
+  }
+  perform(job, w, me, t) {
+    if (job.optional && t - (this.startedAt.get(job.id) ?? t) > 6) { this.done.add(job.id); this.state = { k: 'follow' }; this.move = null; return {}; }
+    let spot = job.at;
+    if (job.do === 'collectGem') spot = this.gemSpot(job, w);
+    if (job.do === 'goToDoor') { const d = w.level.doors[this.buddy]; if (d) spot = { x: d.x, y: d.y + 1 }; }
+    if (job.do === 'holdPlate' && !spot) { const o = w.level.objects.find((q) => q.id === job.target); if (o) spot = { x: o.x, y: o.y }; }
+    if (spot) { const i = this.go(spot, w, me, t); if (i) return i; }
+    const face = job.face === 'left' ? -0.05 : job.face === 'right' ? 0.05 : 0;
+    switch (job.do) {
+      case 'usePower': {
+        const i = { moveX: face };
+        if (t - (this.lastPower.get(job.id) ?? -Infinity) >= Tuning.usePowerRetry && me.cooldown <= 0) { i.powerPressed = true; this.lastPower.set(job.id, t); }
+        return i;
+      }
+      case 'pullLever': if (job.target && w.isActive(job.target)) return {}; return { moveX: job.face === 'left' ? -1 : 1 };
+      case 'pushBlock': return { moveX: job.face === 'left' ? -1 : 1 };
+      case 'collectGem': if (me.onGround && job.gem != null && job.gem < w.gems.length && !w.gems[job.gem].collected) return { jumpPressed: true, jumpHeld: true }; return {};
+      default: return { moveX: face };
+    }
+  }
+
+  escapeThinIce(w, me, t) {
+    if (!me.onGround || !this.nav) return null;
+    if (this.move && this.move.m.kind === 'air') return null;
+    const feetRow = w.row(me.pos.y - 1);
+    const c0 = w.col(me.pos.x - HERO_W / 2 + 1), c1 = w.col(me.pos.x + HERO_W / 2 - 1);
+    let thin = false;
+    for (let c = c0; c <= c1; c++) { const left = w.frozenTimeLeft(c, feetRow); if (w.tile(c, feetRow) === 'W' && left > 0 && left < Tuning.frozenWaterMinSecondsLeft && kills('W', this.buddy)) thin = true; }
+    if (!thin) return null;
+    const s = this.nav.snap, r = feetRow - 1, here = w.col(me.pos.x);
+    const toward = w.heroes[this.player].pos.x >= me.pos.x ? 1 : -1;
+    let best = null;
+    for (let dc = 1; dc <= 10 && !best; dc++) for (const c of [here + dc * toward, here - dc * toward]) if (!best && this.nav.nodes.has(s.key(c, r)) && s.tile(c, r + 1) !== 'W') best = c;
+    if (best == null) return null;
+    this.mode = `escape-ice ->${best}`; this.move = null;
+    return { moveX: s.standPoint(best, r).x > me.pos.x ? 1 : -1 };
+  }
+
+  go(tile, w, me, t) {
+    const nav = this.nav; if (!nav) return {};
+    const s = nav.snap;
+    const goal = nav.nodes.has(s.key(tile.x, tile.y)) ? s.key(tile.x, tile.y) : nav.nearestNode(tile.x, tile.y);
+    if (this.move && this.move.m.kind === 'air') {
+      if (!me.onGround) this.moveAirborne = true;
+      const landed = me.onGround && this.moveAirborne && t - this.move.start > 0.1;
+      if (!landed && t - this.move.start < 3.4) return this.drive(this.move.m, this.move.start, me, t);
+      this.move = null;
+    }
+    if (!me.onGround) return {};
+    const here = s.key(s.col(me.pos.x), s.row(me.pos.y + 1));
+    if (goal == null) { this.noPath(t); return {}; }
+    if (here === goal) {
+      this.noPathSince = null;
+      const cx = s.standPoint(goal % s.cols, Math.floor(goal / s.cols)).x;
+      if (Math.abs(cx - me.pos.x) > 4) return { moveX: Math.max(-1, Math.min(1, (cx - me.pos.x) / 20)) };
+      return null;
+    }
+    const path = nav.path(here, goal, this.banned);
+    if (!path || !path.length) {
+      this.noPath(t);
+      if (nav.nodes.has(here)) { this.mode = 'nopath-wait'; return {}; }
+      this.mode = 'offgraph';
+      const gx = s.standPoint(goal % s.cols, Math.floor(goal / s.cols)).x;
+      const dir = gx > me.pos.x ? 1 : -1;
+      const ahead = w.col(me.pos.x + dir * (HERO_W / 2 + 6)), feetRow = w.row(me.pos.y - 1);
+      if (kills(w.tile(ahead, feetRow), this.buddy) && w.frozenTimeLeft(ahead, feetRow) < 1) return {};
+      return { moveX: Math.max(-1, Math.min(1, (gx - me.pos.x) / 20)) * 0.6 };
+    }
+    this.noPathSince = null;
+    const first = path[0];
+    this.mode = `path ${first.kind} ->(${goal % s.cols},${Math.floor(goal / s.cols)})`;
+    if (first.kind === 'walk') {
+      let last = first.to;
+      for (const m of path.slice(1)) { if (m.kind === 'walk') last = m.to; else break; }
+      const tx = s.standPoint(last % s.cols, Math.floor(last / s.cols)).x;
+      let mx = Math.max(-1, Math.min(1, (tx - me.pos.x) / 20)); if (Math.abs(tx - me.pos.x) < 3) mx = 0;
+      return { moveX: mx };
+    }
+    const cx = s.standPoint(here % s.cols, Math.floor(here / s.cols)).x;
+    if (Math.abs(cx - me.pos.x) > 3 || Math.abs(me.vel.dx) > 25) return { moveX: Math.abs(cx - me.pos.x) > 3 ? Math.max(-1, Math.min(1, (cx - me.pos.x) / 20)) : 0 };
+    this.move = { m: first, start: t }; this.moveAirborne = false;
+    return this.drive(first, t, me, t);
+  }
+  drive(m, start, me, t) {
+    const s = this.nav.snap, tx = s.standPoint(m.to % s.cols, Math.floor(m.to / s.cols)).x, e = t - start;
+    const i = { moveX: steer(me.pos.x, tx, e, m.moveDelay) };
+    if (m.jump) { i.jumpPressed = e < Physics.fixedStep * 0.5; i.jumpHeld = e < m.hold; }
+    if (e > 3.4) this.move = null;
+    return i;
+  }
+  gemSpot(job, w) {
+    if (job.gem == null || job.gem >= w.level.gems.length || !this.nav) return null;
+    const g = w.level.gems[job.gem];
+    for (let dy = 0; dy <= 2; dy++) if (this.nav.nodes.has(this.nav.snap.key(g.x, g.y + dy))) { if (this.nav.snap.tile(g.x, g.y + dy + 1) === 'W') return null; return { x: g.x, y: g.y + dy }; }
+    return null;
+  }
+  noPath(t) { if (this.noPathSince == null) this.noPathSince = t; }
+  pathLength(a, b) {
+    const nav = this.nav; if (!nav || !a) return null;
+    const s = nav.snap;
+    const goal = nav.nodes.has(s.key(b.x, b.y)) ? s.key(b.x, b.y) : nav.nearestNode(b.x, b.y, 1);
+    if (goal == null) return null;
+    return nav.path(s.key(a.x, a.y), goal, this.banned)?.length ?? null;
+  }
+  follow(w, me, p, pb, t) {
+    const my = w.heroTile(this.buddy); const dx = p.x - my.x; const same = Math.abs(p.y - my.y) <= 1;
+    if (same && Math.abs(dx) >= Tuning.followMinTiles && Math.abs(dx) <= Tuning.followMaxTiles && !this.move) { this.noPathSince = null; return { moveX: dx > 0 ? 0.05 : -0.05 }; }
+    if (same && Math.abs(dx) < Tuning.followMinTiles && !this.move) { this.noPathSince = null; return {}; }
+    const behind = pb.facingRight ? -Tuning.followMinTiles : Tuning.followMinTiles;
+    return this.go({ x: Math.max(0, Math.min(w.cols - 1, p.x + behind)), y: p.y }, w, me, t) ?? {};
+  }
+  catchUpIfNeeded(w, me, pTile, t) {
+    const my = w.heroTile(this.buddy);
+    const far = this.state.k === 'follow' && Math.abs(pTile.x - my.x) + Math.abs(pTile.y - my.y) > Tuning.catchUpDistanceTiles;
+    const stuck = this.noPathSince != null && t - this.noPathSince > Tuning.noPathSeconds;
+    if (!(far || stuck)) return null;
+    const target = this.teleportTile(w, pTile); if (!target) return null;
+    this.teleport(w, me, target, t, far ? 'far' : 'stuck');
+    return {};
+  }
+  teleportTile(w, p) {
+    const nav = this.nav; if (!nav) return null;
+    const s = nav.snap, facingRight = w.heroes[this.player].facingRight;
+    const prefer = { x: p.x + (facingRight ? -2 : 2), y: p.y };
+    let best = null, bd = 0;
+    for (const k of nav.nodes) {
+      if (k === s.key(p.x, p.y) || Math.abs(Math.floor(k / s.cols) - p.y) > 2 || Math.abs((k % s.cols) - p.x) > 4 || s.solidIce.has(k + s.cols)) continue;
+      const d = Math.abs((k % s.cols) - prefer.x) * 2 + Math.abs(Math.floor(k / s.cols) - prefer.y);
+      if (best === null || d < bd || (d === bd && k < best)) { best = k; bd = d; }
+    }
+    return best == null ? null : { x: best % s.cols, y: Math.floor(best / s.cols) };
+  }
+  teleport(w, me, tile, t, why) {
+    this.teleports++; this.deathNotes.push(`teleport(${why}) t=${t.toFixed(2)} to ${tile.x},${tile.y} state=${JSON.stringify(this.state)}`);
+    me.pos = { x: (tile.x + 0.5) * w.ts, y: (w.rows - 1 - tile.y) * w.ts }; me.vel = { dx: 0, dy: 0 }; me.alive = true; me.onGround = true;
+    this.move = null; this.noPathSince = null;
+  }
+  revive(w, t) {
+    const me = w.heroes[this.buddy], p = w.heroTile(this.player);
+    const c = w.col(me.pos.x), r = w.row(me.pos.y + 1);
+    let note = `died t=${t.toFixed(2)} pos=(${me.pos.x.toFixed(0)},${me.pos.y.toFixed(0)}) tile=(${c},${r}) state=${JSON.stringify(this.state)} mode=${this.mode}`;
+    if (this.move) { const m = this.move.m, s = this.nav.snap; note += ` move=${m.kind} (${m.from % s.cols},${Math.floor(m.from / s.cols)})->(${m.to % s.cols},${Math.floor(m.to / s.cols)}) hold=${m.hold} delay=${m.moveDelay}`; if (m.kind === 'air') this.banned.add(moveId(m)); }
+    note += ` trail=[${this.trail.join(' | ')}]`;
+    this.deathNotes.push(note);
+    const tile = this.teleportTile(w, p); if (tile) this.teleport(w, me, tile, t, 'revive');
+  }
+  checkStuck(t) {
+    if (this.state.k === 'hint') { if (t - this.hintSince > 5 + Tuning.hintLevel2Delay) this.state = { k: 'follow' }; return; }
+    if (this.nudges >= Tuning.maxNudgesPerAttempt || this.state.k === 'door') return;
+    const idle = t - this.lastProgress > (this.nudges === 0 ? Tuning.stuckSeconds : Tuning.hintLevel2Delay);
+    const died = this.deaths.length >= Tuning.stuckDeaths;
+    const job = this.jobs.find((j) => !this.done.has(j.id) && !j.optional && j.do !== 'goToDoor');
+    if (!(idle || died) || !job) return;
+    this.nudges++; this.hintSince = t; this.lastProgress = t; this.deaths = [];
+    this.state = { k: 'hint', id: job.id };
+    if (!this.startedAt.has(job.id)) this.startedAt.set(job.id, t);
+    this.move = null;
+  }
+  evaluate(c, w, p, since, t) {
+    if (!c) return true;
+    if (c.playerNear && (Math.abs(p.x - c.playerNear.x) > c.playerNear.r || Math.abs(p.y - c.playerNear.y) > c.playerNear.r)) return false;
+    if (c.playerPast) { if (c.playerPast.dir === 'left' ? p.x > c.playerPast.x : p.x < c.playerPast.x) return false; }
+    if (c.playerDirection) { const want = c.playerDirection === 'left' ? -1 : 1; if (this.dirSince.dir !== want || t - this.dirSince.time < 0.5) return false; }
+    if (c.event && !this.events.some((e) => e.name === c.event && e.time >= since)) return false;
+    if (c.objectOn) { const on = w.isActive(c.objectOn) || w.gates.some((g) => g.id === c.objectOn && g.open); if (!on) return false; }
+    if (c.objectAt) {
+      const pl = w.platforms.find((q) => q.id === c.objectAt.id); if (!pl) return false;
+      const end = c.objectAt.end === 'from' ? pl.from : pl.to;
+      if (Math.hypot(pl.origin.x - end.x, pl.origin.y - (end.y + w.ts - pl.size.h)) > 2) return false;
+    }
+    if (c.gemCollected != null && (c.gemCollected >= w.gems.length || !w.gems[c.gemCollected].collected)) return false;
+    if (c.atDoor === true && !w.heroes[this.buddy].atDoor) return false;
+    if (c.seconds != null && t - since < c.seconds) return false;
+    return true;
+  }
+}

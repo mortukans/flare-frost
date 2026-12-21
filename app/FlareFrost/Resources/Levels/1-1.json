@@ -63,62 +63,6 @@
  ],
  "companion": {
   "version": 1,
-  "frost": [
-   {
-    "id": "fr1",
-    "do": "usePower",
-    "at": {
-     "x": 7,
-     "y": 9
-    },
-    "face": "right",
-    "when": {
-     "playerNear": {
-      "x": 7,
-      "y": 9,
-      "r": 3
-     }
-    },
-    "until": {
-     "event": "waterFrozen"
-    },
-    "say": "frost.offerFreeze",
-    "hint": "frost.hint.freeze",
-    "hintPoint": {
-     "x": 10,
-     "y": 10
-    }
-   },
-   {
-    "id": "fr2",
-    "do": "collectGem",
-    "gem": 0,
-    "optional": true,
-    "when": {
-     "after": [
-      "fr1"
-     ]
-    },
-    "until": {
-     "gemCollected": 0
-    }
-   },
-   {
-    "id": "fr3",
-    "do": "goToDoor",
-    "when": {
-     "after": [
-      "fr1"
-     ],
-     "playerPast": {
-      "x": 15
-     }
-    },
-    "until": {
-     "atDoor": true
-    }
-   }
-  ],
   "flare": [
    {
     "id": "fl1",
@@ -189,6 +133,62 @@
      "after": [
       "fl3"
      ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   }
+  ],
+  "frost": [
+   {
+    "id": "fr1",
+    "do": "usePower",
+    "at": {
+     "x": 7,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "playerNear": {
+      "x": 7,
+      "y": 9,
+      "r": 3
+     }
+    },
+    "until": {
+     "event": "waterFrozen"
+    },
+    "say": "frost.offerFreeze",
+    "hint": "frost.hint.freeze",
+    "hintPoint": {
+     "x": 10,
+     "y": 10
+    }
+   },
+   {
+    "id": "fr2",
+    "do": "collectGem",
+    "gem": 0,
+    "optional": true,
+    "when": {
+     "after": [
+      "fr1"
+     ]
+    },
+    "until": {
+     "gemCollected": 0
+    }
+   },
+   {
+    "id": "fr3",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fr1"
+     ],
+     "playerPast": {
+      "x": 15
+     }
     },
     "until": {
      "atDoor": true

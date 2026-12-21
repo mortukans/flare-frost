@@ -22,6 +22,26 @@ for (const f of readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
   const ids = new Set();
   for (const o of l.objects) { if (ids.has(o.id)) err(id, `duplicate id ${o.id}`); ids.add(o.id); }
   for (const o of l.objects) for (const k of ['openWhen', 'activeWhile', 'opens']) for (const ref of o[k] ?? []) if (!ids.has(ref)) err(id, `${o.id}.${k} -> missing ${ref}`);
+  const known = ['pressurePlate', 'lever', 'gate', 'movingPlatform', 'pushBlock', 'fireGate', 'iceGate', 'fan'];
+  for (const o of l.objects) {
+    if (!known.includes(o.type)) err(id, `${o.id}: type ${o.type} is not built`);
+    for (const k of ['openWhen', 'activeWhile']) for (const ref of o[k] ?? []) {
+      const r = l.objects.find((q) => q.id === ref);
+      if (r && !['pressurePlate', 'lever'].includes(r.type)) err(id, `${o.id}.${k} -> ${ref} is a ${r.type} (only plates and levers switch things)`);
+    }
+    if (o.type === 'fan') {
+      // (x, y) = bottom-left tile of the updraft, standing on solid ground; it reaches `height` tiles up.
+      const w = o.width ?? 1, h = o.height ?? 4;
+      for (let i = 0; i < w; i++) {
+        if (!solid(t(o.x + i, o.y + 1))) err(id, `${o.id}: no solid fan base under ${o.x + i},${o.y}`);
+        for (let j = 0; j < h; j++) if (t(o.x + i, o.y - j) !== '.') err(id, `${o.id}: updraft runs into ${t(o.x + i, o.y - j)} at ${o.x + i},${o.y - j}`);
+      }
+      if (o.y - h + 1 < 0) err(id, `${o.id}: updraft leaves the top of the level`);
+    }
+    if (o.type === 'movingPlatform') {
+      for (const end of [o.from, o.to]) if (!end || end.x < 0 || end.y < 0 || end.x + (o.width ?? 2) > l.width || end.y >= l.height) err(id, `${o.id}: lift end outside the level`);
+    }
+  }
   // Designer review round 1 (G1, G3, G8): keep interactive things out of the control zones, the HUD rows
   // and the outer columns.
   const blocked = (x, y) =>

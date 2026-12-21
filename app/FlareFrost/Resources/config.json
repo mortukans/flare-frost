@@ -1,8 +1,8 @@
 {
   "configVersion": 1,
-  "note": "Tunable numbers, read at launch (the plan moves them to Remote Config once there is a backend). World unlock stars follow the number of built levels: the plan's 30/60/90 return when worlds have 15 levels. chestStars/chestCoins: the world chest (premium hand-off, confirmed 2026-12-20).",
+  "note": "Tunable numbers, read at launch (the plan moves them to Remote Config once there is a backend). World unlock stars: the plan's 30/60/90 (worlds 1 and 2 have 15 levels, 3 and 4 have 12). chestStars/chestCoins: the world chest (premium hand-off, confirmed 2026-12-20).",
   "starsToUnlock": {
-    "2": 10,
+    "2": 30,
     "3": 60,
     "4": 90
   },

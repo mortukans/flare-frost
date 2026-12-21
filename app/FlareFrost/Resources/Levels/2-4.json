@@ -9,14 +9,6 @@
  "tileSize": 32,
  "width": 26,
  "height": 12,
- "legend": {
-  ".": "empty",
-  "#": "stone (solid)",
-  "W": "water (kills Flare, Frost can freeze it)",
-  "L": "lava (kills Frost, Flare can melt ice with heat pulse)",
-  "O": "void ooze (kills both)",
-  "I": "ice wall (solid, Flare's heat pulse melts it)"
- },
  "tiles": [
   "..........................",
   "..........................",
@@ -121,9 +113,185 @@
   "Climb the right wall to the top ledge and pull the lever to open the gate by the doors.",
   "Go back the same way and finish together."
  ],
- "notes": "Coordinates are in tiles, origin top-left, y grows downward. An object's x,y is its top-left tile. Doors are 1 tile wide and 2 tall. Built in Tiled: the tile layer maps to 'tiles' using the legend, and each object layer item maps to 'objects' by its custom 'type' property. Round-1 review: spawns moved to cols 5/7 and the plate to col 19 so nothing sits under the touch controls.",
  "companion": {
   "version": 1,
+  "flare": [
+   {
+    "id": "fl1",
+    "do": "waitAt",
+    "at": {
+     "x": 6,
+     "y": 9
+    },
+    "face": "right",
+    "when": {
+     "playerNear": {
+      "x": 7,
+      "y": 9,
+      "r": 3
+     }
+    },
+    "until": {
+     "event": "waterFrozen"
+    },
+    "say": "flare.waitFreeze",
+    "hint": "flare.hint.playerFreeze",
+    "hintPoint": {
+     "x": 11,
+     "y": 10
+    }
+   },
+   {
+    "id": "fl2",
+    "do": "collectGem",
+    "gem": 0,
+    "optional": true,
+    "when": {
+     "after": [
+      "fl1"
+     ]
+    },
+    "until": {
+     "gemCollected": 0
+    }
+   },
+   {
+    "id": "fl3",
+    "do": "holdPlate",
+    "target": "plate1",
+    "at": {
+     "x": 19,
+     "y": 9
+    },
+    "when": {
+     "after": [
+      "fl1"
+     ],
+     "playerPast": {
+      "x": 14
+     }
+    },
+    "until": {
+     "playerPast": {
+      "x": 20
+     }
+    },
+    "say": "flare.plateMine",
+    "hint": "flare.hint.lift",
+    "hintPoint": {
+     "x": 17,
+     "y": 9
+    }
+   },
+   {
+    "id": "fl4",
+    "do": "collectGem",
+    "gem": 1,
+    "optional": true,
+    "when": {
+     "playerNear": {
+      "x": 22,
+      "y": 4,
+      "r": 3
+     }
+    },
+    "until": {
+     "gemCollected": 1
+    }
+   },
+   {
+    "id": "fl5",
+    "do": "pullLever",
+    "target": "lever1",
+    "at": {
+     "x": 21,
+     "y": 4
+    },
+    "face": "right",
+    "when": {
+     "playerNear": {
+      "x": 22,
+      "y": 4,
+      "r": 3
+     }
+    },
+    "until": {
+     "objectOn": "lever1"
+    },
+    "say": "flare.lever",
+    "hint": "flare.hint.lever",
+    "hintPoint": {
+     "x": 22,
+     "y": 4
+    }
+   },
+   {
+    "id": "fl6",
+    "do": "holdPlate",
+    "target": "plate1",
+    "at": {
+     "x": 19,
+     "y": 9
+    },
+    "when": {
+     "after": [
+      "fl5"
+     ]
+    },
+    "until": {
+     "playerPast": {
+      "x": 15,
+      "dir": "left"
+     }
+    },
+    "say": "flare.plateMine",
+    "hint": "flare.hint.lift",
+    "hintPoint": {
+     "x": 17,
+     "y": 9
+    }
+   },
+   {
+    "id": "fl8",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "fl6"
+     ],
+     "playerNear": {
+      "x": 6,
+      "y": 5,
+      "r": 4
+     }
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "id": "fl7",
+    "do": "waitAt",
+    "at": {
+     "x": 14,
+     "y": 9
+    },
+    "face": "left",
+    "when": {
+     "after": [
+      "fl6"
+     ]
+    },
+    "until": {
+     "event": "waterFrozen"
+    },
+    "say": "flare.waitFreeze",
+    "hint": "flare.hint.playerFreeze",
+    "hintPoint": {
+     "x": 11,
+     "y": 10
+    }
+   }
+  ],
   "frost": [
    {
     "id": "fr1",
@@ -296,183 +464,6 @@
     },
     "say": "frost.offerFreezeBack",
     "hint": "frost.hint.freeze",
-    "hintPoint": {
-     "x": 11,
-     "y": 10
-    }
-   }
-  ],
-  "flare": [
-   {
-    "id": "fl1",
-    "do": "waitAt",
-    "at": {
-     "x": 6,
-     "y": 9
-    },
-    "face": "right",
-    "when": {
-     "playerNear": {
-      "x": 7,
-      "y": 9,
-      "r": 3
-     }
-    },
-    "until": {
-     "event": "waterFrozen"
-    },
-    "say": "flare.waitFreeze",
-    "hint": "flare.hint.playerFreeze",
-    "hintPoint": {
-     "x": 11,
-     "y": 10
-    }
-   },
-   {
-    "id": "fl2",
-    "do": "collectGem",
-    "gem": 0,
-    "optional": true,
-    "when": {
-     "after": [
-      "fl1"
-     ]
-    },
-    "until": {
-     "gemCollected": 0
-    }
-   },
-   {
-    "id": "fl3",
-    "do": "holdPlate",
-    "target": "plate1",
-    "at": {
-     "x": 19,
-     "y": 9
-    },
-    "when": {
-     "after": [
-      "fl1"
-     ],
-     "playerPast": {
-      "x": 14
-     }
-    },
-    "until": {
-     "playerPast": {
-      "x": 20
-     }
-    },
-    "say": "flare.plateMine",
-    "hint": "flare.hint.lift",
-    "hintPoint": {
-     "x": 17,
-     "y": 9
-    }
-   },
-   {
-    "id": "fl4",
-    "do": "collectGem",
-    "gem": 1,
-    "optional": true,
-    "when": {
-     "playerNear": {
-      "x": 22,
-      "y": 4,
-      "r": 3
-     }
-    },
-    "until": {
-     "gemCollected": 1
-    }
-   },
-   {
-    "id": "fl5",
-    "do": "pullLever",
-    "target": "lever1",
-    "at": {
-     "x": 21,
-     "y": 4
-    },
-    "face": "right",
-    "when": {
-     "playerNear": {
-      "x": 22,
-      "y": 4,
-      "r": 3
-     }
-    },
-    "until": {
-     "objectOn": "lever1"
-    },
-    "say": "flare.lever",
-    "hint": "flare.hint.lever",
-    "hintPoint": {
-     "x": 22,
-     "y": 4
-    }
-   },
-   {
-    "id": "fl6",
-    "do": "holdPlate",
-    "target": "plate1",
-    "at": {
-     "x": 19,
-     "y": 9
-    },
-    "when": {
-     "after": [
-      "fl5"
-     ]
-    },
-    "until": {
-     "playerPast": {
-      "x": 15,
-      "dir": "left"
-     }
-    },
-    "say": "flare.plateMine",
-    "hint": "flare.hint.lift",
-    "hintPoint": {
-     "x": 17,
-     "y": 9
-    }
-   },
-   {
-    "id": "fl8",
-    "do": "goToDoor",
-    "when": {
-     "after": [
-      "fl6"
-     ],
-     "playerNear": {
-      "x": 6,
-      "y": 5,
-      "r": 4
-     }
-    },
-    "until": {
-     "atDoor": true
-    }
-   },
-   {
-    "id": "fl7",
-    "do": "waitAt",
-    "at": {
-     "x": 14,
-     "y": 9
-    },
-    "face": "left",
-    "when": {
-     "after": [
-      "fl6"
-     ]
-    },
-    "until": {
-     "event": "waterFrozen"
-    },
-    "say": "flare.waitFreeze",
-    "hint": "flare.hint.playerFreeze",
     "hintPoint": {
      "x": 11,
      "y": 10

@@ -44,10 +44,8 @@ enum Powers {
 
 enum Progression {
     static let levelsPerWorld = 15
-    /// Stars needed to open worlds 2, 3 and 4.
-    /// Stars needed to open worlds 2, 3 and 4. The plan says 30 / 60 / 90 for 15-level worlds;
-    /// build 1 has 7 levels in World 1, so World 2 opens at 10 stars for now.
-    static let starsToUnlock: [Int: Int] = [2: 10, 3: 60, 4: 90]
+    /// Stars needed to open worlds 2, 3 and 4 (fallback; Resources/config.json wins).
+    static let starsToUnlock: [Int: Int] = [2: 30, 3: 60, 4: 90]
     static let coinsPerLevel = 20
     static let coinsPerStar = 10
     /// World-star rewards (premium hand-off, values confirmed by the owner 2026-12-20): a chest at 10 stars in a
