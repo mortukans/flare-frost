@@ -402,10 +402,19 @@ struct ReportPlayerView: View {
                 Spacer()
                 Text("\(partner) is blocked.").font(FFFont.display(28)).foregroundStyle(FFColor.snow)
                 Text(block ? "You won't be matched with \(partner) again." : "").font(FFFont.body(16)).foregroundStyle(FFColor.textSecondary)
-                Button("Done") { app.pop() }.buttonStyle(.ffPrimary).frame(width: 240)
+                HStack(spacing: 14) {
+                    // Optional report by email (guideline 1.2): the player sends it from their own Mail app.
+                    if let url = reportURL(partner) {
+                        Link(destination: url) { Label("Email a report", systemImage: "envelope") }
+                            .buttonStyle(FFButtonStyle(fill: FFColor.stoneLight, edge: FFColor.stone))
+                            .frame(width: 260)
+                            .accessibilityIdentifier("report.email")
+                    }
+                    Button("Done") { app.pop() }.buttonStyle(.ffPrimary).frame(width: 200)
+                }
                 Spacer()
             } else {
-                Text("What happened? This stays on your phone: reports to us come in a later version.").font(FFFont.body(15)).foregroundStyle(FFColor.textSecondary)
+                Text("What happened? Blocking works right away. You can also email us a report on the next screen.").font(FFFont.body(15)).foregroundStyle(FFColor.textSecondary)
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                     ForEach(reasons, id: \.self) { r in
                         Button { reason = r } label: {
@@ -439,5 +448,13 @@ struct ReportPlayerView: View {
         .padding(.horizontal, FFLayout.side)
         .padding(.vertical, 16)
         .background(TempleBackground(mood: .night))
+    }
+
+    private func reportURL(_ partner: String) -> URL? {
+        var c = URLComponents()
+        c.scheme = "mailto"; c.path = Links.supportEmail
+        c.queryItems = [URLQueryItem(name: "subject", value: "Flare & Frost player report"),
+                        URLQueryItem(name: "body", value: "Player: \(partner)\nReason: \(reason ?? "-")\n\nWhat happened:\n")]
+        return c.url
     }
 }

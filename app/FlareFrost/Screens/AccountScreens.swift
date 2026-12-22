@@ -257,6 +257,8 @@ struct SettingsView: View {
                     if ads.privacyOptionsRequired && !store.isPro {
                         row("Ad privacy choices", icon: "hand.raised") { ads.presentPrivacyOptions() }
                     }
+                    row("Privacy policy", icon: "lock.shield") { openURL(Links.privacy) }
+                    row("Terms of use", icon: "doc.text") { openURL(Links.terms) }
                     if LaunchConfig.isTestBuild {
                         section("Test build only")
                         Text("Ads: \(store.isPro ? "off (Pro)" : ads.status)")
@@ -349,7 +351,7 @@ struct SettingsView: View {
 
     private func mail(_ subject: String) {
         let s = subject.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        if let url = URL(string: "mailto:mortukans@gmail.com?subject=\(s)") { openURL(url) }
+        if let url = URL(string: "mailto:\(Links.supportEmail)?subject=\(s)") { openURL(url) }
     }
 }
 

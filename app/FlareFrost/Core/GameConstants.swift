@@ -71,10 +71,10 @@ enum AdRules {
 }
 
 enum Products {
-    static let proMonthly = "pro.monthly"          // €2.99, 7-day trial is on the yearly plan only
-    static let proYearly = "pro.yearly"            // €19.99 with a 7-day free trial
+    static let proMonthly = "lv.flarefrost.pro.monthly"   // €4.99
+    static let proYearly = "lv.flarefrost.pro.yearly"     // €29.99 with a 7-day free trial
     static let subscriptionGroup = "pro"
-    // Skin packs, level packs and coin bundles use ids like "skins.lavaknight", "levels.stormpeaks", "coins.small".
+    // Skin pack and coin bundles: "lv.flarefrost.skins.knightqueen", "lv.flarefrost.coins.small" … (StoreService).
 }
 
 enum Haptics {
@@ -83,4 +83,11 @@ enum Haptics {
     static let switchClick = "switch.click"
     static let death = "death.buzz"
     static let door = "door.double"
+}
+
+enum Links {
+    static let site = "https://mortukans.github.io/flare-frost/"
+    static let privacy = URL(string: "https://mortukans.github.io/flare-frost/privacy.html")!
+    static let terms = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
+    static let supportEmail = "mortukans@gmail.com"
 }

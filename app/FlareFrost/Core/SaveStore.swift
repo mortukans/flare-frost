@@ -44,12 +44,12 @@ struct Skin: Identifiable, Hashable {
     /// Tinted copies of the base heroes until the artist draws them. Each differs in colour and brightness.
     static let all: [Skin] = [
         Skin(id: "flare.classic", hero: .flare, name: "Ember", tint: .clear, price: 0, pack: nil, proOnly: false),
-        Skin(id: "flare.lavaknight", hero: .flare, name: "Lava Knight", tint: Color(hex: "#B83A2C"), price: nil, pack: "skins.knightqueen", proOnly: false, overlay: "shield.lefthalf.filled", outline: true),
+        Skin(id: "flare.lavaknight", hero: .flare, name: "Lava Knight", tint: Color(hex: "#B83A2C"), price: nil, pack: "lv.flarefrost.skins.knightqueen", proOnly: false, overlay: "shield.lefthalf.filled", outline: true),
         Skin(id: "flare.neon", hero: .flare, name: "Neon Flare", tint: Color(hex: "#FF4FF0"), price: 600, pack: nil, proOnly: false, glow: true),
         Skin(id: "flare.gold", hero: .flare, name: "Golden Ember", tint: Color(hex: "#FFB23F"), price: nil, pack: nil, proOnly: true, overlay: "crown.fill", recolor: true),
         Skin(id: "flare.pixel", hero: .flare, name: "Pixel Ember", tint: Color(hex: "#B8743A"), price: 400, pack: nil, proOnly: false, overlay: "square.grid.3x3.fill"),
         Skin(id: "frost.classic", hero: .frost, name: "Crystal", tint: .clear, price: 0, pack: nil, proOnly: false),
-        Skin(id: "frost.icequeen", hero: .frost, name: "Ice Queen", tint: Color(hex: "#F4FBFF"), price: nil, pack: "skins.knightqueen", proOnly: false, overlay: "crown"),
+        Skin(id: "frost.icequeen", hero: .frost, name: "Ice Queen", tint: Color(hex: "#F4FBFF"), price: nil, pack: "lv.flarefrost.skins.knightqueen", proOnly: false, overlay: "crown"),
         Skin(id: "frost.neon", hero: .frost, name: "Neon Frost", tint: Color(hex: "#2BFFC6"), price: 600, pack: nil, proOnly: false, glow: true),
         Skin(id: "frost.aurora", hero: .frost, name: "Aurora", tint: Color(hex: "#A97BFF"), price: nil, pack: nil, proOnly: true, overlay: "sparkles"),
         Skin(id: "frost.pixel", hero: .frost, name: "Pixel Frost", tint: Color(hex: "#3557A8"), price: 400, pack: nil, proOnly: false, overlay: "square.grid.3x3.fill"),

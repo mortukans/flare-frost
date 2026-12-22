@@ -1,16 +1,15 @@
 // StoreService.swift
-// StoreKit 2: the Pro subscription (monthly, yearly with a 7-day trial), the skin pack,
-// the Storm Peaks level pack and coin bundles. Product ids follow GameConstants.Products.
+// StoreKit 2: the Pro subscription (monthly, yearly with a 7-day trial), the skin pack
+// and coin bundles. Product ids follow GameConstants.Products.
 // Until the products exist in App Store Connect, the store screens show "not available yet".
 
 import Foundation
 import StoreKit
 
 final class StoreService: ObservableObject {
-    static let skinPack = "skins.knightqueen"
-    static let levelPack = "levels.stormpeaks"
-    static let coinBundles: [(id: String, coins: Int)] = [("coins.small", 500), ("coins.medium", 1200), ("coins.large", 3500)]
-    static let allIds: [String] = [Products.proMonthly, Products.proYearly, skinPack, levelPack] + coinBundles.map { $0.id }
+    static let skinPack = "lv.flarefrost.skins.knightqueen"
+    static let coinBundles: [(id: String, coins: Int)] = [("lv.flarefrost.coins.small", 500), ("lv.flarefrost.coins.medium", 1200), ("lv.flarefrost.coins.large", 3500)]
+    static let allIds: [String] = [Products.proMonthly, Products.proYearly, skinPack] + coinBundles.map { $0.id }
 
     @Published private(set) var products: [String: Product] = [:]
     @Published private(set) var subscribed = false
@@ -27,7 +26,13 @@ final class StoreService: ObservableObject {
         guard loadNow, !LaunchConfig.isUITest else { loaded = true; return }
         updates = Task { [weak self] in
             for await result in Transaction.updates {
-                if case .verified(let t) = result { await t.finish() }
+                if case .verified(let t) = result {
+                    // A coin purchase that finished outside buy() (interrupted, Ask to Buy) still pays out.
+                    if let bundle = StoreService.coinBundles.first(where: { $0.id == t.productID }), t.revocationDate == nil {
+                        await MainActor.run { SaveStore.shared.update { $0.coins += bundle.coins } }
+                    }
+                    await t.finish()
+                }
                 await self?.refreshEntitlements()
             }
         }
@@ -64,6 +69,17 @@ final class StoreService: ObservableObject {
     }
 
     func price(_ id: String) -> String? { products[id]?.displayPrice }
+
+    /// Yearly plan per month, and how much it saves against 12 monthly payments.
+    var yearlyPerMonth: String? {
+        guard let y = products[Products.proYearly] else { return nil }
+        return (y.price / 12).formatted(y.priceFormatStyle)
+    }
+    var yearlySavingPercent: Int {
+        guard let y = products[Products.proYearly]?.price, let m = products[Products.proMonthly]?.price, m > 0 else { return 50 }
+        let v = (1 - NSDecimalNumber(decimal: y).doubleValue / (12 * NSDecimalNumber(decimal: m).doubleValue)) * 100
+        return max(0, Int(v.rounded(.down)))
+    }
 
     @MainActor
     func buy(_ id: String) async -> Bool {

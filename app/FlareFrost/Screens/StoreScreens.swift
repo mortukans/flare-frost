@@ -1,5 +1,5 @@
 // StoreScreens.swift
-// 19 Pro paywall · 20 Welcome to Pro · 21 Shop: skins · 22 Shop: level packs and coins
+// 19 Pro paywall · 20 Welcome to Pro · 21 Shop: skins · 22 Shop: Pro and coins
 
 import SwiftUI
 
@@ -14,7 +14,7 @@ struct PaywallView: View {
         ("checkmark", "No ads", "For you and your online partner"),
         ("sparkle", "Unlimited hints", "Never get stuck"),
         ("crown", "2 Legendary skins + Pro badge", "Golden Ember and Aurora"),
-        ("bolt", "Storm Peaks world", "Coming soon, free with Pro"),
+        ("forward.fill", "Free level skips", "Skip any level that blocks you"),
     ]
 
     var body: some View {
@@ -38,7 +38,6 @@ struct PaywallView: View {
                     }
                     Text("Play without ads, unlock everything").font(FFFont.display(30)).goldTitle()
                         .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
-                    // Only what Pro delivers today (review S19): Storm Peaks is marked as coming.
                     ForEach(benefits.indices, id: \.self) { i in
                         let (icon, title, sub) = benefits[i]
                         HStack(spacing: 12) {
@@ -66,15 +65,15 @@ struct PaywallView: View {
                     .buttonStyle(.gem(.gold, height: 58))
                     .disabled(store.busy)
                     .accessibilityIdentifier("paywall.buy")
-                    Text(yearly ? "7 days free, then \(store.price(Products.proYearly) ?? "€19.99") a year. Cancel any time in Settings." : "Renews every month. Cancel any time in Settings.")
+                    Text(yearly ? "7 days free, then \(store.price(Products.proYearly) ?? "€29.99") a year. Cancel any time in Settings." : "Renews every month. Cancel any time in Settings.")
                         .font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary).multilineTextAlignment(.center)
                     if let m = store.message {
                         Text(m).font(FFFont.body(13)).foregroundStyle(PColor.trimGold).multilineTextAlignment(.center)
                     }
                     HStack(spacing: 22) {
                         Button("Restore") { Task { await store.restore() } }
-                        Link("Terms", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
-                        Link("Privacy", destination: URL(string: "https://mortukans.github.io/flarefrost/privacy.html")!)
+                        Link("Terms", destination: Links.terms)
+                        Link("Privacy", destination: Links.privacy)
                     }
                     .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.textSecondary)
                 }
@@ -96,7 +95,7 @@ struct PaywallView: View {
 
     private func plan(yearly isYearly: Bool) -> some View {
         let selected = yearly == isYearly
-        let price = store.price(isYearly ? Products.proYearly : Products.proMonthly) ?? (isYearly ? "€19.99" : "€2.99")
+        let price = store.price(isYearly ? Products.proYearly : Products.proMonthly) ?? (isYearly ? "€29.99" : "€4.99")
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         return Button { yearly = isYearly } label: {
             HStack(spacing: 14) {
@@ -107,7 +106,7 @@ struct PaywallView: View {
                 .frame(width: 28, height: 28)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(isYearly ? "Yearly" : "Monthly") · \(price)").font(FFFont.display(21)).foregroundStyle(FFColor.snow).oneLine()
-                    if isYearly { Text("7 days free, then €1.67 a month").font(FFFont.body(14)).foregroundStyle(PColor.trimGoldLight).oneLine() }
+                    if isYearly { Text("7 days free, then \(store.yearlyPerMonth ?? "€2.50") a month").font(FFFont.body(14)).foregroundStyle(PColor.trimGoldLight).oneLine() }
                 }
                 Spacer()
             }
@@ -118,7 +117,7 @@ struct PaywallView: View {
             .shadow(color: selected ? PColor.sunGold.opacity(0.35) : .clear, radius: 12)
             .overlay(alignment: .topTrailing) {
                 if isYearly {
-                    Text("SAVE 44%").font(FFFont.body(12, weight: .bold)).foregroundStyle(FFColor.midnight)
+                    Text("SAVE \(store.yearlySavingPercent)%").font(FFFont.body(12, weight: .bold)).foregroundStyle(FFColor.midnight)
                         .padding(.horizontal, 10).padding(.vertical, 3).background(Capsule().fill(FFColor.success)).offset(x: -16, y: -10)
                 }
             }
@@ -142,7 +141,7 @@ struct WelcomeProView: View {
                     unlocked("nosign", "No ads", "for you and your partner")
                     unlocked("lightbulb.fill", "Hints", "as many as you like")
                     unlocked("crown.fill", "Pro skins", "Golden Ember and Aurora")
-                    unlocked("cloud.bolt.fill", "Storm Peaks", "coming soon")
+                    unlocked("forward.fill", "Skips", "free on any level")
                 }
                 .frame(maxWidth: 720)
                 HStack(spacing: 14) {
@@ -150,8 +149,6 @@ struct WelcomeProView: View {
                     Button("Play") { app.replaceTop(.worlds) }.buttonStyle(.ffPro)
                 }
                 .frame(width: 520)
-                Text("Storm Peaks is still being built. It arrives in an update and is yours with Pro.")
-                    .font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary)
             }
         }
     }
@@ -364,28 +361,18 @@ struct ShopPacksView: View {
             }
             FitHeight { HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("LEVEL PACK").font(FFFont.body(12, weight: .bold)).tracking(1.5).foregroundStyle(FFColor.gold)
-                    Image(systemName: "cloud.bolt.fill").font(.system(size: 34)).foregroundStyle(FFColor.gold)
-                    Text("Storm Peaks").font(FFFont.display(28)).foregroundStyle(FFColor.snow)
-                    Text("15 levels of wind and falling platforms. Coming in an update, free with Pro.").font(FFFont.body(14)).foregroundStyle(FFColor.textSecondary)
+                    Text("PRO").font(FFFont.body(12, weight: .bold)).tracking(1.5).foregroundStyle(FFColor.gold)
+                    Image(systemName: "crown.fill").font(.system(size: 34)).foregroundStyle(FFColor.gold)
+                    Text("Flare & Frost Pro").font(FFFont.display(28)).foregroundStyle(FFColor.snow).oneLine()
+                    Text("No ads, unlimited hints, free skips and two Legendary skins.").font(FFFont.body(14)).foregroundStyle(FFColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)
-                    if store.isPro || store.ownedPacks.contains(StoreService.levelPack) {
-                        Text("Yours").font(FFFont.display(18)).foregroundStyle(FFColor.success)
+                    if store.isPro {
+                        Text("You have Pro").font(FFFont.display(18)).foregroundStyle(FFColor.success)
                     } else {
-                        HStack(spacing: 10) {
-                            Button("Buy \(store.price(StoreService.levelPack) ?? "€2.99")") { Task { _ = await store.buy(StoreService.levelPack) } }
-                                .buttonStyle(FFButtonStyle(height: 48))
-                            // R3-12: two lines on iPhone SE instead of "Free wit…".
-                            Button { app.push(.paywall) } label: {
-                                // R4-2: one line where it fits, two lines otherwise (never "Free wit…").
-                                ViewThatFits(in: .horizontal) {
-                                    Text("Free with Pro").lineLimit(1).fixedSize()
-                                    Text("Free with\nPro").font(FFFont.display(16)).lineLimit(2).multilineTextAlignment(.center).fixedSize()
-                                }
-                            }
-                                .buttonStyle(FFButtonStyle(fill: FFColor.gold, edge: FFColor.goldShadow, textColor: FFColor.warmBackground, height: 48))
-                        }
+                        Button { app.push(.paywall) } label: { Label("See Pro", systemImage: "crown") }
+                            .buttonStyle(FFButtonStyle(fill: FFColor.gold, edge: FFColor.goldShadow, textColor: FFColor.warmBackground, height: 48))
+                            .accessibilityIdentifier("shop.pro")
                     }
                 }
                 .padding(18)
@@ -425,10 +412,10 @@ struct ShopPacksView: View {
     }
 
     private func fallbackPrice(_ id: String) -> String {
-        switch id { case "coins.small": return "€0.99"; case "coins.medium": return "€1.99"; default: return "€4.99" }
+        switch id { case StoreService.coinBundles[0].id: return "€0.99"; case StoreService.coinBundles[1].id: return "€1.99"; default: return "€4.99" }
     }
 
     private func tag(_ id: String) -> String? {
-        switch id { case "coins.medium": return "Popular"; case "coins.large": return "Best value"; default: return nil }
+        switch id { case StoreService.coinBundles[1].id: return "Popular"; case StoreService.coinBundles[2].id: return "Best value"; default: return nil }
     }
 }
