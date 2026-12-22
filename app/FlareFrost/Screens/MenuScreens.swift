@@ -755,6 +755,7 @@ struct ResultsView: View {
 
     var body: some View {
         let earned = result.starFlags.filter { $0 }.count
+        let small = FFLayout.isSmall  // iPhone SE: everything must fit in 375 pt of height.
         ZStack {
             TempleBackground(mood: .split, particles: false)
             Sunburst().fill(PColor.trimGold.opacity(0.10)).rotationEffect(.degrees(shown && !reduceMotion ? 8 : 0))
@@ -770,16 +771,16 @@ struct ResultsView: View {
             .padding(.horizontal, 20)
             .frame(maxHeight: .infinity, alignment: .bottom)
             .padding(.bottom, 8)
-            FitHeight { VStack(spacing: 12) {
+            FitHeight { VStack(spacing: small ? 6 : 12) {
                 Text("\(result.levelId) \(result.levelName.uppercased())\(result.partnerName.map { " · WITH \($0.uppercased())" } ?? "")")
                     .font(FFFont.body(15, weight: .semibold)).tracking(2).foregroundStyle(FFColor.textSecondary)
                     .oneLine()
                     .accessibilityIdentifier("results.top")
                 // Ribbon title.
                 Text(result.time == 0 ? "Level skipped" : "Level complete!")
-                    .font(FFFont.display(40)).foregroundStyle(.white)
+                    .font(FFFont.display(small ? 28 : 40)).foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.3), radius: 0, y: 3)
-                    .padding(.horizontal, 34).padding(.vertical, 6)
+                    .padding(.horizontal, small ? 24 : 34).padding(.vertical, small ? 3 : 6)
                     .background(
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
                             .fill(LinearGradient(colors: [Color(hex: "#FFA162"), Color(hex: "#F2601F"), Color(hex: "#C9400F")], startPoint: .top, endPoint: .bottom))
@@ -789,7 +790,7 @@ struct ResultsView: View {
                     .oneLine(0.7)
                 HStack(alignment: .bottom, spacing: 14) {
                     ForEach(0..<3, id: \.self) { i in
-                        StarView(filled: i < earned, size: i == 1 ? 74 : 60)
+                        StarView(filled: i < earned, size: small ? (i == 1 ? 52 : 42) : (i == 1 ? 74 : 60))
                             .scaleEffect(shown ? 1 : 0.3)
                             .opacity(shown ? 1 : 0)
                             .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.55).delay(Double(i) * 0.15), value: shown)
@@ -824,7 +825,7 @@ struct ResultsView: View {
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.gem(.glass, height: 44))
+                    .buttonStyle(.gem(.glass, height: small ? 36 : 44))
                     .frame(maxWidth: 560)
                     .accessibilityIdentifier("results.double")
                 }
@@ -883,12 +884,12 @@ struct ResultsView: View {
         VStack(spacing: 2) {
             HStack(spacing: 8) {
                 icon
-                value.font(FFFont.display(28))
+                value.font(FFFont.display(FFLayout.isSmall ? 22 : 28))
                 if let trailing { trailing }
             }
             Text(label).font(FFFont.body(14)).foregroundStyle(FFColor.textSecondary)
         }
-        .frame(maxWidth: .infinity, minHeight: 74)
+        .frame(maxWidth: .infinity, minHeight: FFLayout.isSmall ? 56 : 74)
         .glassPanel(radius: 20)
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(gold ? PColor.trimGold.opacity(0.8) : .clear, lineWidth: 2))
         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(gold ? PColor.sunGold.opacity(0.10) : .clear))

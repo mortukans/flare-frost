@@ -219,6 +219,8 @@ final class ScreensUITests: XCTestCase {
             enter.tap()
         }
         XCTAssertTrue(l1.waitForExistence(timeout: 5))
+        // Level select scrolls to the next unplayed level, so 1-1 may start off screen.
+        for _ in 0..<6 where !l1.isHittable { app.swipeRight() }
         l1.tap()
         let pause = app.buttons["game.pause"]
         XCTAssertTrue(pause.waitForExistence(timeout: 5))
