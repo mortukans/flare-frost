@@ -13,6 +13,10 @@
 // - The planner only re-plans when the NUMBER of running fans changes; never swap one running fan for another directly.
 // - collectGem hops are tiny: a gem must sit on the stand tile or the tile above it. Never route a buddy over its own
 //   door early (reaching it ends its script).
+// A latch is a job that never runs and only records when its `until` first held (same as World 1).
+const NEVER = { gemCollected: 99 };
+const latch = (id, until) => ({ id, do: 'waitAt', optional: true, when: NEVER, until });
+
 export default [
   {
     id: '3-1',
@@ -235,45 +239,48 @@ export default [
   {
     id: '3-6',
     name: 'Under Pressure',
-    parSeconds: 50,
+    parSeconds: 55,
+    // Designer R5 (World 3 too easy): a fan that also lifts push blocks. One hero holds the floor plate to run
+    // it, the other pushes the block in, climbs the steps and shoves the floating block onto the high plate.
     tiles: [
       '..........................',
       '..........................',
       '..........................',
       '..........................',
-      '.............#######......',
-      '.............#######......',
-      '.............#######......',
-      '.............#######......',
+      '..............#...........',
       '..........................',
+      '...###########.###########',
       '..........................',
-      '##########LL#LLL##########',
-      '##########LL#LLL##########',
+      '##........................',
+      '..........................',
+      '##########################',
+      '##########################',
     ],
-    spawns: { flare: { x: 7, y: 9 }, frost: { x: 5, y: 9 } },
-    doors: { flare: { x: 18, y: 8 }, frost: { x: 19, y: 2 } },
-    gems: [{ hero: 'flare', x: 11, y: 11 }, { hero: 'flare', x: 18, y: 9 }, { hero: 'frost', x: 8, y: 8 }, { hero: 'frost', x: 15, y: 3 }],
+    spawns: { flare: { x: 6, y: 9 }, frost: { x: 8, y: 9 } },
+    doors: { flare: { x: 24, y: 4 }, frost: { x: 22, y: 4 } },
+    gems: [{ hero: 'flare', x: 7, y: 8 }, { hero: 'flare', x: 14, y: 3 }, { hero: 'frost', x: 11, y: 4 }, { hero: 'frost', x: 18, y: 4 }],
     objects: [
-      { id: 'plate1', type: 'pressurePlate', x: 14, y: 11, width: 1 },
-      { id: 'fan1', type: 'fan', x: 12, y: 9, width: 1, height: 7, activeWhile: ['plate1'] },
-      { id: 'lever1', type: 'lever', x: 17, y: 3 },
-      { id: 'gate1', type: 'gate', x: 17, y: 8, height: 2, openWhen: ['lever1'] },
+      { id: 'fan1', type: 'fan', x: 14, y: 9, width: 1, height: 5, activeWhile: [], liftsBlocks: true },
+      { id: 'gateF', type: 'gate', x: 16, y: 7, height: 3, openWhen: ['plateF'] },
+      { id: 'plateF', type: 'pressurePlate', x: 11, y: 9, width: 1 },
+      { id: 'block', type: 'pushBlock', x: 18, y: 9 },
+      { id: 'plateP', type: 'pressurePlate', x: 20, y: 5, width: 1 },
+      { id: 'gate1', type: 'gate', x: 21, y: 4, height: 2, openWhen: ['plateP'] },
     ],
-    hints: ['Frost jumps onto the pillar first. The plate at the bottom of the lava runs its fan, and only Flare can stand there.', 'Frost rides the fan over the lava and pulls the lever on top. It opens the gate to Flare\'s door.'],
+    hints: ['This fan lifts blocks too. Flare stands on the floor plate to open the gate by the block.', 'Frost pushes the block into the updraft, climbs the steps on the left and shoves the floating block across onto the high plate.', 'The block holds the plate down, so the gate stays open for both of you.'],
     companion: {
       flare: [
-        { id: 'fl4', do: 'goToDoor', when: { objectOn: 'lever1' }, until: { atDoor: true } },
-        { id: 'fl5', do: 'collectGem', gem: 1, optional: true, when: { objectOn: 'lever1' }, until: { gemCollected: 1 } },
+        { id: 'fl3', do: 'goToDoor', when: { after: ['pDone'] }, until: { atDoor: true } },
+        { id: 'fl2', do: 'holdPlate', target: 'plateF', at: { x: 11, y: 9 }, when: { after: ['fl1'] }, until: { objectOn: 'plateP' }, say: 'flare.plateMine', hint: 'flare.hint.plate', hintPoint: { x: 11, y: 9 } },
         { id: 'fl1', do: 'collectGem', gem: 0, optional: true, until: { gemCollected: 0 } },
-        { id: 'fl2', do: 'waitAt', at: { x: 13, y: 11 }, face: 'right', until: { playerNear: { x: 12, y: 9, r: 0 } } },
-        { id: 'fl3', do: 'holdPlate', target: 'plate1', at: { x: 14, y: 11 }, when: { after: ['fl2'] }, until: { atDoor: true }, say: 'flare.plateMine', hint: 'flare.hint.plate', hintPoint: { x: 14, y: 11 } },
+        latch('pDone', { objectOn: 'plateP' }),
       ],
       frost: [
-        { id: 'fr4', do: 'goToDoor', when: { objectOn: 'lever1' }, until: { atDoor: true } },
-        { id: 'fr3', do: 'pullLever', target: 'lever1', at: { x: 17, y: 3 }, face: 'right', when: { objectOn: 'plate1' }, until: { atDoor: true }, say: 'frost.lever', hint: 'frost.hint.lever', hintPoint: { x: 17, y: 3 } },
-        { id: 'fr5', do: 'collectGem', gem: 3, optional: true, when: { objectOn: 'plate1' }, until: { gemCollected: 3 } },
-        { id: 'fr1', do: 'collectGem', gem: 2, optional: true, until: { gemCollected: 2 } },
-        { id: 'fr2', do: 'waitAt', at: { x: 12, y: 9 }, face: 'right', until: { atDoor: true }, hint: 'frost.hint.plate', hintPoint: { x: 14, y: 11 } },
+        { id: 'fr4', do: 'goToDoor', when: { after: ['pDone'] }, until: { atDoor: true } },
+        { id: 'fr3', do: 'pushBlock', target: 'block', at: { x: 12, y: 5 }, face: 'right', when: { after: ['fr2'] }, until: { objectOn: 'plateP' }, say: 'frost.pushBlock', hint: 'frost.hint.plate', hintPoint: { x: 20, y: 5 } },
+        { id: 'fr2', do: 'pushBlock', target: 'block', at: { x: 19, y: 9 }, face: 'left', when: { objectOn: 'plateF' }, until: { seconds: 5 }, say: 'frost.pushBlock', hint: 'frost.hint.generic', hintPoint: { x: 14, y: 9 } },
+        { id: 'fr1', do: 'collectGem', gem: 3, optional: true, when: { after: ['pDone'] }, until: { gemCollected: 3 } },
+        latch('pDone', { objectOn: 'plateP' }),
       ],
     },
   },

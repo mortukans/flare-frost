@@ -5,7 +5,7 @@
  "world": 3,
  "worldName": "Steam Works",
  "name": "Under Pressure",
- "parSeconds": 50,
+ "parSeconds": 55,
  "tileSize": 32,
  "width": 26,
  "height": 12,
@@ -14,120 +14,150 @@
   "..........................",
   "..........................",
   "..........................",
-  ".............#######......",
-  ".............#######......",
-  ".............#######......",
-  ".............#######......",
+  "..............#...........",
   "..........................",
+  "...###########.###########",
   "..........................",
-  "##########LL#LLL##########",
-  "##########LL#LLL##########"
+  "##........................",
+  "..........................",
+  "##########################",
+  "##########################"
  ],
  "spawns": {
   "flare": {
-   "x": 7,
+   "x": 6,
    "y": 9
   },
   "frost": {
-   "x": 5,
+   "x": 8,
    "y": 9
   }
  },
  "doors": {
   "flare": {
-   "x": 18,
-   "y": 8
+   "x": 24,
+   "y": 4
   },
   "frost": {
-   "x": 19,
-   "y": 2
+   "x": 22,
+   "y": 4
   }
  },
  "gems": [
   {
    "hero": "flare",
-   "x": 11,
-   "y": 11
-  },
-  {
-   "hero": "flare",
-   "x": 18,
-   "y": 9
-  },
-  {
-   "hero": "frost",
-   "x": 8,
+   "x": 7,
    "y": 8
   },
   {
-   "hero": "frost",
-   "x": 15,
+   "hero": "flare",
+   "x": 14,
    "y": 3
+  },
+  {
+   "hero": "frost",
+   "x": 11,
+   "y": 4
+  },
+  {
+   "hero": "frost",
+   "x": 18,
+   "y": 4
   }
  ],
  "objects": [
   {
-   "id": "plate1",
-   "type": "pressurePlate",
-   "x": 14,
-   "y": 11,
-   "width": 1
-  },
-  {
    "id": "fan1",
    "type": "fan",
-   "x": 12,
+   "x": 14,
    "y": 9,
    "width": 1,
-   "height": 7,
-   "activeWhile": [
-    "plate1"
+   "height": 5,
+   "activeWhile": [],
+   "liftsBlocks": true
+  },
+  {
+   "id": "gateF",
+   "type": "gate",
+   "x": 16,
+   "y": 7,
+   "height": 3,
+   "openWhen": [
+    "plateF"
    ]
   },
   {
-   "id": "lever1",
-   "type": "lever",
-   "x": 17,
-   "y": 3
+   "id": "plateF",
+   "type": "pressurePlate",
+   "x": 11,
+   "y": 9,
+   "width": 1
+  },
+  {
+   "id": "block",
+   "type": "pushBlock",
+   "x": 18,
+   "y": 9
+  },
+  {
+   "id": "plateP",
+   "type": "pressurePlate",
+   "x": 20,
+   "y": 5,
+   "width": 1
   },
   {
    "id": "gate1",
    "type": "gate",
-   "x": 17,
-   "y": 8,
+   "x": 21,
+   "y": 4,
    "height": 2,
    "openWhen": [
-    "lever1"
+    "plateP"
    ]
   }
  ],
  "hints": [
-  "Frost jumps onto the pillar first. The plate at the bottom of the lava runs its fan, and only Flare can stand there.",
-  "Frost rides the fan over the lava and pulls the lever on top. It opens the gate to Flare's door."
+  "This fan lifts blocks too. Flare stands on the floor plate to open the gate by the block.",
+  "Frost pushes the block into the updraft, climbs the steps on the left and shoves the floating block across onto the high plate.",
+  "The block holds the plate down, so the gate stays open for both of you."
  ],
  "companion": {
   "version": 1,
   "flare": [
    {
-    "id": "fl4",
+    "id": "fl3",
     "do": "goToDoor",
     "when": {
-     "objectOn": "lever1"
+     "after": [
+      "pDone"
+     ]
     },
     "until": {
      "atDoor": true
     }
    },
    {
-    "id": "fl5",
-    "do": "collectGem",
-    "gem": 1,
-    "optional": true,
+    "id": "fl2",
+    "do": "holdPlate",
+    "target": "plateF",
+    "at": {
+     "x": 11,
+     "y": 9
+    },
     "when": {
-     "objectOn": "lever1"
+     "after": [
+      "fl1"
+     ]
     },
     "until": {
-     "gemCollected": 1
+     "objectOn": "plateP"
+    },
+    "say": "flare.plateMine",
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 11,
+     "y": 9
     }
    },
    {
@@ -140,42 +170,14 @@
     }
    },
    {
-    "id": "fl2",
+    "id": "pDone",
     "do": "waitAt",
-    "at": {
-     "x": 13,
-     "y": 11
-    },
-    "face": "right",
-    "until": {
-     "playerNear": {
-      "x": 12,
-      "y": 9,
-      "r": 0
-     }
-    }
-   },
-   {
-    "id": "fl3",
-    "do": "holdPlate",
-    "target": "plate1",
-    "at": {
-     "x": 14,
-     "y": 11
-    },
+    "optional": true,
     "when": {
-     "after": [
-      "fl2"
-     ]
+     "gemCollected": 99
     },
     "until": {
-     "atDoor": true
-    },
-    "say": "flare.plateMine",
-    "hint": "flare.hint.plate",
-    "hintPoint": {
-     "x": 14,
-     "y": 11
+     "objectOn": "plateP"
     }
    }
   ],
@@ -184,7 +186,9 @@
     "id": "fr4",
     "do": "goToDoor",
     "when": {
-     "objectOn": "lever1"
+     "after": [
+      "pDone"
+     ]
     },
     "until": {
      "atDoor": true
@@ -192,62 +196,73 @@
    },
    {
     "id": "fr3",
-    "do": "pullLever",
-    "target": "lever1",
+    "do": "pushBlock",
+    "target": "block",
     "at": {
-     "x": 17,
-     "y": 3
+     "x": 12,
+     "y": 5
     },
     "face": "right",
     "when": {
-     "objectOn": "plate1"
+     "after": [
+      "fr2"
+     ]
     },
     "until": {
-     "atDoor": true
+     "objectOn": "plateP"
     },
-    "say": "frost.lever",
-    "hint": "frost.hint.lever",
+    "say": "frost.pushBlock",
+    "hint": "frost.hint.plate",
     "hintPoint": {
-     "x": 17,
-     "y": 3
+     "x": 20,
+     "y": 5
     }
    },
    {
-    "id": "fr5",
+    "id": "fr2",
+    "do": "pushBlock",
+    "target": "block",
+    "at": {
+     "x": 19,
+     "y": 9
+    },
+    "face": "left",
+    "when": {
+     "objectOn": "plateF"
+    },
+    "until": {
+     "seconds": 5
+    },
+    "say": "frost.pushBlock",
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 14,
+     "y": 9
+    }
+   },
+   {
+    "id": "fr1",
     "do": "collectGem",
     "gem": 3,
     "optional": true,
     "when": {
-     "objectOn": "plate1"
+     "after": [
+      "pDone"
+     ]
     },
     "until": {
      "gemCollected": 3
     }
    },
    {
-    "id": "fr1",
-    "do": "collectGem",
-    "gem": 2,
-    "optional": true,
-    "until": {
-     "gemCollected": 2
-    }
-   },
-   {
-    "id": "fr2",
+    "id": "pDone",
     "do": "waitAt",
-    "at": {
-     "x": 12,
-     "y": 9
+    "optional": true,
+    "when": {
+     "gemCollected": 99
     },
-    "face": "right",
     "until": {
-     "atDoor": true
-    },
-    "hint": "frost.hint.plate",
-    "hintPoint": {
-     "x": 14,
-     "y": 11
+     "objectOn": "plateP"
     }
    }
   ]

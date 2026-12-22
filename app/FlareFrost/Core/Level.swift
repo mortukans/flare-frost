@@ -66,6 +66,8 @@ struct LevelObject: Codable, Hashable, Sendable {
     var opens: [String]?
     /// Push blocks only: the block is meant to sink into a pool (no reset).
     var sinks: Bool?
+    /// Fans (World 3): also lift push blocks up the column.
+    var liftsBlocks: Bool?
 }
 
 struct Level: Codable, Sendable {

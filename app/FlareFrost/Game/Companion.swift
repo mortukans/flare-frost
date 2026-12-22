@@ -570,6 +570,8 @@ final class CompanionBrain {
             chooseJob(w, pTile, t)
             return drive(current.0, current.start, me, t)
         }
+        // Pick the next job before the catch-up check, so finishing a job far from the player is not a 'far' teleport.
+        chooseJob(w, pTile, t)
         if let input = catchUpIfNeeded(w, me: me, pTile: pTile, t) { return input }
         if t - lastTrail >= 0.25 {
             lastTrail = t
@@ -806,7 +808,8 @@ final class CompanionBrain {
         }
         // Air move: start from rest at the centre of the start tile, as the simulation did.
         let cx = s.standPoint(here % s.cols, here / s.cols).x
-        if abs(cx - me.pos.x) > 3 || abs(me.vel.dx) > 25 {
+        // Line up on the tile before a jump, unless already airborne (e.g. held up by an updraft under a ceiling).
+        if me.onGround && (abs(cx - me.pos.x) > 3 || abs(me.vel.dx) > 25) {
             var i = HeroInput()
             i.moveX = abs(cx - me.pos.x) > 3 ? max(-1, min(1, (cx - me.pos.x) / 20)) : 0
             return i

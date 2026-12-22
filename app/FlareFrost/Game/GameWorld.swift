@@ -61,7 +61,7 @@ struct GateState { let id: String; let rect: CGRect; let openWhen: [String]; var
 struct ElementGateState { let id: String; let rect: CGRect; let allows: Hero }
 struct GemState { let hero: Hero; let rect: CGRect; var collected = false }
 /// Updraft (World 3): lifts a hero who is in the air inside `rect`; standing in it does nothing.
-struct FanState { let id: String; let rect: CGRect; let activeWhile: [String] }
+struct FanState { let id: String; let rect: CGRect; let activeWhile: [String]; var liftsBlocks = false }
 
 struct PlatformState {
     let id: String
@@ -173,7 +173,7 @@ final class GameWorld {
         case .fan:
             // (x, y) = bottom-left tile of the updraft (where a hero stands); it reaches `height` tiles up.
             let w = CGFloat(o.width ?? 1) * ts, h = CGFloat(o.height ?? 4) * ts
-            fans.append(FanState(id: o.id, rect: CGRect(x: CGFloat(x) * ts, y: tileRect(x, y).minY, width: w, height: h), activeWhile: o.activeWhile ?? []))
+            fans.append(FanState(id: o.id, rect: CGRect(x: CGFloat(x) * ts, y: tileRect(x, y).minY, width: w, height: h), activeWhile: o.activeWhile ?? [], liftsBlocks: o.liftsBlocks ?? false))
         case .steamVent, .mirror, .lightEmitter, .crystal:
             break   // Not in this build.
         }
@@ -308,7 +308,7 @@ final class GameWorld {
         if authority {
             for i in blocks.indices where blocks[i].rect.intersects(r.insetBy(dx: 0, dy: 2)) {
                 let want = dx > 0 ? r.maxX - blocks[i].rect.minX : r.minX - blocks[i].rect.maxX
-                if b.onGround { moveBlock(i, dx: want); b.pushing = true }
+                if b.onGround || inFan(b.rect) { moveBlock(i, dx: want); b.pushing = true }   // held up by an updraft counts as standing
             }
         }
         for s in solids(in: r.insetBy(dx: 0, dy: 0.5), for: b.hero) where s.rect.intersects(r.insetBy(dx: 0, dy: 0.5)) {
@@ -349,6 +349,14 @@ final class GameWorld {
     private func stepBlocks(_ dt: Double) {
         for i in blocks.indices {
             blocks[i].vy = max(-Physics.maxFallSpeed, blocks[i].vy - Physics.gravity * CGFloat(dt))
+            // World 3 (designer R5): a fan marked liftsBlocks carries push blocks up its column, slower than heroes.
+            let br = blocks[i].rect
+            if let lifter = fans.first(where: { $0.liftsBlocks && fanOn($0) && $0.rect.intersects(br.insetBy(dx: 3, dy: 0)) }) {
+                blocks[i].vy = min(FanPhysics.maxRise * 0.6, blocks[i].vy + FanPhysics.lift * CGFloat(dt))
+                // Drift to the middle of the column (120 pt/s) so the block rises cleanly through a 1-tile gap.
+                let cx = lifter.rect.minX + (lifter.rect.width - br.width) / 2
+                if blocks[i].vy > 20 { blocks[i].origin.x += max(-2, min(2, cx - blocks[i].origin.x)) }   // only while rising
+            }
             var r = blocks[i].rect.offsetBy(dx: 0, dy: blocks[i].vy * CGFloat(dt))
             for s in solids(in: r.insetBy(dx: 1, dy: 0), for: nil, excludingBlock: i) where s.rect.intersects(r.insetBy(dx: 1, dy: 0)) {
                 if blocks[i].vy < 0 { r.origin.y = max(r.origin.y, s.rect.maxY) } else { r.origin.y = min(r.origin.y, s.rect.minY - r.height) }

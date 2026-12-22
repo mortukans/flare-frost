@@ -64,7 +64,7 @@ export class World {
         this.elementGates.push({ id: o.id, rect: R(x * ts, bottom, ts, h), allows: o.type === 'fireGate' ? 'flare' : 'frost' }); break; }
       case 'fan': { // (x, y) = bottom-left tile of the updraft (where a hero stands); it reaches `height` tiles up.
         const w = (o.width ?? 1) * ts, h = (o.height ?? 4) * ts, bottom = this.tileRect(x, y).y;
-        this.fans.push({ id: o.id, rect: R(x * ts, bottom, w, h), activeWhile: o.activeWhile ?? [] }); break; }
+        this.fans.push({ id: o.id, rect: R(x * ts, bottom, w, h), activeWhile: o.activeWhile ?? [], liftsBlocks: !!o.liftsBlocks }); break; }
       default: break;
     }
   }
@@ -156,7 +156,7 @@ export class World {
       if (hits(this.blockRect(blk), inset(r, 0, 2))) {
         const br = this.blockRect(blk);
         const want = dx > 0 ? maxX(r) - br.x : r.x - maxX(br);
-        if (b.onGround) { this.moveBlock(i, want); b.pushing = true; }
+        if (b.onGround || this.inFan(b)) { this.moveBlock(i, want); b.pushing = true; }   // held up by an updraft counts as standing
       }
     });
     const probe = inset(r, 0, 0.5);
@@ -195,7 +195,16 @@ export class World {
   stepBlocks(dt) {
     this.blocks.forEach((blk, i) => {
       blk.vy = Math.max(-Physics.maxFallSpeed, blk.vy - Physics.gravity * dt);
-      let r = off(this.blockRect(blk), 0, blk.vy * dt);
+      // World 3 (designer R5): a fan marked liftsBlocks carries push blocks up its column, slower than heroes.
+      const br = this.blockRect(blk);
+      const lifter = this.fans.find((f) => f.liftsBlocks && this.fanOn(f) && hits(f.rect, inset(br, 3, 0)));
+      if (lifter) {
+        blk.vy = Math.min(Fan.maxRise * 0.6, blk.vy + Fan.lift * dt);
+        // Drift to the middle of the column (120 pt/s) so the block rises cleanly through a 1-tile gap.
+        const cx = lifter.rect.x + (lifter.rect.w - br.w) / 2;
+        if (blk.vy > 20) blk.origin.x += Math.max(-2, Math.min(2, cx - blk.origin.x));   // only while rising: a hero can push it out at the top
+      }
+      let r = off(br, 0, blk.vy * dt);
       for (const s of this.solids(inset(r, 1, 0), null, i)) {
         if (!hits(s.rect, inset(r, 1, 0))) continue;
         if (blk.vy < 0) r.y = Math.max(r.y, maxY(s.rect)); else r.y = Math.min(r.y, s.rect.y - r.h);

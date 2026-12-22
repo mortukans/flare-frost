@@ -239,6 +239,8 @@ export class Brain {
     }
     this.markDone(w, pTile, t);
     if (this.flying) { this.chooseJob(w, pTile, t); return this.drive(this.move.m, this.move.start, me, t); }
+    // Pick the next job before the catch-up check, so finishing a job far from the player is not a 'far' teleport.
+    this.chooseJob(w, pTile, t);
     const cu = this.catchUpIfNeeded(w, me, pTile, t); if (cu) return cu;
     if (t - this.lastTrail >= 0.25) { this.lastTrail = t; this.trail.push(`${t.toFixed(2)} (${me.pos.x.toFixed(0)},${me.pos.y.toFixed(0)}) ${this.mode}`); if (this.trail.length > 10) this.trail.shift(); }
     const esc = this.escapeThinIce(w, me, t); if (esc) return esc;
@@ -386,7 +388,8 @@ export class Brain {
       return { moveX: mx };
     }
     const cx = s.standPoint(here % s.cols, Math.floor(here / s.cols)).x;
-    if (Math.abs(cx - me.pos.x) > 3 || Math.abs(me.vel.dx) > 25) return { moveX: Math.abs(cx - me.pos.x) > 3 ? Math.max(-1, Math.min(1, (cx - me.pos.x) / 20)) : 0 };
+    // Line up on the tile before a jump, unless already airborne (e.g. held up by an updraft under a ceiling).
+    if (me.onGround && (Math.abs(cx - me.pos.x) > 3 || Math.abs(me.vel.dx) > 25)) return { moveX: Math.abs(cx - me.pos.x) > 3 ? Math.max(-1, Math.min(1, (cx - me.pos.x) / 20)) : 0 };
     this.move = { m: first, start: t }; this.moveAirborne = false;
     return this.drive(first, t, me, t);
   }
