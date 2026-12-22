@@ -20,7 +20,7 @@ final class MatchService: NSObject, ObservableObject {
 
     @Published private(set) var authenticated = false
     /// Game Center display name; "Player" when not signed in. The only source for the name on every screen.
-    @Published private(set) var playerName = LaunchConfig.isUITest ? "Mārtiņš Ķēniņš" : "Player"
+    @Published private(set) var playerName = LaunchConfig.isUITest ? "Sam" : "Player"
     @Published private(set) var status: Status = .idle
     @Published private(set) var roomCode: String?
     @Published private(set) var partnerName = LaunchConfig.isUITest ? "Liga" : "Partner"
