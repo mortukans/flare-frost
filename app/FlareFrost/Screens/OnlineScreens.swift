@@ -16,12 +16,13 @@ struct OnlineHubView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             ScreenHeader(title: "Play online") {
-                if match.authenticated || LaunchConfig.isUITest {
+                if match.signedIn {
                     (Text("Game Center: ").foregroundColor(FFColor.textSecondary) + Text(match.playerName).foregroundColor(FFColor.snow).bold())
                         .font(FFFont.name(14, weight: .regular)).oneLine()
                 } else {
-                    Button("Sign in to Game Center") { match.authenticate() }
+                    Button("Sign in to Game Center") { match.signIn() }
                         .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.glacier)
+                        .accessibilityIdentifier("online.signin")
                 }
             }
             if case .failed(let msg) = match.status {
@@ -31,9 +32,9 @@ struct OnlineHubView: View {
                 card(icon: "person.badge.plus", iconTint: FFColor.ember, iconBg: Color(hex: "#3A1A0C"),
                      title: "Invite a friend", text: "Share a room code or send an invite.") {
                     VStack(spacing: 8) {
-                        Button("Game Center invite") { match.inviteFriend() }
+                        Button("Game Center invite") { online { match.inviteFriend() } }
                             .font(FFFont.body(14, weight: .semibold)).foregroundStyle(FFColor.emberText).oneLine()
-                        Button("Create room") { _ = match.createRoom(); app.push(.lobby) }
+                        Button("Create room") { online { _ = match.createRoom(); app.push(.lobby) } }
                             .buttonStyle(FFButtonStyle(height: 48))
                             .accessibilityIdentifier("online.create")
                     }
@@ -42,7 +43,7 @@ struct OnlineHubView: View {
                      title: "Join with code", text: "Enter the 6-letter room code") {
                     VStack(spacing: 12) {
                         CodeBoxes(code: $code)
-                        Button("Join") { app.push(.joinCode); match.join(code: code) }
+                        Button("Join") { online { app.push(.joinCode); match.join(code: code) } }
                             .buttonStyle(FFButtonStyle(fill: code.count == 6 ? FFColor.emberButton : FFColor.stoneLight, edge: code.count == 6 ? FFColor.emberShadow : FFColor.stone, height: 48))
                             .disabled(code.count != 6)
                             .accessibilityIdentifier("online.join")
@@ -64,7 +65,7 @@ struct OnlineHubView: View {
                             .padding(.horizontal, 12).frame(height: 34)
                             .background(Capsule().fill(FFColor.glacier))
                         }
-                        Button("Find a partner") { app.push(.quickMatch(quickWorld)); match.quickMatch(world: quickWorld) }
+                        Button("Find a partner") { online { app.push(.quickMatch(quickWorld)); match.quickMatch(world: quickWorld) } }
                             .buttonStyle(FFButtonStyle(fill: FFColor.glacierButton, edge: FFColor.glacierShadow, height: 48))
                             .accessibilityIdentifier("online.quick")
                     }
@@ -79,6 +80,11 @@ struct OnlineHubView: View {
             quickWorld = unlockedWorlds.last ?? 1
             if LaunchConfig.screen == "online" { code = "KX7" }
         }
+    }
+
+    /// Online play needs Game Center: signed-out players get the sign-in instead of a dead end.
+    private func online(_ action: () -> Void) {
+        if match.signedIn { action() } else { match.signIn() }
     }
 
     private var unlockedWorlds: [Int] {

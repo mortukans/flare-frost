@@ -31,6 +31,11 @@ final class MatchService: NSObject, ObservableObject {
     @Published private(set) var guestReady = false
     @Published private(set) var searchStarted: Date?
     @Published var authError: String?
+    /// Steps for signing in through Settings, shown when iOS won't show its own sheet again.
+    @Published var showSignInHelp = false
+    private var signInSheet: UIViewController?
+    private var signInRequested = false
+    private var signInTap = 0
 
     private(set) var transport: GameKitTransport?
     /// Called when the host starts the level: (levelId, local hero, transport, partner name).
@@ -49,22 +54,64 @@ final class MatchService: NSObject, ObservableObject {
 
     // MARK: Game Center
 
+    /// Signed in, as the screens see it. UI tests count as signed in unless they ask for the signed-out state.
+    var signedIn: Bool { authenticated || (LaunchConfig.isUITest && !LaunchConfig.isSignedOutTest) }
+
+    /// Quiet sign-in at launch. iOS hands over its sign-in sheet at most once; after a cancel it only reports an error.
     func authenticate() {
         guard !LaunchConfig.isUITest else { return }
         GKLocalPlayer.local.authenticateHandler = { [weak self] vc, error in
-            DispatchQueue.main.async {
-                guard let self else { return }
-                if let vc { MatchService.present(vc) }
-                self.authenticated = GKLocalPlayer.local.isAuthenticated
-                if self.authenticated {
-                    self.playerName = GKLocalPlayer.local.displayName
-                    GKLocalPlayer.local.register(self)
-                    self.authError = nil
-                } else if let error {
-                    self.authError = error.localizedDescription
-                }
+            DispatchQueue.main.async { self?.handleAuth(vc, error) }
+        }
+    }
+
+    /// The player tapped "Sign in": always ends in something visible, either Apple's sheet or our steps for Settings.
+    func signIn() {
+        guard !signedIn else { return }
+        if LaunchConfig.isUITest { showSignInHelp = true; return }
+        if GKLocalPlayer.local.isAuthenticated { handleAuth(nil, nil); return }
+        if presentSignInSheet() { return }
+        signInTap += 1
+        let tap = signInTap
+        signInRequested = true
+        authenticate()
+        // iOS may also stay silent, so don't wait for an answer forever.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+            guard let self, self.signInRequested, self.signInTap == tap else { return }
+            self.signInRequested = false
+            if !self.authenticated { self.showSignInHelp = true }
+        }
+    }
+
+    private func handleAuth(_ vc: UIViewController?, _ error: Error?) {
+        signInSheet = vc
+        authenticated = GKLocalPlayer.local.isAuthenticated
+        if authenticated {
+            signInRequested = false
+            showSignInHelp = false
+            playerName = GKLocalPlayer.local.displayName
+            GKLocalPlayer.local.register(self)
+            authError = nil
+        } else if vc != nil {
+            if presentSignInSheet() { signInRequested = false }
+        } else {
+            authError = error?.localizedDescription
+            if signInRequested {
+                signInRequested = false
+                showSignInHelp = true
             }
         }
+    }
+
+    /// Shows Apple's sheet if we hold one. Kept for the next tap if there was no window to show it in yet.
+    private func presentSignInSheet() -> Bool {
+        guard let vc = signInSheet else { return false }
+        if vc.presentingViewController != nil { return true }
+        return MatchService.present(vc)
+    }
+
+    func openSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
     }
 
     func openGameCenterSettings() {
@@ -222,11 +269,13 @@ final class MatchService: NSObject, ObservableObject {
 
     // MARK: Presenting Apple's view controllers from SwiftUI
 
-    static func present(_ vc: UIViewController) {
+    @discardableResult
+    static func present(_ vc: UIViewController) -> Bool {
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
-              var top = scene.windows.first(where: { $0.isKeyWindow })?.rootViewController ?? scene.windows.first?.rootViewController else { return }
+              var top = scene.windows.first(where: { $0.isKeyWindow })?.rootViewController ?? scene.windows.first?.rootViewController else { return false }
         while let next = top.presentedViewController { top = next }
         top.present(vc, animated: true)
+        return true
     }
 }
 

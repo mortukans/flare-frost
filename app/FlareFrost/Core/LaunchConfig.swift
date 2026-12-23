@@ -24,6 +24,8 @@ enum LaunchConfig {
         return args[i + 1]
     }
     static var screen: String? { value("-screen") }
+    /// UI tests: behave like a player who is not signed in to Game Center.
+    static var isSignedOutTest: Bool { ProcessInfo.processInfo.arguments.contains("-signedOut") }
     /// TestFlight or a debug build: test-only switches are shown (never in the App Store build).
     static var isTestBuild: Bool {
         #if DEBUG

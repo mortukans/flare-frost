@@ -203,6 +203,21 @@ final class ScreensUITests: XCTestCase {
     /// Level 1-1 on its own, for the Pro Max and iPad passes (R2-1).
     func test31_LevelOne() { Shot.save(open("game", ["-level", "1-1"], wait: 2.2), "L1-1_level") }
 
+    /// 1.0.1: signed out, the sign-in button and every online button must show something, never nothing.
+    func test41_SignedOutAlwaysGetsAnAnswer() {
+        let app = open("online", ["-signedOut"])
+        for id in ["online.signin", "online.create", "online.quick"] {
+            let b = app.buttons[id]
+            XCTAssertTrue(b.waitForExistence(timeout: 10), "\(id) is on screen")
+            b.tap()
+            let alert = app.alerts["Sign in to Game Center"]
+            XCTAssertTrue(alert.waitForExistence(timeout: 5), "\(id) shows the sign-in steps")
+            XCTAssertTrue(alert.buttons["Open Settings"].exists)
+            alert.buttons["Not now"].tap()
+            XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
+        }
+    }
+
     /// Real play: from Home into the first level and back via pause.
     func test40_JourneyHomeToLevelAndBack() {
         let app = open("home")

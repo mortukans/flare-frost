@@ -23,6 +23,7 @@ struct FlareFrostApp: App {
 struct RootView: View {
     @EnvironmentObject var app: AppModel
     @EnvironmentObject var save: SaveStore
+    @EnvironmentObject var match: MatchService
 
     var body: some View {
         ZStack {
@@ -43,6 +44,12 @@ struct RootView: View {
         }
         .tint(FFColor.glacier)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .alert("Sign in to Game Center", isPresented: $match.showSignInHelp) {
+            Button("Open Settings") { match.openSettings() }
+            Button("Not now", role: .cancel) {}
+        } message: {
+            Text("In the Settings app, search for “Game Center” and sign in there. Then come back to Flare & Frost.")
+        }
         .onAppear {
             app.match.authenticate()
             let store = app.store

@@ -124,8 +124,8 @@ struct ProfileView: View {
         let name = match.playerName
         VStack(alignment: .leading, spacing: 12) {
             ScreenHeader(title: "Profile") {
-                if !match.authenticated && !LaunchConfig.isUITest {
-                    Button("Sign in to Game Center") { match.authenticate() }
+                if !match.signedIn {
+                    Button("Sign in to Game Center") { match.signIn() }
                         .font(FFFont.body(15, weight: .semibold)).foregroundStyle(FFColor.glacier)
                 }
             }
@@ -134,7 +134,7 @@ struct ProfileView: View {
                     Text(String(name.prefix(1)).uppercased()).font(FFFont.name(36)).foregroundStyle(FFColor.warmBackground)
                         .frame(width: 76, height: 76).background(Circle().fill(FFColor.ember))
                     Text(name).font(FFFont.name(20)).foregroundStyle(FFColor.snow).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
-                    Text(store.isPro ? "Pro player" : (match.authenticated || LaunchConfig.isUITest ? "Game Center" : "Not signed in"))
+                    Text(store.isPro ? "Pro player" : (match.signedIn ? "Game Center" : "Not signed in"))
                         .font(FFFont.body(13)).foregroundStyle(store.isPro ? FFColor.gold : FFColor.textSecondary)
                     Spacer(minLength: 0)
                     HStack(spacing: 10) {
