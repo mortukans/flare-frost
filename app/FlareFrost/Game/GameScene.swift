@@ -35,10 +35,6 @@ final class GameScene: SKScene {
     private var landSquash: [Hero: Double] = [:]
     /// R5-3: each plate or lever has one colour, shared by everything it drives (stripe on gates, lifts, fans).
     private var linkColor: [String: UIColor] = [:]
-    /// R5-3: dotted line from a switch to what it drives, while a plate is held or for 1.5 s after a lever flips.
-    private var linkLines: [String: SKShapeNode] = [:]
-    private var leverWas: [String: Bool] = [:]
-    private var leverFlash: [String: Double] = [:]
     static let linkPalette: [UIColor] = ["#FFB020", "#2DD4BF", "#FF5FA2", "#A3E635", "#A78BFA", "#F1F5F9"].map { UIColor(Color(hex: $0)) }
 
     /// Space (in view points) kept clear around the level: the HUD on top, safe-area insets at the sides.
@@ -87,7 +83,7 @@ final class GameScene: SKScene {
         iceNodes = [:]; frozenNodes = [:]; plateNodes = []; leverNodes = []; gateNodes = []
         platformNodes = []; blockNodes = []; gemNodes = []; doorNodes = [:]; heroNodes = [:]
         glowNodes = [:]; ringNodes = [:]; tagNodes = [:]; doorGlows = [:]; floorLights = [:]; speech = nil; hintRing = nil
-        fanNodes = []; linkLines = [:]; leverWas = [:]; leverFlash = [:]
+        fanNodes = []
         build()
         layoutRoot()
         accumulator = 0
@@ -354,7 +350,6 @@ final class GameScene: SKScene {
             node.addChild(base)
             root.addChild(node)
             leverNodes.append(node)
-            leverWas[l.id] = l.on
         }
         // R5-2: gates are solid metal (no rungs, they read as ladders) with a stripe per switch and a lock plate.
         for g in world.gates {
@@ -659,7 +654,6 @@ final class GameScene: SKScene {
             plateNodes[i].childNode(withName: "top")?.position.y = p.pressed ? 1.5 : 6
             plateNodes[i].childNode(withName: "glow")?.alpha = p.pressed ? 0.8 : 0.35
         }
-        syncLinkLines(dt)
         for (i, l) in world.levers.enumerated() where i < leverNodes.count {
             leverNodes[i].childNode(withName: "stick")?.zRotation = l.on ? -0.5 : 0.5
         }
@@ -723,39 +717,6 @@ final class GameScene: SKScene {
                 tag.position = CGPoint(x: b.pos.x, y: b.pos.y + 52)
             }
             doorGlows[h]?.setScale(b.atDoor ? 1.35 : 1)
-        }
-    }
-
-    /// R5-3: a dotted line from a held plate (or a lever that just flipped) to everything it drives.
-    private func syncLinkLines(_ dt: Double) {
-        var showing: [String: CGPoint] = [:]
-        for p in world.plates where p.pressed { showing[p.id] = CGPoint(x: p.rect.midX, y: p.rect.midY + 6) }
-        for l in world.levers {
-            if let was = leverWas[l.id], was != l.on { leverFlash[l.id] = 1.5 }
-            leverWas[l.id] = l.on
-            if let t = leverFlash[l.id], t > 0 {
-                leverFlash[l.id] = t - dt
-                showing[l.id] = CGPoint(x: l.rect.midX, y: l.rect.minY + 12)
-            }
-        }
-        for (id, node) in linkLines where showing[id] == nil { node.isHidden = true }
-        for (id, from) in showing {
-            var targets: [CGPoint] = []
-            for g in world.gates where g.openWhen.contains(id) { targets.append(CGPoint(x: g.rect.midX, y: g.rect.midY)) }
-            for p in world.platforms where p.activeWhile.contains(id) { targets.append(CGPoint(x: p.origin.x + p.size.width / 2, y: p.origin.y + p.size.height / 2)) }
-            for f in world.fans where f.activeWhile.contains(id) { targets.append(CGPoint(x: f.rect.midX, y: f.rect.minY + 4)) }
-            guard !targets.isEmpty else { continue }
-            let path = CGMutablePath()
-            for t in targets { path.move(to: from); path.addLine(to: t) }
-            let node = linkLines[id] ?? {
-                let n = SKShapeNode()
-                n.strokeColor = (linkColor[id] ?? UIColor(FFColor.gold)).withAlphaComponent(0.85)
-                n.lineWidth = 2.5; n.lineCap = .round; n.zPosition = 5; n.glowWidth = 1
-                root.addChild(n); linkLines[id] = n
-                return n
-            }()
-            node.path = path.copy(dashingWithPhase: 0, lengths: [5, 6])
-            node.isHidden = false
         }
     }
 
