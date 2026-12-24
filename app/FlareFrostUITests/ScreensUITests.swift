@@ -226,9 +226,10 @@ final class ScreensUITests: XCTestCase {
         play.tap()
         let w1 = app.buttons["world.1"]
         XCTAssertTrue(w1.waitForExistence(timeout: 15))
-        w1.tap()   // the demo player is in world 1, so it is already selected and a tap opens it
-        // 1-8 is the next level to play in the demo save: the list opens centred on it. A long wait, not a
-        // second tap on Enter: on a slow runner that tap landed on the level list as it slid in.
+        w1.tap()   // the demo player is in world 2, so this only selects world 1; Enter opens it
+        XCTAssertTrue(app.buttons["chest.1"].waitForExistence(timeout: 15), "world 1 is selected")
+        app.buttons["worlds.enter"].tap()   // one tap must be enough: do not retry here
+        // 1-8 is the next level to play in the demo save: the list opens centred on it.
         let next = app.buttons["level.1-8"]
         XCTAssertTrue(next.waitForExistence(timeout: 20), "world 1 opens its levels")
         next.tap()

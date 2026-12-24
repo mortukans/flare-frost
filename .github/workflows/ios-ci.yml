@@ -51,18 +51,14 @@ jobs:
         run: |
           NAME=$(xcrun simctl list devices available | grep -oE "iPhone 1[5-9] Pro" | sort -u | sort -V | tail -1)
           echo "Using $NAME"
-          mkdir -p "$RUNNER_TEMP/out/samples"
-          # What the app is busy with, every 15 s: shows a real slowdown if a test times out.
-          ( while true; do sleep 15; P=$(pgrep -x FlareFrost | head -1); [ -n "$P" ] && { ps -o %cpu= -p "$P"; sample "$P" 2 -file "$RUNNER_TEMP/out/samples/$(date +%H%M%S).txt"; } > /dev/null 2>&1; done ) &
-          SAMPLER=$!
+          mkdir -p "$RUNNER_TEMP/out"
           xcodebuild test \
             -project FlareFrost.xcodeproj -scheme FlareFrost -configuration Debug \
             -destination "platform=iOS Simulator,name=$NAME" \
             -derivedDataPath "$RUNNER_TEMP/dd" -resultBundlePath "$RUNNER_TEMP/out/pro.xcresult" \
             -only-testing:FlareFrostUITests/ScreensUITests/test40_JourneyHomeToLevelAndBack \
             -only-testing:FlareFrostUITests/ScreensUITests/test41_SignedOutAlwaysGetsAnAnswer \
-            -test-iterations 3 -parallel-testing-enabled NO SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/pro.log" 2>&1 || true
-          kill $SAMPLER || true
+            -test-iterations 6 -parallel-testing-enabled NO SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/pro.log" 2>&1 || true
           grep -E "error:|Test Case .* (failed|passed)|[*][*] (TEST|BUILD)" "$RUNNER_TEMP/pro.log" | sort -u | head -60 || true
           grep -qF "** TEST SUCCEEDED **" "$RUNNER_TEMP/pro.log"
 
