@@ -248,23 +248,22 @@ struct FitHeight<Content: View>: View {
                 content
                     .frame(width: geo.size.width / s)
                     .fixedSize(horizontal: false, vertical: true)
-                    .background(GeometryReader { g in Color.clear.preference(key: NaturalSize.self, value: g.size) })
+                    // Measured directly rather than through a preference, which did not shrink Results on iPhone Pro.
+                    .background(GeometryReader { g in
+                        Color.clear.onAppear { natural = g.size }.onChange(of: g.size) { _, size in natural = size }
+                    })
                     .scaleEffect(s, anchor: .top)
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
             }
-            .onPreferenceChange(NaturalSize.self) { natural = $0 }
         }
     }
-}
-
-private struct NaturalSize: PreferenceKey {
-    static var defaultValue: CGSize = .zero
-    static func reduce(value: inout CGSize, nextValue: () -> CGSize) { value = nextValue() }
 }
 
 /// Screen-size switches for the shortest phones (iPhone SE: 667 x 375 in landscape, no safe-area margins).
 enum FFLayout {
     static var isSmall: Bool { let b = UIScreen.main.bounds; return max(b.width, b.height) < 700 }
+    /// Results: every iPhone (375 to 440 pt high) is too short for the roomy layout with the double-coins button.
+    static var isCompactResults: Bool { UIDevice.current.userInterfaceIdiom != .pad }
     /// Side margin of list screens. Phones with a notch already get the safe-area inset on top of this.
     static var side: CGFloat { isSmall ? 24 : 56 }
     /// R3-2: one UI scale factor for menus, HUD and buttons on iPad.

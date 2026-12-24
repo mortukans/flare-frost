@@ -755,7 +755,7 @@ struct ResultsView: View {
 
     var body: some View {
         let earned = result.starFlags.filter { $0 }.count
-        let small = FFLayout.isSmall  // iPhone SE: everything must fit in 375 pt of height.
+        let small = FFLayout.isCompactResults  // iPhones: everything must fit in 375 to 440 pt of height.
         ZStack {
             TempleBackground(mood: .split, particles: false)
             Sunburst().fill(PColor.trimGold.opacity(0.10)).rotationEffect(.degrees(shown && !reduceMotion ? 8 : 0))
@@ -884,12 +884,12 @@ struct ResultsView: View {
         VStack(spacing: 2) {
             HStack(spacing: 8) {
                 icon
-                value.font(FFFont.display(FFLayout.isSmall ? 22 : 28))
+                value.font(FFFont.display(FFLayout.isCompactResults ? 22 : 28))
                 if let trailing { trailing }
             }
             Text(label).font(FFFont.body(14)).foregroundStyle(FFColor.textSecondary)
         }
-        .frame(maxWidth: .infinity, minHeight: FFLayout.isSmall ? 56 : 74)
+        .frame(maxWidth: .infinity, minHeight: FFLayout.isCompactResults ? 56 : 74)
         .glassPanel(radius: 20)
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(gold ? PColor.trimGold.opacity(0.8) : .clear, lineWidth: 2))
         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(gold ? PColor.sunGold.opacity(0.10) : .clear))
