@@ -83,6 +83,30 @@ jobs:
           grep -E "error:|Test Case .* (failed|passed)|[*][*] (TEST|BUILD)" "$RUNNER_TEMP/pro.log" | sort -u | head -60 || true
           grep -qF "** TEST SUCCEEDED **" "$RUNNER_TEMP/pro.log"
 
+      - name: Results on iPhone Pro and Pro Max
+        if: always()
+        working-directory: app
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ runner.temp }}/out/shots
+        run: |
+          ok=1
+          for KIND in "Pro" "Pro Max"; do
+            NAME=$(xcrun simctl list devices available | grep -oE "iPhone 1[5-9] $KIND \(" | sed 's/ ($//' | sort -u | sort -V | tail -1)
+            LOG="$RUNNER_TEMP/out/results-${KIND// /-}.log"
+            rm -rf "$RUNNER_TEMP/out/shots"; mkdir -p "$RUNNER_TEMP/out/shots"
+            echo "Using $NAME"
+            xcodebuild test \
+              -project FlareFrost.xcodeproj -scheme FlareFrost -configuration Debug \
+              -destination "platform=iOS Simulator,name=$NAME" -derivedDataPath "$RUNNER_TEMP/dd" \
+              -only-testing:FlareFrostUITests/ScreensUITests/test11_Results \
+              -only-testing:FlareFrostUITests/ScreensUITests/test11b_ResultsOnline \
+              -parallel-testing-enabled NO SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO > "$LOG" 2>&1 || true
+            mv "$RUNNER_TEMP/out/shots" "$RUNNER_TEMP/out/shots-${KIND// /-}"
+            grep -E "error:|Test Case .* (failed|passed)|R3-1 edges|[*][*] (TEST|BUILD)" "$LOG" | sort -u | head -30 || true
+            grep -qF "** TEST SUCCEEDED **" "$LOG" || ok=0
+          done
+          [ "$ok" = 1 ]
+
       - name: Sign-in and Results on iPhone SE
         if: always()
         working-directory: app
