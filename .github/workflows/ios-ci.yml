@@ -51,13 +51,18 @@ jobs:
         run: |
           NAME=$(xcrun simctl list devices available | grep -oE "iPhone 1[5-9] Pro" | sort -u | sort -V | tail -1)
           echo "Using $NAME"
+          mkdir -p "$RUNNER_TEMP/out/samples"
+          # What the app is busy with, every 15 s: shows a real slowdown if a test times out.
+          ( while true; do sleep 15; P=$(pgrep -x FlareFrost | head -1); [ -n "$P" ] && { ps -o %cpu= -p "$P"; sample "$P" 2 -file "$RUNNER_TEMP/out/samples/$(date +%H%M%S).txt"; } > /dev/null 2>&1; done ) &
+          SAMPLER=$!
           xcodebuild test \
             -project FlareFrost.xcodeproj -scheme FlareFrost -configuration Debug \
             -destination "platform=iOS Simulator,name=$NAME" \
             -derivedDataPath "$RUNNER_TEMP/dd" -resultBundlePath "$RUNNER_TEMP/out/pro.xcresult" \
             -only-testing:FlareFrostUITests/ScreensUITests/test40_JourneyHomeToLevelAndBack \
             -only-testing:FlareFrostUITests/ScreensUITests/test41_SignedOutAlwaysGetsAnAnswer \
-            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/pro.log" 2>&1 || true
+            -test-iterations 3 -parallel-testing-enabled NO SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/pro.log" 2>&1 || true
+          kill $SAMPLER || true
           grep -E "error:|Test Case .* (failed|passed)|[*][*] (TEST|BUILD)" "$RUNNER_TEMP/pro.log" | sort -u | head -60 || true
           grep -qF "** TEST SUCCEEDED **" "$RUNNER_TEMP/pro.log"
 
@@ -81,7 +86,7 @@ jobs:
             -only-testing:FlareFrostUITests/ScreensUITests/test11_Results \
             -only-testing:FlareFrostUITests/ScreensUITests/test11b_ResultsOnline \
             -only-testing:FlareFrostUITests/ScreensUITests/test41_SignedOutAlwaysGetsAnAnswer \
-            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/se.log" 2>&1 || true
+            -parallel-testing-enabled NO SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/se.log" 2>&1 || true
           grep -E "error:|Test Case .* (failed|passed)|R3-1 edges|[*][*] (TEST|BUILD)" "$RUNNER_TEMP/se.log" | sort -u | head -60 || true
           grep -qF "** TEST SUCCEEDED **" "$RUNNER_TEMP/se.log"
 
@@ -151,7 +156,7 @@ jobs:
             -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
             -derivedDataPath "$RUNNER_TEMP/dd" \
             -only-testing:FlareFrostTests -parallel-testing-enabled NO \
-            CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || true
+            SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || true
           grep -E "error:|Test Case .* failed|XCTAssert|Executed [0-9]+ tests|R2-1 |[*][*] (TEST|BUILD)" "$RUNNER_TEMP/xcodebuild.log" | sort -u | head -200 || true
           grep -qF "** TEST SUCCEEDED **" "$RUNNER_TEMP/xcodebuild.log"
 
@@ -177,7 +182,7 @@ jobs:
             -skip-testing:FlareFrostUITests/ScreensUITests/test50_PlayLevelForRecording \
             -skip-testing:FlareFrostUITests/ScreensUITests/test51_AutoplayShowcase \
             -skip-testing:FlareFrostUITests/ScreensUITests/test30_AllLevels \
-            CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-ui.log" 2>&1 || true
+            SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-ui.log" 2>&1 || true
           grep -E "error:|Test Case .* (failed|passed)|Executed [0-9]+ tests|R3-1 edges|[*][*] (TEST|BUILD)" "$RUNNER_TEMP/xcodebuild-ui.log" | sort -u | head -150 || true
           ls "$RUNNER_TEMP/screenshots" | head -80 || true
           grep -qF "** TEST SUCCEEDED **" "$RUNNER_TEMP/xcodebuild-ui.log"
@@ -207,7 +212,7 @@ jobs:
             -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
             -derivedDataPath "$RUNNER_TEMP/dd" \
             -only-testing:FlareFrostUITests/ScreensUITests/test50_PlayLevelForRecording \
-            CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-rec.log" 2>&1 || true
+            SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-rec.log" 2>&1 || true
           kill -INT $REC || true
           wait $REC || true
           ls -la "$RUNNER_TEMP/recording" || true
@@ -219,7 +224,7 @@ jobs:
             -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
             -derivedDataPath "$RUNNER_TEMP/dd" \
             -only-testing:FlareFrostUITests/ScreensUITests/test51_AutoplayShowcase \
-            CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-rec2.log" 2>&1 || true
+            SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-rec2.log" 2>&1 || true
           kill -INT $REC || true
           wait $REC || true
           grep -E "error:|Test Case .* (failed|passed)" "$RUNNER_TEMP/xcodebuild-rec2.log" | head || true
@@ -258,7 +263,7 @@ jobs:
             -skip-testing:FlareFrostUITests/ScreensUITests/test50_PlayLevelForRecording \
             -skip-testing:FlareFrostUITests/ScreensUITests/test51_AutoplayShowcase \
             -parallel-testing-enabled NO \
-            CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-se.log" 2>&1 || true
+            SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-se.log" 2>&1 || true
           grep -E "error:|Test Case .* failed|Executed [0-9]+ tests|R3-1 edges" "$RUNNER_TEMP/xcodebuild-se.log" | sort -u | head -60 || true
           ls "$RUNNER_TEMP/screenshots-se" | head -80 || true
 
@@ -302,7 +307,7 @@ jobs:
               -only-testing:FlareFrostUITests/ScreensUITests/test23_Daily \
               -only-testing:FlareFrostUITests/ScreensUITests/test31_LevelOne \
               -parallel-testing-enabled NO \
-              CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-$TAG.log" 2>&1 || true
+              SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-$TAG.log" 2>&1 || true
             grep -E "error:|Test Case .* failed|Executed [0-9]+ tests|R3-1 edges" "$RUNNER_TEMP/xcodebuild-$TAG.log" | sort -u | head -40 || true
             ls "$OUT" || true
           done
