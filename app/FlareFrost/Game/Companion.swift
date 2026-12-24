@@ -108,6 +108,39 @@ struct NavSnapshot {
     /// Tall levels: only these rows are planned, and jumps must work from a little off the middle too.
     var rowLo = 0, rowHi = Int.max, tall = false
     let signature: String
+    /// Flat lookups made once: the jump simulation asks these millions of times.
+    private let solidGrid: [Bool], lethalGrid: [Bool]
+
+    init(hero: Hero, cols: Int, rows: Int, ts: CGFloat, tiles: [[Tile]], solidIce: Set<Int>, objectSolids: [CGRect], avoid: Set<Int>, signature: String) {
+        self.hero = hero; self.cols = cols; self.rows = rows; self.ts = ts; self.tiles = tiles
+        self.solidIce = solidIce; self.objectSolids = objectSolids; self.avoid = avoid; self.signature = signature
+        var solid = [Bool](repeating: false, count: cols * rows), lethal = solid
+        for r in 0..<rows {
+            for c in 0..<cols {
+                let k = r * cols + c, t = tiles[r][c], iced = t == .water && solidIce.contains(k)
+                solid[k] = t.isSolid || iced
+                lethal[k] = t.kills(hero) && !iced
+            }
+        }
+        solidGrid = solid; lethalGrid = lethal
+    }
+
+    /// Areas (level points) where something the graph depends on differs from another snapshot of the same level.
+    func changes(from o: NavSnapshot) -> [CGRect] {
+        var out: [CGRect] = []
+        for r in 0..<rows {
+            for c in 0..<cols {
+                let k = key(c, r)
+                if tiles[r][c] != o.tiles[r][c] || solidIce.contains(k) != o.solidIce.contains(k) || avoid.contains(k) != o.avoid.contains(k) { out.append(tileRect(c, r)) }
+            }
+        }
+        out += objectSolids.filter { !o.objectSolids.contains($0) } + o.objectSolids.filter { !objectSolids.contains($0) }
+        // A fan matters to every tile within 3 columns of it, at any height (long waits before steering).
+        for f in fans.filter({ !o.fans.contains($0) }) + o.fans.filter({ !fans.contains($0) }) {
+            out.append(CGRect(x: f.minX - 3 * ts, y: -1e6, width: f.width + 6 * ts, height: 2e6))
+        }
+        return out
+    }
 
     func key(_ c: Int, _ r: Int) -> Int { r * cols + c }
     func tile(_ c: Int, _ r: Int) -> Tile {
@@ -119,12 +152,12 @@ struct NavSnapshot {
     func row(_ y: CGFloat) -> Int { rows - 1 - Int(floor(y / ts)) }
 
     func tileSolid(_ c: Int, _ r: Int) -> Bool {
-        let t = tile(c, r)
-        return t.isSolid || (t == .water && solidIce.contains(key(c, r)))
+        guard r >= 0, r < rows, c >= 0, c < cols else { return Tile.stone.isSolid }
+        return solidGrid[r * cols + c]
     }
     func lethal(_ c: Int, _ r: Int) -> Bool {
-        let t = tile(c, r)
-        return t.kills(hero) && !(t == .water && solidIce.contains(key(c, r)))
+        guard r >= 0, r < rows, c >= 0, c < cols else { return false }
+        return lethalGrid[r * cols + c]
     }
     func safeLiquid(_ c: Int, _ r: Int) -> Bool {
         let t = tile(c, r)
@@ -183,19 +216,45 @@ final class CompanionNav {
     let snap: NavSnapshot
     private(set) var nodes: Set<Int> = []
     private(set) var edges: [Int: [NavMove]] = [:]
+    /// Per tile: everything its simulated moves touched. While nothing changes in there, its moves stay the same.
+    private var areas: [Int: CGRect] = [:]
+    /// Tiles simulated anew by this build (the rest were reused).
+    private(set) var rebuilt = 0
+    private var x0: CGFloat = 0, x1: CGFloat = 0, y0: CGFloat = 0, y1: CGFloat = 0
 
-    init(snapshot: NavSnapshot) {
+    /// How many recent maps are kept for reuse (gates open and close between the same few states).
+    static let history = 6
+
+    /// `previous`: the last few maps of the same level. Tiles whose surroundings look the same as in one of
+    /// them keep its moves; the result is exactly what a full build gives (testReusedNavEqualsFullBuild).
+    init(snapshot: NavSnapshot, previous: [CompanionNav] = []) {
         snap = snapshot
-        build()
+        build(previous)
+    }
+
+    private static func canReuse(_ area: CGRect, _ changes: [CGRect], _ a: NavSnapshot, _ b: NavSnapshot) -> Bool {
+        // Near the edge of the planned rows: moves may appear or disappear.
+        let top = max(0, a.row(area.maxY)), bottom = min(a.rows - 1, a.row(area.minY))
+        if top < max(a.rowLo, b.rowLo) || bottom > min(a.rowHi, b.rowHi) { return false }
+        return !changes.contains { $0.intersects(area) }
     }
 
     static let holds: [Double] = [0.05, 0.14, 0.26, 1.0]
 
-    private func build() {
+    private func build(_ previous: [CompanionNav]) {
         let s = snap
         for r in 0..<s.rows { for c in 0..<s.cols where s.standable(c, r) { nodes.insert(s.key(c, r)) } }
+        let past = previous.map { (nav: $0, changes: s.changes(from: $0.snap)) }
         for k in nodes {
+            if let old = past.first(where: { p in p.nav.areas[k].map { Self.canReuse($0, p.changes, p.nav.snap, s) } ?? false }) {
+                edges[k] = old.nav.edges[k]
+                areas[k] = old.nav.areas[k]
+                continue
+            }
+            rebuilt += 1
             let c = k % s.cols, r = k / s.cols
+            let p0 = s.standPoint(c, r)
+            x0 = p0.x - s.ts; x1 = p0.x + s.ts; y0 = p0.y; y1 = p0.y
             var out: [NavMove] = []
             var reached: Set<Int> = [k]
             for dc in [-1, 1] where nodes.contains(s.key(c + dc, r)) {
@@ -226,6 +285,8 @@ final class CompanionNav {
                 }
             }
             edges[k] = out
+            // Margin: half the body + 3 for lethal tiles, and the step tried before a wall, floor or ceiling stopped it.
+            areas[k] = CGRect(x: x0 - 24, y: y0 - 24, width: x1 - x0 + 48, height: y1 - y0 + 24 + HeroBody.height + 16)
         }
     }
 
@@ -247,7 +308,7 @@ final class CompanionNav {
 
     /// Simulates one move from rest at the centre of (c, r). Returns the node it settles on, or nil if
     /// it touches a lethal tile, leaves the level or never lands.
-    func simulate(_ c: Int, _ r: Int, toCol tc: Int, jump: Bool, hold: Double, delay: Double, offset: CGFloat = 0) -> Int? {
+    private func simulate(_ c: Int, _ r: Int, toCol tc: Int, jump: Bool, hold: Double, delay: Double, offset: CGFloat = 0) -> Int? {
         let s = snap
         guard tc >= 0, tc < s.cols else { return nil }
         var p = s.standPoint(c, r)
@@ -295,6 +356,7 @@ final class CompanionNav {
                 v.dy = 0
             }
             p = CGPoint(x: vb.midX, y: vb.minY)
+            x0 = min(x0, p.x); x1 = max(x1, p.x); y0 = min(y0, p.y); y1 = max(y1, p.y)
             // A few points of margin: the real buddy never ends up quite where the simulation did.
             if s.touchesLethal(vb.insetBy(dx: -3, dy: 0).offsetBy(dx: 0, dy: -3)) || p.y < 0 { return nil }
             if !onGround { left = true; airFrames += 1 } else { airFrames = 0 }
@@ -478,6 +540,8 @@ final class CompanionBrain {
 
     private var nav: CompanionNav?
     private var navSignature = ""
+    /// The last few maps, newest first; a new one reuses what did not change.
+    private var navPast: [CompanionNav] = []
     private var navBuilding = false
     private var lastNavCheck = -1.0
     /// Tests build the graph on the calling thread.
@@ -652,15 +716,21 @@ final class CompanionBrain {
         guard snap.signature != navSignature else { return }
         navSignature = snap.signature
         if synchronousNav || nav == nil {
-            nav = CompanionNav(snapshot: snap)
-            navBuiltAt = t
+            keep(CompanionNav(snapshot: snap, previous: navPast), builtAt: t)
             return
         }
         navBuilding = true
+        let past = navPast
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let n = CompanionNav(snapshot: snap)
-            DispatchQueue.main.async { self?.nav = n; self?.navBuilding = false; self?.navBuiltAt = t }
+            let n = CompanionNav(snapshot: snap, previous: past)
+            DispatchQueue.main.async { self?.keep(n, builtAt: t); self?.navBuilding = false }
         }
+    }
+
+    private func keep(_ n: CompanionNav, builtAt t: Double) {
+        nav = n
+        navBuiltAt = t
+        navPast = Array(([n] + navPast).prefix(CompanionNav.history))
     }
 
     private func trackPlayer(_ pb: HeroBody, tile: TilePoint, _ t: Double) {

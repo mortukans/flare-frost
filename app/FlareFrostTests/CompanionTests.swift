@@ -122,13 +122,53 @@ final class CompanionTests: XCTestCase {
                 let started = Date()
                 let r = duoRun(l, seed: seed)
                 // Real time per level: the buddy must stay far faster than the game itself.
-                print(String(format: "Golden %@: %.1f s of play took %.1f s", l.id, r.time, Date().timeIntervalSince(started)))
+                let took = Date().timeIntervalSince(started)
+                print(String(format: "Golden %@: %.1f s of play took %.1f s", l.id, r.time, took))
+                if l.isTall && took > r.time { failures.append(String(format: "%@: the buddy is slower than the game (%.0f s for %.0f s of play)", l.id, took, r.time)) }
                 if let problem = r.problem { failures.append("\(l.id) seed \(seed): \(problem)") }
                 if seed == 1 { times.append(String(format: "%@ %.1fs", l.id, r.time)) }
             }
         }
         print("Golden runs: " + times.joined(separator: ", "))
         XCTAssertTrue(failures.isEmpty, failures.joined(separator: "\n"))
+    }
+
+    /// The buddy's map reuses tiles whose surroundings did not change: it must equal a map made from scratch.
+    func testReusedNavEqualsFullBuild() throws {
+        for (id, seconds) in [("2-12", 15.0), ("4-12", 16.0), ("5-1", 40.0)] {
+            let l = try level(id)
+            let w = GameWorld(level: l)
+            let brains: [CompanionBrain] = Hero.allCases.map { hero in
+                let b = CompanionBrain(buddy: hero, script: l.companion, lines: LineBook())
+                b.synchronousNav = true
+                b.rng = CompanionRNG(seed: 7)
+                b.levelStarted(time: 0)
+                return b
+            }
+            var past: [Hero: [CompanionNav]] = [:]
+            var frame = 0, tiles = 0, rebuilt = 0
+            while w.time < seconds && !w.completed {
+                if frame % 15 == 0 {
+                    for hero in Hero.allCases {
+                        let snap = w.navSnapshot(for: hero)
+                        let old = past[hero] ?? []
+                        if old.first?.snap.signature == snap.signature { continue }
+                        let reused = CompanionNav(snapshot: snap, previous: old), full = CompanionNav(snapshot: snap)
+                        XCTAssertEqual(reused.nodes, full.nodes, "\(id) \(hero) at \(w.time)")
+                        XCTAssertTrue(reused.edges == full.edges, "\(id) \(hero) at \(w.time): the reused map differs from a full build")
+                        tiles += full.nodes.count; rebuilt += reused.rebuilt
+                        past[hero] = Array(([reused] + old).prefix(CompanionNav.history))
+                    }
+                }
+                frame += 1
+                var inputs: [Hero: HeroInput] = [:]
+                for b in brains { inputs[b.buddy] = b.tick(world: w) }
+                w.step(Physics.fixedStep, inputs: inputs)
+                for e in w.events { for b in brains { b.note(e, time: w.time) } }
+            }
+            print("Golden nav reuse \(id): \(rebuilt) of \(tiles) tiles simulated")
+            XCTAssertLessThan(rebuilt, tiles * 3 / 4, "\(id): hardly anything is reused")
+        }
     }
 
     private func duoRun(_ level: Level, seed: UInt64) -> (problem: String?, time: Double) {

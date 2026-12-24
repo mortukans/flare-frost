@@ -46,14 +46,36 @@ export function navSnapshot(w, hero) {
 }
 
 export class Snap {
-  constructor(o) { Object.assign(this, o); }
+  constructor(o) {
+    Object.assign(this, o);
+    // Flat lookups: the jump simulation asks these millions of times.
+    const n = this.cols * this.rows; this.solidGrid = new Uint8Array(n); this.lethalGrid = new Uint8Array(n);
+    for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) {
+      const k = this.key(c, r), t = this.tiles[r][c], iced = t === 'W' && this.solidIce.has(k);
+      this.solidGrid[k] = isSolidTile(t) || iced ? 1 : 0; this.lethalGrid[k] = kills(t, this.hero) && !iced ? 1 : 0;
+    }
+    const e = this.tile(-1, 0); this.outSolid = isSolidTile(e); this.outLethal = kills(e, this.hero);
+  }
+  inside(c, r) { return r >= 0 && r < this.rows && c >= 0 && c < this.cols; }
+  /** Areas (level points) where something the graph depends on differs from another snapshot of the same level. */
+  changes(o) {
+    const out = [], same = (a, b) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+    for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) {
+      const k = this.key(c, r);
+      if (this.tiles[r][c] !== o.tiles[r][c] || this.solidIce.has(k) !== o.solidIce.has(k) || this.avoid.has(k) !== o.avoid.has(k)) out.push(this.tileRect(c, r));
+    }
+    for (const [a, b] of [[this.objectSolids, o.objectSolids], [o.objectSolids, this.objectSolids]]) for (const q of a) if (!b.some((z) => same(q, z))) out.push(q);
+    // A fan matters to every tile within 3 columns of it, at any height (long waits before steering).
+    for (const [a, b] of [[this.fans, o.fans], [o.fans, this.fans]]) for (const q of a) if (!b.some((z) => same(q, z))) out.push(R(q.x - 3 * this.ts, -1e6, q.w + 6 * this.ts, 2e6));
+    return out;
+  }
   key(c, r) { return r * this.cols + c; }
   tile(c, r) { return r < 0 || r >= this.rows || c < 0 || c >= this.cols ? '#' : this.tiles[r][c]; }
   tileRect(c, r) { return R(c * this.ts, (this.rows - 1 - r) * this.ts, this.ts, this.ts); }
   col(x) { return Math.floor(x / this.ts); }
   row(y) { return this.rows - 1 - Math.floor(y / this.ts); }
-  tileSolid(c, r) { const t = this.tile(c, r); return isSolidTile(t) || (t === 'W' && this.solidIce.has(this.key(c, r))); }
-  lethal(c, r) { const t = this.tile(c, r); return kills(t, this.hero) && !(t === 'W' && this.solidIce.has(this.key(c, r))); }
+  tileSolid(c, r) { return this.inside(c, r) ? this.solidGrid[this.key(c, r)] === 1 : this.outSolid; }
+  lethal(c, r) { return this.inside(c, r) ? this.lethalGrid[this.key(c, r)] === 1 : this.outLethal; }
   safeLiquid(c, r) { const t = this.tile(c, r); return (t === 'W' && this.hero === 'frost' && !this.solidIce.has(this.key(c, r))) || (t === 'L' && this.hero === 'flare'); }
   solid(rect) {
     const c0 = this.col(rect.x), c1 = this.col(maxX(rect) - 0.001), r0 = this.row(maxY(rect) - 0.001), r1 = this.row(rect.y);
@@ -83,15 +105,30 @@ const steer = (x, targetX, t, delay) => { if (t < delay) return 0; const dx = ta
 
 export class Nav {
   static holds = [0.05, 0.14, 0.26, 1.0];
-  constructor(snap) {
+  static stats = { maps: 0, tiles: 0, rebuilt: 0 };
+  static history = 6;
+  /** `previous`: the last few maps of the same level; tiles whose surroundings look the same as in one of them keep its moves. */
+  constructor(snap, previous = []) {
     this.snap = snap; this.nodes = new Set(); this.edges = new Map();
-    this.build();
+    this.areas = new Map(); this.rebuilt = 0;                     // per tile: everything its simulated moves touched
+    this.build(previous);
   }
-  build() {
+  /** Is the old result for this tile exactly what a rebuild would give? */
+  static canReuse(area, changes, a, b) {
+    const top = Math.max(0, a.row(maxY(area))), bottom = Math.min(a.rows - 1, a.row(area.y));
+    if (top < Math.max(a.rowLo, b.rowLo) || bottom > Math.min(a.rowHi, b.rowHi)) return false;   // near the edge of the planned rows
+    return !changes.some((q) => hits(q, area));
+  }
+  build(previous) {
     const s = this.snap;
     for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++) if (s.standable(c, r)) this.nodes.add(s.key(c, r));
+    const past = previous.map((n) => ({ n, changes: s.changes(n.snap) }));
     for (const k of this.nodes) {
+      const old = past.find(({ n, changes }) => { const a = n.areas.get(k); return a && Nav.canReuse(a, changes, n.snap, s); });
+      if (old) { this.edges.set(k, old.n.edges.get(k)); this.areas.set(k, old.n.areas.get(k)); continue; }
+      this.rebuilt++;
       const c = k % s.cols, r = Math.floor(k / s.cols);
+      const p0 = s.standPoint(c, r); this.x0 = p0.x - s.ts; this.x1 = p0.x + s.ts; this.y0 = p0.y; this.y1 = p0.y;
       const out = [], reached = new Set([k]);
       for (const dc of [-1, 1]) if (this.nodes.has(s.key(c + dc, r))) {
         out.push({ kind: 'walk', from: k, to: s.key(c + dc, r), jump: false, hold: 0, moveDelay: 0, cost: 1 + this.avoidCost(c + dc, r) });
@@ -117,6 +154,9 @@ export class Nav {
         }
       }
       this.edges.set(k, out);
+      // Margin: half the body + 3 for lethal tiles, and the step tried before a wall, floor or ceiling stopped it.
+      const mx = 24, below = 24, above = HERO_H + 16;
+      this.areas.set(k, R(this.x0 - mx, this.y0 - below, this.x1 - this.x0 + 2 * mx, this.y1 - this.y0 + below + above));
     }
   }
   avoidCost(c, r) { return this.snap.avoid.has(this.snap.key(c, r)) ? 30 : 0; }
@@ -157,6 +197,8 @@ export class Nav {
         v.dy = 0;
       }
       p = { x: midX(vb), y: vb.y };
+      if (p.x < this.x0) this.x0 = p.x; else if (p.x > this.x1) this.x1 = p.x;
+      if (p.y < this.y0) this.y0 = p.y; else if (p.y > this.y1) this.y1 = p.y;
       if (s.touchesLethal(off(inset(vb, -3, 0), 0, -3)) || p.y < 0) return null;
       if (!onGround) { left = true; airFrames++; } else airFrames = 0;
       t += dt;
@@ -215,7 +257,7 @@ export class Brain {
     this.done = new Set(); this.startedAt = new Map(); this.lastPower = new Map(); this.pendingJob = null; this.events = [];
     this.lastProgress = 0; this.deaths = []; this.nudges = 0; this.hintSince = 0; this.noPathSince = null;
     this.dirSince = { dir: 0, time: 0 }; this.playerIdleSince = 0; this.lastPlayerTile = { x: -1, y: -1 };
-    this.nav = null; this.navSignature = ''; this.lastNavCheck = -1;
+    this.nav = null; this.navPast = []; this.navSignature = ''; this.lastNavCheck = -1;
     this.move = null; this.moveAirborne = false; this.banned = new Set(); this.failed = new Map(); this.deathNotes = []; this.log = [];
     this.rng = new RNG(seed); this.arrived = new Set(); this.lastLiftMove = -1; this.navBuiltAt = 0; this.hopping = null; this.flying = false; this.mode = 'idle'; this.trail = []; this.lastTrail = -1; this.teleports = 0; this.navBuilds = 0;
   }
@@ -276,7 +318,13 @@ export class Brain {
     const snap = navSnapshot(w, this.buddy);
     if (snap.signature === this.navSignature) return;
     this.navSignature = snap.signature;
-    this.nav = new Nav(snap); this.navBuilds++; this.navBuiltAt = t;
+    this.nav = new Nav(snap, this.navPast); this.navPast = [this.nav, ...this.navPast].slice(0, Nav.history); this.navBuilds++;
+    if (process.env.NAV_CHECK) {                                  // proves that reuse changes nothing
+      const full = new Nav(snap), a = JSON.stringify([...this.nav.edges]), b = JSON.stringify([...full.edges]);
+      if (a !== b) throw new Error(`reused map differs from a full rebuild at ${t.toFixed(2)} s`);
+      Nav.stats.tiles += full.nodes.size; Nav.stats.rebuilt += this.nav.rebuilt; Nav.stats.maps++;
+    }
+    this.navBuiltAt = t;
   }
   trackPlayer(pb, tile, t) {
     const dir = pb.vel.dx > 20 ? 1 : pb.vel.dx < -20 ? -1 : 0;
