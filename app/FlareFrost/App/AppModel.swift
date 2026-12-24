@@ -48,7 +48,11 @@ final class AppModel: ObservableObject {
 
     // MARK: Navigation
 
-    func push(_ r: Route) { withAnimation(.easeOut(duration: 0.2)) { stack.append(r) } }
+    /// A quick double tap must not open the same screen twice.
+    func push(_ r: Route) {
+        guard stack.last != r else { return }
+        withAnimation(.easeOut(duration: 0.2)) { stack.append(r) }
+    }
     func pop() {
         withAnimation(.easeOut(duration: 0.2)) {
             if stack.count > 1 { stack.removeLast() }
