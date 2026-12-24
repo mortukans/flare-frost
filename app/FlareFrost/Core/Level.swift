@@ -70,6 +70,14 @@ struct LevelObject: Codable, Hashable, Sendable {
     var liftsBlocks: Bool?
 }
 
+/// Tall levels (Storm Peaks): both heroes have reached a stage entrance. After a death they start again here.
+struct Checkpoint: Codable, Hashable, Sendable {
+    var row: Int            // both heroes stand on this row or higher
+    var flare: TilePoint
+    var frost: TilePoint
+    func spot(for h: Hero) -> TilePoint { h == .flare ? flare : frost }
+}
+
 struct Level: Codable, Sendable {
     var format: String
     var version: Int
@@ -89,6 +97,13 @@ struct Level: Codable, Sendable {
     var hints: [String]?
     /// Solo companion scripts (level format v2, optional).
     var companion: CompanionScript?
+    /// Tall levels only, bottom to top. `hints` then has one text per stage.
+    var checkpoints: [Checkpoint]?
+
+    /// Rows on screen at once. Taller levels scroll with the player.
+    static let screenRows = 12
+    var visibleRows: Int { min(height, Level.screenRows) }
+    var isTall: Bool { height > 14 }
 
     /// Tile at a grid position. Outside the map counts as stone.
     func tile(atX x: Int, y: Int) -> Tile {

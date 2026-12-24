@@ -203,6 +203,9 @@ final class ScreensUITests: XCTestCase {
     /// Level 1-1 on its own, for the Pro Max and iPad passes (R2-1).
     func test31_LevelOne() { Shot.save(open("game", ["-level", "1-1"], wait: 2.2), "L1-1_level") }
 
+    /// Storm Peaks: the start of each tall level.
+    func test32_StormPeaks() { for n in 1...3 { Shot.save(open("game", ["-level", "5-\(n)"], wait: 2.2), "L5-\(n)_level") } }
+
     /// 1.0.1: signed out, the sign-in button and every online button must show something, never nothing.
     func test41_SignedOutAlwaysGetsAnAnswer() {
         let app = open("online", ["-signedOut"])

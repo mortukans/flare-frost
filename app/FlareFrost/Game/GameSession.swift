@@ -78,6 +78,11 @@ final class GameSession: ObservableObject {
     private var autoBrain: CompanionBrain?
     private let lineBook = LineBook.shared.copy()
 
+    /// Tall levels: the last stage entrance both heroes reached, with everything as it was then.
+    private var checkpoint: (index: Int, world: WorldSnapshot, done: Set<String>)?
+    private var triesHere = 0
+    var hasCheckpoint: Bool { checkpoint != nil }
+
     private(set) var world: GameWorld
     let scene: GameScene
     let controls = ControlState()
@@ -202,6 +207,7 @@ final class GameSession: ObservableObject {
         world.step(dt, inputs: inputs)
         tick &+= 1
         handle(world.events)
+        updateCheckpoint()
         if isOnline { sendNet(dt) }
         publish(force: false)
     }
@@ -311,8 +317,29 @@ final class GameSession: ObservableObject {
         if isOnline { send(.paused(false)) }
     }
 
+    private func updateCheckpoint() {
+        guard isSolo, phase == .playing, !world.completed, let list = level.checkpoints else { return }
+        let next = (checkpoint?.index ?? -1) + 1
+        guard next < list.count, Hero.allCases.allSatisfy({ h in
+            guard let b = world.heroes[h], b.alive, b.onGround, let t = world.heroTile(h) else { return false }
+            return t.y <= list[next].row
+        }) else { return }
+        checkpoint = (next, world.snapshot(), brain?.doneJobs ?? [])
+        triesHere = 0
+        scene.checkpointEffect(at: activeHero)
+        if store.settings.haptics { HapticsPlayer.medium() }
+    }
+
     func restart(sendToPartner: Bool = true) {
         let w = GameWorld(level: level)
+        if let c = checkpoint, let spots = level.checkpoints, isSolo {
+            w.apply(c.world)
+            w.time = world.time          // the clock keeps running
+            for h in Hero.allCases {
+                let s = spots[c.index].spot(for: h)
+                w.heroes[h]?.pos = CGPoint(x: (CGFloat(s.x) + 0.5) * w.ts, y: CGFloat(w.rows - 1 - s.y) * w.ts)
+            }
+        }
         world = w
         configureWorld()
         scene.load(w)
@@ -321,6 +348,7 @@ final class GameSession: ObservableObject {
         let oldBrain = brain
         makeBrain()
         if let oldBrain, let brain { brain.carryOver(from: oldBrain) }
+        if let c = checkpoint { brain?.resume(done: c.done) }
         if mode == .tutorial { coachDone = []; coach = .move; coachStart = w.heroes[activeHero]?.pos ?? .zero }
         lastSnapshotTime = -1
         if isOnline && sendToPartner { send(.restart) }
@@ -329,6 +357,8 @@ final class GameSession: ObservableObject {
 
     func useHint() -> String? {
         guard let hints = level.hints, !hints.isEmpty else { return nil }
+        // Tall levels have one hint per stage.
+        if level.isTall { return hints[min(checkpoint?.index ?? 0, hints.count - 1)] }
         let h = hints[min(hintIndex, hints.count - 1)]
         hintIndex = min(hintIndex + 1, hints.count - 1)
         return h
@@ -366,10 +396,13 @@ final class GameSession: ObservableObject {
         guard phase == .playing else { return }
         phase = .dying
         store.noteDeath(level: level.id)
+        triesHere += 1
         DispatchQueue.main.asyncAfter(deadline: .now() + Physics.deathRestartDelay) { [weak self] in
             guard let self, self.phase == .dying else { return }
             self.restart(sendToPartner: false)
-            if self.isSolo && self.failedTries >= AdRules.skipOfferAfterFailedTries && self.mode != .tutorial {
+            // Tall levels count tries per checkpoint and offer help once each time.
+            let stuck = self.level.isTall ? self.triesHere == AdRules.skipOfferAfterFailedTries : self.failedTries >= AdRules.skipOfferAfterFailedTries
+            if self.isSolo && stuck && self.mode != .tutorial {
                 self.phase = .stuck
             }
         }

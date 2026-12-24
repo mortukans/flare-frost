@@ -27,9 +27,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Level checks need no Mac: one Linux job per world, all at once.
+  levels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        world: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Validate levels
+        run: node tools/validate-levels.mjs
+      - name: Nothing under the controls on any device (JS copy of the unit test)
+        run: node tools/control-check.mjs
+      - name: Play every level with two bots (JS copy of the simulation)
+        run: node tools/sim/run.mjs $(ls app/FlareFrost/Resources/Levels | grep "^${{ matrix.world }}-" | sed 's/.json//') --seeds 2
+
+  # Unit tests and screen tests side by side (together they no longer fit in one job).
   test:
     runs-on: macos-26
     timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ inputs.designer_only && fromJSON('["ui"]') || fromJSON('["unit", "ui"]') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -41,15 +66,6 @@ jobs:
           [ -z "$X" ] && { echo "No Xcode found on runner"; exit 1; }
           sudo xcode-select -s "$X"
           xcodebuild -version
-
-      - name: Validate levels
-        run: node tools/validate-levels.mjs
-
-      - name: Nothing under the controls on any device (JS copy of the unit test)
-        run: node tools/control-check.mjs
-
-      - name: Play every level with two bots (JS copy of the simulation)
-        run: node tools/sim/run.mjs --seeds 2
 
       - name: Generate Xcode project
         working-directory: app
@@ -72,7 +88,7 @@ jobs:
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
       - name: Build + unit tests
-        if: ${{ !inputs.designer_only }}
+        if: ${{ matrix.part == 'unit' }}
         working-directory: app
         run: |
           xcodebuild test \
@@ -85,13 +101,14 @@ jobs:
           grep -qF "** TEST SUCCEEDED **" "$RUNNER_TEMP/xcodebuild.log"
 
       - name: Clean status bar for store screenshots
-        if: ${{ inputs.store_shots }}
+        if: ${{ inputs.store_shots && matrix.part == 'ui' }}
         run: |
           xcrun simctl boot "${{ steps.sim.outputs.name }}" || true
           xcrun simctl bootstatus "${{ steps.sim.outputs.name }}" -b
           xcrun simctl status_bar "${{ steps.sim.outputs.name }}" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularMode active --cellularBars 4 --dataNetwork wifi
 
       - name: UI tests (journeys + screenshots)
+        if: ${{ matrix.part == 'ui' }}
         working-directory: app
         env:
           TEST_RUNNER_SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
@@ -112,7 +129,7 @@ jobs:
           grep -qF "** TEST SUCCEEDED **" "$RUNNER_TEMP/xcodebuild-ui.log"
 
       - name: Keep screenshots
-        if: always()
+        if: ${{ always() && matrix.part == 'ui' }}
         uses: actions/upload-artifact@v4
         with:
           name: screenshots
@@ -122,7 +139,7 @@ jobs:
 
 
       - name: Screen recording of one level
-        if: always()
+        if: ${{ always() && matrix.part == 'ui' }}
         continue-on-error: true
         working-directory: app
         run: |
@@ -155,7 +172,7 @@ jobs:
           ls -la "$RUNNER_TEMP/recording" || true
 
       - name: Keep recording
-        if: always()
+        if: ${{ always() && matrix.part == 'ui' }}
         uses: actions/upload-artifact@v4
         with:
           name: recording
@@ -164,7 +181,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: iPhone SE pass (smallest screen) — every screen
-        if: always()
+        if: ${{ always() && matrix.part == 'ui' }}
         continue-on-error: true
         working-directory: app
         env:
@@ -192,7 +209,7 @@ jobs:
           ls "$RUNNER_TEMP/screenshots-se" | head -80 || true
 
       - name: Keep iPhone SE screenshots
-        if: always()
+        if: ${{ always() && matrix.part == 'ui' }}
         uses: actions/upload-artifact@v4
         with:
           name: screenshots-se
@@ -202,7 +219,7 @@ jobs:
 
 
       - name: Largest iPhone and an iPad — Home and one level
-        if: always()
+        if: ${{ always() && matrix.part == 'ui' }}
         continue-on-error: true
         working-directory: app
         run: |
@@ -237,7 +254,7 @@ jobs:
           done
 
       - name: Keep Pro Max and iPad screenshots
-        if: always()
+        if: ${{ always() && matrix.part == 'ui' }}
         uses: actions/upload-artifact@v4
         with:
           name: screenshots-devices
@@ -249,7 +266,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results
+          name: test-results-${{ matrix.part }}
           path: |
             ${{ runner.temp }}/xcodebuild.log
             ${{ runner.temp }}/xcodebuild-ui.log

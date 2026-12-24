@@ -78,6 +78,7 @@ const files = readdirSync(dir).filter((f) => f.endsWith('.json')).sort();
 for (const file of files) {
   const l = JSON.parse(readFileSync(`${dir}/${file}`, 'utf8'));
   if (want.length && !want.includes(l.id)) continue;
+  if (l.height > 14) continue;   // tall levels scroll: the camera keeps the player above the buttons
   const problems = new Set();
   for (const [name, sw, sh, safe, k] of devices) for (const lh of [false, true]) {
     const f = frame(sw, sh, safe, k, l.width, l.height);

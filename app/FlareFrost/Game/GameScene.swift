@@ -35,7 +35,16 @@ final class GameScene: SKScene {
     private var landSquash: [Hero: Double] = [:]
     /// R5-3: each plate or lever has one colour, shared by everything it drives (stripe on gates, lifts, fans).
     private var linkColor: [String: UIColor] = [:]
-    static let linkPalette: [UIColor] = ["#FFB020", "#2DD4BF", "#FF5FA2", "#A3E635", "#A78BFA", "#F1F5F9"].map { UIColor(Color(hex: $0)) }
+    /// Tall levels use all eight, the others the first six.
+    static let linkPalette: [UIColor] = ["#FFB020", "#2DD4BF", "#FF5FA2", "#A3E635", "#A78BFA", "#F1F5F9", "#38BDF8", "#F87171"].map { UIColor(Color(hex: $0)) }
+
+    // Tall levels: the window onto the level is 12 rows high and follows the player.
+    private let backdrop = SKNode()          // cave and lights: stay with the screen
+    private var viewHeight: CGFloat { CGFloat(world.level.visibleRows) * world.ts }
+    private var cameraY: CGFloat = 0
+    private var cameraGoal: CGFloat = 0
+    private var rootBase: CGPoint = .zero
+    private var partnerArrow: SKShapeNode?
 
     /// Space (in view points) kept clear around the level: the HUD on top, safe-area insets at the sides.
     /// The level is scaled to fit inside what is left (designer review G3, G8).
@@ -48,6 +57,7 @@ final class GameScene: SKScene {
         super.init(size: world.size)
         scaleMode = .resizeFill
         anchorPoint = .zero
+        addChild(backdrop)
         addChild(root)
         build()
     }
@@ -60,14 +70,56 @@ final class GameScene: SKScene {
     private func layoutRoot() {
         let w = max(1, size.width - fitInsets.left - fitInsets.right)
         let h = max(1, size.height - fitInsets.top - fitInsets.bottom)
-        let scale = min(w / world.size.width, h / world.size.height)
-        root.setScale(scale)
-        var y = fitInsets.bottom + (h - world.size.height * scale) / 2
+        let scale = min(w / world.size.width, h / viewHeight)
+        root.setScale(scale); backdrop.setScale(scale)
+        var y = fitInsets.bottom + (h - viewHeight * scale) / 2
         // R4-4: when there is room to spare (iPad), centre the level on the whole screen if that still
         // keeps it clear of the HUD, instead of sitting low.
-        let centred = (size.height - world.size.height * scale) / 2
-        if centred > y, centred + world.size.height * scale <= size.height - fitInsets.top { y = centred }
-        root.position = CGPoint(x: fitInsets.left + (w - world.size.width * scale) / 2, y: y)
+        let centred = (size.height - viewHeight * scale) / 2
+        if centred > y, centred + viewHeight * scale <= size.height - fitInsets.top { y = centred }
+        rootBase = CGPoint(x: fitInsets.left + (w - world.size.width * scale) / 2, y: y)
+        backdrop.position = rootBase
+        root.position = CGPoint(x: rootBase.x, y: rootBase.y - cameraY * scale)
+    }
+
+    /// The player stands about 5 rows above the bottom of the window, clear of the buttons. Small hops do not move the camera.
+    private func followPlayer(_ dt: Double, snap: Bool = false) {
+        guard world.level.isTall else { cameraY = 0; return }
+        let hero = session.map { $0.isOnline ? $0.localHero : $0.activeHero } ?? .flare
+        guard let b = world.heroes[hero] else { return }
+        let limit = max(0, world.size.height - viewHeight)
+        let want = max(0, min(limit, b.pos.y - 5 * world.ts))
+        if snap || b.onGround || abs(want - cameraGoal) > 3 * world.ts { cameraGoal = want }
+        cameraY = snap ? cameraGoal : cameraY + (cameraGoal - cameraY) * CGFloat(1 - exp(-dt * 5))
+        root.position = CGPoint(x: rootBase.x, y: rootBase.y - cameraY * root.yScale)
+        updatePartnerArrow(for: hero.other)
+    }
+
+    /// A small arrow at the edge of the window when the other hero is above or below it.
+    private func updatePartnerArrow(for hero: Hero) {
+        let arrow: SKShapeNode
+        if let a = partnerArrow { arrow = a } else {
+            let p = CGMutablePath()
+            p.move(to: CGPoint(x: 0, y: 9)); p.addLine(to: CGPoint(x: -10, y: -7)); p.addLine(to: CGPoint(x: 10, y: -7)); p.closeSubpath()
+            arrow = SKShapeNode(path: p)
+            arrow.lineWidth = 2; arrow.zPosition = 30
+            root.addChild(arrow); partnerArrow = arrow
+        }
+        guard let b = world.heroes[hero], b.alive else { arrow.isHidden = true; return }
+        let above = b.pos.y > cameraY + viewHeight, below = b.pos.y + 28 < cameraY
+        arrow.isHidden = !(above || below)
+        arrow.fillColor = UIColor(hero.color); arrow.strokeColor = UIColor(FFColor.snow)
+        arrow.zRotation = above ? 0 : .pi
+        arrow.position = CGPoint(x: b.pos.x, y: above ? cameraY + viewHeight - 16 : cameraY + 16)
+    }
+
+    func checkpointEffect(at hero: Hero) {
+        guard let b = world.heroes[hero] else { return }
+        let l = SKLabelNode(text: "Checkpoint")
+        l.fontName = "AvenirNext-Bold"; l.fontSize = 20; l.fontColor = UIColor(FFColor.gold)
+        l.position = CGPoint(x: b.pos.x, y: b.pos.y + 56); l.zPosition = 31
+        root.addChild(l)
+        l.run(.sequence([.wait(forDuration: 0.9), .fadeOut(withDuration: 0.5), .removeFromParent()]))
     }
 
     required init?(coder aDecoder: NSCoder) { fatalError("not used") }
@@ -79,12 +131,13 @@ final class GameScene: SKScene {
 
     func load(_ world: GameWorld) {
         self.world = world
-        root.removeAllChildren()
+        root.removeAllChildren(); backdrop.removeAllChildren(); partnerArrow = nil
         iceNodes = [:]; frozenNodes = [:]; plateNodes = []; leverNodes = []; gateNodes = []
         platformNodes = []; blockNodes = []; gemNodes = []; doorNodes = [:]; heroNodes = [:]
         glowNodes = [:]; ringNodes = [:]; tagNodes = [:]; doorGlows = [:]; floorLights = [:]; speech = nil; hintRing = nil
         fanNodes = []
         build()
+        followPlayer(0, snap: true)
         layoutRoot()
         accumulator = 0
     }
@@ -107,36 +160,37 @@ final class GameScene: SKScene {
             accumulator = 0
         }
         sync(dt)
+        followPlayer(dt)
     }
 
     // MARK: Build
 
-    private var worldTint: Color { [2: FFColor.coldBackground, 3: Color(hex: "#1C150C"), 4: Color(hex: "#140C22")][world.level.world] ?? Color(hex: "#1A100C") }
+    private var worldTint: Color { [2: FFColor.coldBackground, 3: Color(hex: "#1C150C"), 4: Color(hex: "#140C22"), 5: Color(hex: "#121A26")][world.level.world] ?? Color(hex: "#1A100C") }
     /// Worlds 1 and 3 use the warm stone art, 2 and 4 the cold.
-    private var warmWorld: Bool { world.level.world % 2 == 1 }
+    private var warmWorld: Bool { world.level.world % 2 == 1 && world.level.world != 5 }
 
     private func build() {
-        backgroundColor = UIColor([2: Color(hex: "#070F1A"), 3: Color(hex: "#120D07"), 4: Color(hex: "#0A0612")][world.level.world] ?? Color(hex: "#100B09"))
+        backgroundColor = UIColor([2: Color(hex: "#070F1A"), 3: Color(hex: "#120D07"), 4: Color(hex: "#0A0612"), 5: Color(hex: "#080D16")][world.level.world] ?? Color(hex: "#100B09"))
         let ts = world.ts
         let warm = warmWorld
         // Cave backdrop (premium P4): dark gradient, far arches and icicles. It runs on past the level
         // edges, under the safe-area bars and the HUD, so the level is not boxed in (review R2-12).
         let m = ts * 12
-        let caveSize = CGSize(width: world.size.width + 2 * m, height: world.size.height + 2 * m)
+        let caveSize = CGSize(width: world.size.width + 2 * m, height: viewHeight + 2 * m)
         let cave = SKSpriteNode(texture: SceneArt.cave(size: CGSize(width: caveSize.width / 2, height: caveSize.height / 2), warm: warm), size: caveSize)
         cave.anchorPoint = .zero
         cave.position = CGPoint(x: -m, y: -m)
         cave.zPosition = -11
-        root.addChild(cave)
+        backdrop.addChild(cave)
         // Warm light from the left, cold from the right.
-        let warmLight = SceneArt.glowSprite(UIColor(red: 1, green: 0.43, blue: 0.16, alpha: 1), size: CGSize(width: world.size.width * 0.9, height: world.size.height * 1.3), alpha: warm ? 0.22 : 0.10)
-        warmLight.position = CGPoint(x: world.size.width * 0.1, y: world.size.height * 0.35); warmLight.zPosition = -10
-        root.addChild(warmLight)
-        let coldLight = SceneArt.glowSprite(UIColor(red: 0.27, green: 0.67, blue: 1, alpha: 1), size: CGSize(width: world.size.width * 0.9, height: world.size.height * 1.3), alpha: warm ? 0.10 : 0.22)
-        coldLight.position = CGPoint(x: world.size.width * 0.9, y: world.size.height * 0.6); coldLight.zPosition = -10
-        root.addChild(coldLight)
+        let warmLight = SceneArt.glowSprite(UIColor(red: 1, green: 0.43, blue: 0.16, alpha: 1), size: CGSize(width: world.size.width * 0.9, height: viewHeight * 1.3), alpha: warm ? 0.22 : 0.10)
+        warmLight.position = CGPoint(x: world.size.width * 0.1, y: viewHeight * 0.35); warmLight.zPosition = -10
+        backdrop.addChild(warmLight)
+        let coldLight = SceneArt.glowSprite(UIColor(red: 0.27, green: 0.67, blue: 1, alpha: 1), size: CGSize(width: world.size.width * 0.9, height: viewHeight * 1.3), alpha: warm ? 0.10 : 0.22)
+        coldLight.position = CGPoint(x: world.size.width * 0.9, y: viewHeight * 0.6); coldLight.zPosition = -10
+        backdrop.addChild(coldLight)
         if !(session?.reducedMotion ?? false) {
-            root.addChild(SceneArt.ambient(warm: warm, width: world.size.width, height: world.size.height))
+            backdrop.addChild(SceneArt.ambient(warm: warm, width: world.size.width, height: viewHeight))
         }
 
         // R3-2: on tall screens the level leaves a band under the floor; continue the bricks into it
@@ -288,8 +342,14 @@ final class GameScene: SKScene {
     /// Switches left to right get palette colours in turn, so neighbours never match (validator: at most 6).
     private func assignLinkColors() {
         linkColor = [:]
-        let switches = (world.plates.map { ($0.id, $0.rect.midX) } + world.levers.map { ($0.id, $0.rect.midX) }).sorted { $0.1 < $1.1 }
-        for (i, sw) in switches.enumerated() { linkColor[sw.0] = Self.linkPalette[i % Self.linkPalette.count] }
+        let switches = world.plates.map { ($0.id, $0.rect) } + world.levers.map { ($0.id, $0.rect) }
+        // Tall levels count from the bottom up, so switches on screen together never share a colour.
+        let tall = world.level.isTall
+        let sorted = switches.sorted { a, b in
+            tall && a.1.minY != b.1.minY ? a.1.minY < b.1.minY : a.1.midX < b.1.midX
+        }
+        let n = tall ? Self.linkPalette.count : 6
+        for (i, sw) in sorted.enumerated() { linkColor[sw.0] = Self.linkPalette[i % n] }
     }
 
     private func colors(_ ids: [String]) -> [UIColor] { ids.compactMap { linkColor[$0] } }

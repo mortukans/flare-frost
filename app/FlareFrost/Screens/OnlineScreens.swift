@@ -88,7 +88,7 @@ struct OnlineHubView: View {
     }
 
     private var unlockedWorlds: [Int] {
-        WorldInfo.all.map(\.number).filter { save.isWorldUnlocked($0, pro: store.isPro) && !WorldInfo.named($0).isPro }
+        WorldInfo.all.map(\.number).filter { save.isWorldUnlocked($0, pro: store.isPro) && !WorldInfo.named($0).isPro && $0 != 5 }   // tall levels are solo only for now
     }
 
     private func card<Content: View>(icon: String, iconTint: Color, iconBg: Color, highlight: Bool = false, title: String, text: String, @ViewBuilder content: () -> Content) -> some View {

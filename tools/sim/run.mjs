@@ -16,7 +16,9 @@ export function duoRun(level, seed = 1, maxSeconds = null) {
   brains.forEach((b) => b.levelStarted(0));
   const limit = maxSeconds ?? Math.max(90, level.parSeconds * 3);
   const problems = [];
-  while (w.time < limit && !w.completed) {
+  let started = 0, lastJob = 0;                                    // no new job for 40 s: stuck, stop early
+  while (w.time < limit && !w.completed && w.time - lastJob < 40) {
+    const n = brains[0].log.length + brains[1].log.length; if (n !== started) { started = n; lastJob = w.time; }
     const inputs = {};
     for (const b of brains) inputs[b.buddy] = b.tick(w);
     w.step(Physics.fixedStep, inputs);
@@ -29,7 +31,7 @@ export function duoRun(level, seed = 1, maxSeconds = null) {
     if (b.deathNotes.length) problems.push(...b.deathNotes.map((n) => `${b.buddy}: ${n}`));
   }
   const gems = w.gems.filter((g) => g.collected).length;
-  return { ok: w.completed && problems.length === 0, completed: w.completed, time: w.time, problems, gems, gemTotal: w.gems.length,
+  return { missed: w.gems.map((g, i) => (g.collected ? null : i)).filter((i) => i != null), ok: w.completed && problems.length === 0, completed: w.completed, time: w.time, problems, gems, gemTotal: w.gems.length,
     jobs: Object.fromEntries(brains.map((b) => [b.buddy, b.log])), state: Object.fromEntries(brains.map((b) => [b.buddy, `${JSON.stringify(b.state)} ${b.mode} at ${JSON.stringify(w.heroTile(b.buddy))}`])) };
 }
 
@@ -51,7 +53,7 @@ if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || proc
     const ok = res.every((r) => r.ok);
     if (!ok) bad++;
     const times = res.map((r) => (r.completed ? r.time.toFixed(1) : 'X')).join('/');
-    console.log(`${ok ? '✓' : '✗'} ${l.id} ${l.name.padEnd(18)} par ${String(l.parSeconds).padStart(3)}  time ${times}  gems ${res[0].gems}/${res[0].gemTotal}`);
+    console.log(`${ok ? '✓' : '✗'} ${l.id} ${l.name.padEnd(18)} par ${String(l.parSeconds).padStart(3)}  time ${times}  gems ${res[0].gems}/${res[0].gemTotal}${res[0].missed.length ? ` (missed ${res[0].missed})` : ''}`);
     if (!ok) {
       const r = res.find((q) => !q.ok);
       console.log(`    seed ${res.indexOf(r) + 1}: completed=${r.completed} jobs=${JSON.stringify(r.jobs)}`);

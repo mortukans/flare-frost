@@ -125,6 +125,7 @@ final class GameWorldTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(hypot(g.jump.x - g.power.x, g.jump.y - g.power.y), (g.jumpSize + g.powerSize) / 2, "\(name): buttons overlap")
                 for id in allLevelIds {
                     let l = try level(id)
+                    if l.isTall { continue }   // the camera keeps the player above the buttons
                     var things: [(String, CGRect)] = []
                     for h in Hero.allCases {
                         let s = l.spawn(for: h)!, d = l.door(for: h)!
@@ -156,6 +157,37 @@ final class GameWorldTests: XCTestCase {
                 print("R2-1 \(name)\(leftHanded ? " (left-handed)" : ""): tile \(Int(frame.tile)) pt, Jump \(Int(g.jumpSize)) pt, Power \(Int(g.powerSize)) pt, \(allLevelIds.count) levels clear (hazards, door margins and fans included; tools/control-check.mjs is the JS copy)")
             }
         }
+    }
+
+    /// Storm Peaks: a death goes back to the last stage entrance, with everything below it as it was.
+    func testTallLevelsHaveReachableCheckpointsAndAHintPerStage() throws {
+        let tall = try allLevelIds.map(level).filter(\.isTall)
+        XCTAssertGreaterThanOrEqual(tall.count, 3)
+        for l in tall {
+            let cps = try XCTUnwrap(l.checkpoints, l.id)
+            XCTAssertEqual(l.hints?.count, cps.count, "\(l.id): one hint per stage")
+            for (i, c) in cps.enumerated() {
+                let w = GameWorld(level: l)
+                for h in Hero.allCases { let s = c.spot(for: h); w.heroes[h]!.pos = CGPoint(x: (CGFloat(s.x) + 0.5) * w.ts, y: CGFloat(w.rows - 1 - s.y) * w.ts) }
+                run(w, seconds: 1)
+                for h in Hero.allCases {
+                    XCTAssertTrue(w.heroes[h]!.alive && w.heroes[h]!.onGround, "\(l.id) checkpoint \(i): \(h) stands safely")
+                    XCTAssertLessThanOrEqual(w.heroTile(h)!.y, c.row, "\(l.id) checkpoint \(i): \(h) did not fall")
+                }
+            }
+        }
+    }
+
+    func testRestartGoesBackToTheCheckpoint() throws {
+        let l = try level("5-1"), cp = try XCTUnwrap(l.checkpoints?.first)
+        let s = GameSession(level: l, mode: .solo)
+        for h in Hero.allCases { let p = cp.spot(for: h); s.world.heroes[h]!.pos = CGPoint(x: (CGFloat(p.x) + 0.5) * s.world.ts, y: CGFloat(s.world.rows - 1 - p.y) * s.world.ts) }
+        for _ in 0..<10 { s.fixedStep(Physics.fixedStep) }
+        XCTAssertTrue(s.hasCheckpoint)
+        let time = s.world.time
+        s.restart()
+        XCTAssertEqual(s.world.heroTile(s.activeHero), cp.spot(for: s.activeHero), "back at the stage entrance, not the start")
+        XCTAssertEqual(s.world.time, time, accuracy: 0.01, "the clock keeps running")
     }
 
     func testJumpIsAboutThreeTilesHigh() throws {

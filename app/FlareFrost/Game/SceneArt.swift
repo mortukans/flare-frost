@@ -87,9 +87,9 @@ enum SceneArt {
     /// (designer R5-9, until their tile sets arrive).
     static func brick(ts: CGFloat, topEdge: Bool, warm: Bool, world: Int = 0) -> SKTexture {
         texture("brick-\(Int(ts))-\(topEdge)-\(warm)-w\(world)", size: CGSize(width: ts, height: ts)) { ctx, s in
-            let grout = world == 3 ? "#2E1C12" : world == 4 ? "#1A0F33" : "#26233E"
+            let grout = world == 3 ? "#2E1C12" : world == 4 ? "#1A0F33" : world == 5 ? "#151D2B" : "#26233E"
             ctx.setFillColor(cg(grout)); ctx.fill(CGRect(origin: .zero, size: s))   // grout
-            let face = world == 3 ? ["#7A4A2A", "#633B22"] : world == 4 ? ["#3A2266", "#2E1B54"]
+            let face = world == 3 ? ["#7A4A2A", "#633B22"] : world == 4 ? ["#3A2266", "#2E1B54"] : world == 5 ? ["#44546E", "#35435A"]
                 : (warm ? ["#463A5A", "#3A3656"] : ["#3E4166", "#33355A"])
             let rows: [(CGFloat, [CGFloat])] = [(0, [0, 0.5]), (0.5, [0.25, 0.75])]
             for (y0, xs) in rows {
@@ -105,7 +105,7 @@ enum SceneArt {
                 }
             }
             if topEdge {
-                ctx.setFillColor(cg(world == 3 ? "#C98A4E" : world == 4 ? "#E05AD8" : "#6E6894")); ctx.fill(CGRect(x: 0, y: 0, width: s.width, height: 3))
+                ctx.setFillColor(cg(world == 3 ? "#C98A4E" : world == 4 ? "#E05AD8" : world == 5 ? "#B8D0EA" : "#6E6894")); ctx.fill(CGRect(x: 0, y: 0, width: s.width, height: 3))
                 ctx.setFillColor(cg("#FFFFFF", 0.12)); ctx.fill(CGRect(x: 0, y: 3, width: s.width, height: 1))
             }
             ctx.setFillColor(cg("#120F24", 0.45)); ctx.fill(CGRect(x: 0, y: s.height - 2, width: s.width, height: 2))

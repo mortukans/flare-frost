@@ -117,3 +117,14 @@ A job:
 Levels within a world get harder: more steps, more objects that depend on each other, tighter (but fair) timing with ice,
 order that matters (a wrong move means restarting), longer routes. No luck, no pixel-perfect jumps: if the bots need
 several tries (seeds) or it only passes on some seeds, make it fairer.
+
+## Tall levels (Storm Peaks, `w5.mjs`)
+
+Built by `climb()` from the stage library in `stages.mjs`: a stack of stages, mirrored left and right in turn. 26 columns wide,
+any height; 12 rows are on screen and the camera follows the player. Each stage entrance is a checkpoint (a death or "Back to
+checkpoint" returns there with everything as it was) and has its own hint. Jobs are `strict`: they run in order, and `until` only
+counts once the job has started. Up to 8 switches in any 8 rows. Solo only: too big for one online snapshot message.
+
+Bot time targets (owner, 2026-12-24): World 1 about 10 s, World 2 30 s, World 3 60 s, World 4 90 s; Storm Peaks above that.
+`node tools/sim/stage.mjs [stage]` times one stage, `node tools/sim/trace.mjs 5-1 30 60` shows what the bots do,
+`node tools/sim/seed.mjs 5-1 3` plays one seed (run several at once). Par here is about bot time x 2.5.

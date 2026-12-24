@@ -19,7 +19,7 @@ struct WorldInfo: Identifiable, Hashable {
         WorldInfo(number: 2, name: "Glacier Halls", teaches: "Freeze bridges and melting walls", short: "freeze & melt", warm: Color(hex: "#0C2A4A"), accent: FFColor.glacier, isPro: false),
         WorldInfo(number: 3, name: "Steam Works", teaches: "Updraft fans, switched by plates and levers", short: "fans & updrafts", warm: Color(hex: "#2E2416"), accent: Color(hex: "#D9A066"), isPro: false),
         WorldInfo(number: 4, name: "Neon Depths", teaches: "Ooze pits, fire and ice gates, everything at once", short: "ooze & mastery", warm: Color(hex: "#1B1236"), accent: FFColor.voidOoze, isPro: false),
-        WorldInfo(number: 5, name: "Storm Peaks", teaches: "Wind and falling platforms", short: "wind & storms", warm: Color(hex: "#151B2E"), accent: FFColor.gold, isPro: false),
+        WorldInfo(number: 5, name: "Storm Peaks", teaches: "Tall climbs in many stages. Every gate needs the other hero", short: "tall climbs", warm: Color(hex: "#151B2E"), accent: FFColor.gold, isPro: false),
     ]
 
     static func named(_ n: Int) -> WorldInfo { all.first { $0.number == n } ?? all[0] }

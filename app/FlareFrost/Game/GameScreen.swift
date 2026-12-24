@@ -71,7 +71,7 @@ struct GameScreen: View {
     /// Jump and Power fitted to the level's button zone on this screen (R2-1).
     private func controlGeometry(_ geo: GeometryProxy) -> ControlGeometry {
         let screen = Self.screenSize(geo)
-        let frame = LevelFrame.make(screen: screen, fit: LevelFrame.insets(safe: Self.safe(geo)), cols: session.level.width, rows: session.level.height)
+        let frame = LevelFrame.make(screen: screen, fit: LevelFrame.insets(safe: Self.safe(geo)), cols: session.level.width, rows: session.level.visibleRows)
         return ControlGeometry.make(screen: screen, level: frame, layout: save.settings.layout, leftHanded: save.settings.leftHanded)
     }
 
@@ -477,7 +477,7 @@ struct PauseOverlay: View {
                     Button { session.resume() } label: { Label("Resume", systemImage: "play.fill") }
                         .buttonStyle(.ffPrimary)
                         .accessibilityIdentifier("pause.resume")
-                    MenuRow(icon: "arrow.counterclockwise", title: "Restart level") { session.restart() }
+                    MenuRow(icon: "arrow.counterclockwise", title: session.hasCheckpoint ? "Back to checkpoint" : "Restart level") { session.restart() }
                     MenuRow(icon: "lightbulb", title: "Hint", badge: store.isPro ? "Pro" : (session.isOnline ? "Free" : "Ad"), action: onHint)
                     MenuRow(icon: "gearshape", title: "Settings", action: onSettings)
                     MenuRow(icon: "rectangle.portrait.and.arrow.right", title: session.isOnline ? "Leave game" : "Quit to level select", action: onQuit)

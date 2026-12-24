@@ -258,7 +258,7 @@ final class SaveStore: ObservableObject {
 
     /// Today's daily level, picked only from worlds this player has opened (review S23).
     func dailyLevel(pro: Bool) -> Level? {
-        let open = Catalog.shared.levels.filter { isWorldUnlocked($0.world, pro: pro) }
+        let open = Catalog.shared.levels.filter { isWorldUnlocked($0.world, pro: pro) && !$0.isTall }
         return Catalog.shared.dailyLevel(from: open)
     }
 

@@ -1,0 +1,3258 @@
+{
+ "format": "flare-frost-level",
+ "version": 2,
+ "id": "5-3",
+ "world": 5,
+ "worldName": "Storm Peaks",
+ "name": "Eye of the Storm",
+ "parSeconds": 290,
+ "tileSize": 32,
+ "width": 26,
+ "height": 76,
+ "tiles": [
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  "..........................",
+  "#######################..#",
+  "#........................#",
+  "#........................#",
+  "#.......................##",
+  "#####.################.###",
+  "#........................#",
+  "#........................#",
+  "#....#................#..#",
+  "#..#######################",
+  "#........................#",
+  "#........................#",
+  "##.......................#",
+  "###.################.#####",
+  "#........................#",
+  "#........................#",
+  "#..#................#....#",
+  "#######################..#",
+  "#........................#",
+  "#........................#",
+  "#.......................##",
+  "#####.################.###",
+  "#........................#",
+  "#........................#",
+  "#....#................#..#",
+  "#..######LLLLLLLLL########",
+  "#.......###########......#",
+  "#........................#",
+  "##.......................#",
+  "###......................#",
+  "###.################.#####",
+  "#........................#",
+  "#........................#",
+  "#..#................#....#",
+  "#######################..#",
+  "#........................#",
+  "#........................#",
+  "#.......................##",
+  "#####.################.###",
+  "#........................#",
+  "#........................#",
+  "#....#................#..#",
+  "#..#######WWWW############",
+  "#........######..........#",
+  "#........................#",
+  "##.......................#",
+  "###......................#",
+  "#####.######.#############",
+  "#........................#",
+  "#........................#",
+  "#........................#",
+  "#######################..#",
+  "#........................#",
+  "#........................#",
+  "#.......................##",
+  "#####.################.###",
+  "#........................#",
+  "#........................#",
+  "#....#................#..#",
+  "#..#######################",
+  "#........................#",
+  "#........................#",
+  "##.......................#",
+  "###.################.#####",
+  "#.......I.....I..........#",
+  "#.......I.....I..........#",
+  "#..#....I.....I.....#....#",
+  "#######################..#",
+  "#........................#",
+  "#........................#",
+  "#.......................##",
+  "##########################"
+ ],
+ "spawns": {
+  "flare": {
+   "x": 8,
+   "y": 74
+  },
+  "frost": {
+   "x": 6,
+   "y": 74
+  }
+ },
+ "doors": {
+  "flare": {
+   "x": 13,
+   "y": 3
+  },
+  "frost": {
+   "x": 10,
+   "y": 3
+  }
+ },
+ "gems": [
+  {
+   "hero": "flare",
+   "x": 14,
+   "y": 61
+  },
+  {
+   "hero": "flare",
+   "x": 10,
+   "y": 32
+  },
+  {
+   "hero": "frost",
+   "x": 13,
+   "y": 36
+  },
+  {
+   "hero": "frost",
+   "x": 12,
+   "y": 11
+  }
+ ],
+ "objects": [
+  {
+   "id": "s1_bars_frost_4",
+   "type": "iceGate",
+   "x": 18,
+   "y": 68,
+   "height": 3
+  },
+  {
+   "id": "s1_bars_flare_0",
+   "type": "fireGate",
+   "x": 18,
+   "y": 64,
+   "height": 3
+  },
+  {
+   "id": "s1_p0",
+   "type": "pressurePlate",
+   "x": 16,
+   "y": 70,
+   "width": 1
+  },
+  {
+   "id": "s1_u0",
+   "type": "gate",
+   "x": 16,
+   "y": 64,
+   "height": 3,
+   "openWhen": [
+    "s1_p0"
+   ]
+  },
+  {
+   "id": "s1_p1",
+   "type": "pressurePlate",
+   "x": 12,
+   "y": 70,
+   "width": 1
+  },
+  {
+   "id": "s1_u1",
+   "type": "gate",
+   "x": 10,
+   "y": 64,
+   "height": 3,
+   "openWhen": [
+    "s1_p1"
+   ]
+  },
+  {
+   "id": "s1_out",
+   "type": "pressurePlate",
+   "x": 5,
+   "y": 70,
+   "width": 1
+  },
+  {
+   "id": "s1_gout",
+   "type": "gate",
+   "x": 5,
+   "y": 64,
+   "height": 3,
+   "openWhen": [
+    "s1_out"
+   ]
+  },
+  {
+   "id": "s2_bars_flare_4",
+   "type": "fireGate",
+   "x": 7,
+   "y": 60,
+   "height": 3
+  },
+  {
+   "id": "s2_bars_frost_0",
+   "type": "iceGate",
+   "x": 7,
+   "y": 56,
+   "height": 3
+  },
+  {
+   "id": "s2_p0",
+   "type": "pressurePlate",
+   "x": 18,
+   "y": 58,
+   "width": 1
+  },
+  {
+   "id": "s2_g0",
+   "type": "gate",
+   "x": 9,
+   "y": 60,
+   "height": 3,
+   "openWhen": [
+    "s2_p0"
+   ]
+  },
+  {
+   "id": "s2_p1",
+   "type": "pressurePlate",
+   "x": 8,
+   "y": 58,
+   "width": 1
+  },
+  {
+   "id": "s2_g1",
+   "type": "gate",
+   "x": 11,
+   "y": 60,
+   "height": 3,
+   "openWhen": [
+    "s2_p1"
+   ]
+  },
+  {
+   "id": "s2_p2",
+   "type": "pressurePlate",
+   "x": 16,
+   "y": 58,
+   "width": 1
+  },
+  {
+   "id": "s2_g2",
+   "type": "gate",
+   "x": 13,
+   "y": 60,
+   "height": 3,
+   "openWhen": [
+    "s2_p2"
+   ]
+  },
+  {
+   "id": "s2_p3",
+   "type": "pressurePlate",
+   "x": 9,
+   "y": 58,
+   "width": 1
+  },
+  {
+   "id": "s2_g3",
+   "type": "gate",
+   "x": 16,
+   "y": 60,
+   "height": 3,
+   "openWhen": [
+    "s2_p3"
+   ]
+  },
+  {
+   "id": "s2_p4",
+   "type": "pressurePlate",
+   "x": 14,
+   "y": 58,
+   "width": 1
+  },
+  {
+   "id": "s2_l4",
+   "type": "lever",
+   "x": 12,
+   "y": 58
+  },
+  {
+   "id": "s2_g4",
+   "type": "gate",
+   "x": 18,
+   "y": 60,
+   "height": 3,
+   "openWhen": [
+    "s2_p4",
+    "s2_l4"
+   ]
+  },
+  {
+   "id": "s2_out",
+   "type": "pressurePlate",
+   "x": 20,
+   "y": 62,
+   "width": 1
+  },
+  {
+   "id": "s2_gout",
+   "type": "gate",
+   "x": 20,
+   "y": 56,
+   "height": 3,
+   "openWhen": [
+    "s2_out"
+   ]
+  },
+  {
+   "id": "s3_p1",
+   "type": "pressurePlate",
+   "x": 18,
+   "y": 54,
+   "width": 1
+  },
+  {
+   "id": "s3_fan1",
+   "type": "fan",
+   "x": 5,
+   "y": 54,
+   "width": 1,
+   "height": 5,
+   "activeWhile": [
+    "s3_p1"
+   ]
+  },
+  {
+   "id": "s3_bars_flare_4",
+   "type": "fireGate",
+   "x": 8,
+   "y": 52,
+   "height": 3
+  },
+  {
+   "id": "s3_p2",
+   "type": "pressurePlate",
+   "x": 20,
+   "y": 50,
+   "width": 1
+  },
+  {
+   "id": "s3_fan2",
+   "type": "fan",
+   "x": 12,
+   "y": 54,
+   "width": 1,
+   "height": 5,
+   "activeWhile": [
+    "s3_p2"
+   ]
+  },
+  {
+   "id": "s4_bars_flare_4",
+   "type": "fireGate",
+   "x": 7,
+   "y": 43,
+   "height": 3
+  },
+  {
+   "id": "s4_bars_frost_0",
+   "type": "iceGate",
+   "x": 7,
+   "y": 39,
+   "height": 3
+  },
+  {
+   "id": "s4_block",
+   "type": "pushBlock",
+   "x": 8,
+   "y": 45
+  },
+  {
+   "id": "s4_slab",
+   "type": "pressurePlate",
+   "x": 16,
+   "y": 45,
+   "width": 1
+  },
+  {
+   "id": "s4_u1",
+   "type": "gate",
+   "x": 14,
+   "y": 39,
+   "height": 3,
+   "openWhen": [
+    "s4_slab"
+   ]
+  },
+  {
+   "id": "s4_a",
+   "type": "pressurePlate",
+   "x": 18,
+   "y": 41,
+   "width": 1
+  },
+  {
+   "id": "s4_g1",
+   "type": "gate",
+   "x": 17,
+   "y": 43,
+   "height": 3,
+   "openWhen": [
+    "s4_a"
+   ]
+  },
+  {
+   "id": "s4_out",
+   "type": "pressurePlate",
+   "x": 20,
+   "y": 45,
+   "width": 1
+  },
+  {
+   "id": "s4_u2",
+   "type": "gate",
+   "x": 20,
+   "y": 39,
+   "height": 3,
+   "openWhen": [
+    "s4_out"
+   ]
+  },
+  {
+   "id": "s5_bars_frost_4",
+   "type": "iceGate",
+   "x": 18,
+   "y": 35,
+   "height": 3
+  },
+  {
+   "id": "s5_bars_flare_0",
+   "type": "fireGate",
+   "x": 18,
+   "y": 31,
+   "height": 3
+  },
+  {
+   "id": "s5_p0",
+   "type": "pressurePlate",
+   "x": 5,
+   "y": 37,
+   "width": 1
+  },
+  {
+   "id": "s5_g0",
+   "type": "gate",
+   "x": 16,
+   "y": 31,
+   "height": 3,
+   "openWhen": [
+    "s5_p0"
+   ]
+  },
+  {
+   "id": "s5_p1",
+   "type": "pressurePlate",
+   "x": 16,
+   "y": 37,
+   "width": 1
+  },
+  {
+   "id": "s5_g1",
+   "type": "gate",
+   "x": 14,
+   "y": 31,
+   "height": 3,
+   "openWhen": [
+    "s5_p1"
+   ]
+  },
+  {
+   "id": "s5_p2",
+   "type": "pressurePlate",
+   "x": 7,
+   "y": 37,
+   "width": 1
+  },
+  {
+   "id": "s5_g2",
+   "type": "gate",
+   "x": 11,
+   "y": 31,
+   "height": 3,
+   "openWhen": [
+    "s5_p2"
+   ]
+  },
+  {
+   "id": "s5_p3",
+   "type": "pressurePlate",
+   "x": 15,
+   "y": 37,
+   "width": 1
+  },
+  {
+   "id": "s5_g3",
+   "type": "gate",
+   "x": 8,
+   "y": 31,
+   "height": 3,
+   "openWhen": [
+    "s5_p3"
+   ]
+  },
+  {
+   "id": "s5_p4",
+   "type": "pressurePlate",
+   "x": 6,
+   "y": 37,
+   "width": 1
+  },
+  {
+   "id": "s5_l4",
+   "type": "lever",
+   "x": 11,
+   "y": 37
+  },
+  {
+   "id": "s5_g4",
+   "type": "gate",
+   "x": 5,
+   "y": 31,
+   "height": 3,
+   "openWhen": [
+    "s5_p4",
+    "s5_l4"
+   ]
+  },
+  {
+   "id": "s6_bars_frost_4",
+   "type": "iceGate",
+   "x": 7,
+   "y": 26,
+   "height": 3
+  },
+  {
+   "id": "s6_bars_flare_0",
+   "type": "fireGate",
+   "x": 7,
+   "y": 22,
+   "height": 3
+  },
+  {
+   "id": "s6_go",
+   "type": "pressurePlate",
+   "x": 9,
+   "y": 24,
+   "width": 1
+  },
+  {
+   "id": "s6_ferry",
+   "type": "movingPlatform",
+   "width": 2,
+   "from": {
+    "x": 9,
+    "y": 29
+   },
+   "to": {
+    "x": 16,
+    "y": 29
+   },
+   "speed": 2,
+   "activeWhile": [
+    "s6_go"
+   ]
+  },
+  {
+   "id": "s6_open",
+   "type": "lever",
+   "x": 20,
+   "y": 28
+  },
+  {
+   "id": "s6_u1",
+   "type": "gate",
+   "x": 12,
+   "y": 22,
+   "height": 3,
+   "openWhen": [
+    "s6_open"
+   ]
+  },
+  {
+   "id": "s6_out",
+   "type": "pressurePlate",
+   "x": 18,
+   "y": 28,
+   "width": 1
+  },
+  {
+   "id": "s6_u2",
+   "type": "gate",
+   "x": 19,
+   "y": 22,
+   "height": 3,
+   "openWhen": [
+    "s6_out",
+    "s6_open"
+   ]
+  },
+  {
+   "id": "s7_bars_flare_4",
+   "type": "fireGate",
+   "x": 18,
+   "y": 18,
+   "height": 3
+  },
+  {
+   "id": "s7_bars_frost_0",
+   "type": "iceGate",
+   "x": 18,
+   "y": 14,
+   "height": 3
+  },
+  {
+   "id": "s7_p0",
+   "type": "pressurePlate",
+   "x": 6,
+   "y": 20,
+   "width": 1
+  },
+  {
+   "id": "s7_g0",
+   "type": "gate",
+   "x": 16,
+   "y": 14,
+   "height": 3,
+   "openWhen": [
+    "s7_p0"
+   ]
+  },
+  {
+   "id": "s7_p1",
+   "type": "pressurePlate",
+   "x": 16,
+   "y": 20,
+   "width": 1
+  },
+  {
+   "id": "s7_g1",
+   "type": "gate",
+   "x": 13,
+   "y": 14,
+   "height": 3,
+   "openWhen": [
+    "s7_p1"
+   ]
+  },
+  {
+   "id": "s7_p2",
+   "type": "pressurePlate",
+   "x": 5,
+   "y": 20,
+   "width": 1
+  },
+  {
+   "id": "s7_l2",
+   "type": "lever",
+   "x": 11,
+   "y": 20
+  },
+  {
+   "id": "s7_g2",
+   "type": "gate",
+   "x": 10,
+   "y": 14,
+   "height": 3,
+   "openWhen": [
+    "s7_p2",
+    "s7_l2"
+   ]
+  },
+  {
+   "id": "s7_p3",
+   "type": "pressurePlate",
+   "x": 14,
+   "y": 20,
+   "width": 1
+  },
+  {
+   "id": "s7_g3",
+   "type": "gate",
+   "x": 7,
+   "y": 14,
+   "height": 3,
+   "openWhen": [
+    "s7_p3"
+   ]
+  },
+  {
+   "id": "s8_bars_frost_4",
+   "type": "iceGate",
+   "x": 7,
+   "y": 10,
+   "height": 3
+  },
+  {
+   "id": "s8_bars_flare_0",
+   "type": "fireGate",
+   "x": 7,
+   "y": 6,
+   "height": 3
+  },
+  {
+   "id": "s8_a0",
+   "type": "pressurePlate",
+   "x": 11,
+   "y": 8,
+   "width": 1
+  },
+  {
+   "id": "s8_g0",
+   "type": "gate",
+   "x": 9,
+   "y": 10,
+   "height": 3,
+   "openWhen": [
+    "s8_a0"
+   ]
+  },
+  {
+   "id": "s8_b0",
+   "type": "pressurePlate",
+   "x": 10,
+   "y": 12,
+   "width": 1
+  },
+  {
+   "id": "s8_u0",
+   "type": "gate",
+   "x": 12,
+   "y": 6,
+   "height": 3,
+   "openWhen": [
+    "s8_b0"
+   ]
+  },
+  {
+   "id": "s8_a1",
+   "type": "pressurePlate",
+   "x": 13,
+   "y": 8,
+   "width": 1
+  },
+  {
+   "id": "s8_g1",
+   "type": "gate",
+   "x": 14,
+   "y": 10,
+   "height": 3,
+   "openWhen": [
+    "s8_a1"
+   ]
+  },
+  {
+   "id": "s8_b1",
+   "type": "pressurePlate",
+   "x": 15,
+   "y": 12,
+   "width": 1
+  },
+  {
+   "id": "s8_u1",
+   "type": "gate",
+   "x": 17,
+   "y": 6,
+   "height": 3,
+   "openWhen": [
+    "s8_b1"
+   ]
+  },
+  {
+   "id": "s8_a2",
+   "type": "pressurePlate",
+   "x": 18,
+   "y": 8,
+   "width": 1
+  },
+  {
+   "id": "s8_g2",
+   "type": "gate",
+   "x": 19,
+   "y": 10,
+   "height": 3,
+   "openWhen": [
+    "s8_a2"
+   ]
+  }
+ ],
+ "hints": [
+  "Frost stands on the plate below to let Flare walk up to the ice wall. Flare melts it through the floor, and Frost moves on to the next plate.",
+  "Frost opens the gates from above. The plates are out of order, so match the stripe colours and stay on each plate until Flare is through. One gate needs a lever too. Touch it once, then jump over it.",
+  "Frost holds the plate at the far end while Flare jumps into the updraft. Then Flare runs back above to start the other updraft.",
+  "Frost keeps the pool frozen from above while Flare pushes the block over it, onto the plate. Then they open the last gates for each other.",
+  "Frost runs between the plates below, one for each of Flare's gates. Match the stripe colours: the order is mixed up. One gate needs a lever too. Touch it once, then jump over it.",
+  "Frost steps on the lift first, then Flare stands on the plate that moves it. Across the lava, Frost pulls the lever once and goes back to the plate so Flare can pass.",
+  "Flare runs between the plates below, one for each of Frost's gates. Match the stripe colours: the order is mixed up. One gate needs a lever too. Touch it once, then jump over it.",
+  "Frost and Flare open the way for each other, one gate at a time. Stay on your plate until the other is through."
+ ],
+ "checkpoints": [
+  {
+   "row": 70,
+   "flare": {
+    "x": 21,
+    "y": 70
+   },
+   "frost": {
+    "x": 22,
+    "y": 70
+   }
+  },
+  {
+   "row": 62,
+   "flare": {
+    "x": 4,
+    "y": 62
+   },
+   "frost": {
+    "x": 3,
+    "y": 62
+   }
+  },
+  {
+   "row": 54,
+   "flare": {
+    "x": 21,
+    "y": 54
+   },
+   "frost": {
+    "x": 22,
+    "y": 54
+   }
+  },
+  {
+   "row": 45,
+   "flare": {
+    "x": 4,
+    "y": 45
+   },
+   "frost": {
+    "x": 3,
+    "y": 45
+   }
+  },
+  {
+   "row": 37,
+   "flare": {
+    "x": 21,
+    "y": 37
+   },
+   "frost": {
+    "x": 22,
+    "y": 37
+   }
+  },
+  {
+   "row": 28,
+   "flare": {
+    "x": 4,
+    "y": 28
+   },
+   "frost": {
+    "x": 3,
+    "y": 28
+   }
+  },
+  {
+   "row": 20,
+   "flare": {
+    "x": 21,
+    "y": 20
+   },
+   "frost": {
+    "x": 22,
+    "y": 20
+   }
+  },
+  {
+   "row": 12,
+   "flare": {
+    "x": 4,
+    "y": 12
+   },
+   "frost": {
+    "x": 3,
+    "y": 12
+   }
+  }
+ ],
+ "companion": {
+  "version": 1,
+  "flare": [
+   {
+    "id": "flDoor",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "s8_fl5"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s8_a2",
+    "at": {
+     "x": 18,
+     "y": 8
+    },
+    "until": {
+     "playerIn": {
+      "x0": 20,
+      "x1": 24,
+      "y0": 6,
+      "y1": 12
+     }
+    },
+    "say": "flare.plateMine",
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 18,
+     "y": 8
+    },
+    "id": "s8_fl5",
+    "strict": true,
+    "when": {
+     "after": [
+      "s8_fl4"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 16,
+     "y": 8
+    },
+    "face": "right",
+    "until": {
+     "objectOn": "s8_u1"
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 16,
+     "y": 8
+    },
+    "id": "s8_fl4",
+    "strict": true,
+    "when": {
+     "after": [
+      "s8_fl3"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s8_a1",
+    "at": {
+     "x": 13,
+     "y": 8
+    },
+    "until": {
+     "playerIn": {
+      "x0": 15,
+      "x1": 24,
+      "y0": 6,
+      "y1": 12
+     }
+    },
+    "say": "flare.plateMine",
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 13,
+     "y": 8
+    },
+    "id": "s8_fl3",
+    "strict": true,
+    "when": {
+     "after": [
+      "s8_fl2"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 11,
+     "y": 8
+    },
+    "face": "right",
+    "until": {
+     "objectOn": "s8_u0"
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 11,
+     "y": 8
+    },
+    "id": "s8_fl2",
+    "strict": true,
+    "when": {
+     "after": [
+      "s8_fl1"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s8_a0",
+    "at": {
+     "x": 11,
+     "y": 8
+    },
+    "until": {
+     "playerIn": {
+      "x0": 10,
+      "x1": 24,
+      "y0": 6,
+      "y1": 12
+     }
+    },
+    "say": "flare.plateMine",
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 11,
+     "y": 8
+    },
+    "id": "s8_fl1",
+    "strict": true,
+    "when": {
+     "after": [
+      "s8_fl0"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 4,
+     "y": 12
+    },
+    "face": "right",
+    "until": {
+     "playerIn": {
+      "x0": 0,
+      "x1": 25,
+      "y0": 6,
+      "y1": 12
+     }
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 4,
+     "y": 12
+    },
+    "id": "s8_fl0",
+    "strict": true,
+    "when": {
+     "after": [
+      "s7_fl5"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s7_p3",
+    "at": {
+     "x": 14,
+     "y": 20
+    },
+    "until": {
+     "playerIn": {
+      "x0": 1,
+      "x1": 6,
+      "y0": 14,
+      "y1": 16
+     }
+    },
+    "say": "flare.plateMine",
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 14,
+     "y": 20
+    },
+    "id": "s7_fl5",
+    "strict": true,
+    "when": {
+     "after": [
+      "s7_fl4"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s7_p2",
+    "at": {
+     "x": 5,
+     "y": 20
+    },
+    "until": {
+     "playerIn": {
+      "x0": 1,
+      "x1": 9,
+      "y0": 14,
+      "y1": 16
+     }
+    },
+    "say": "flare.plateMine",
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 5,
+     "y": 20
+    },
+    "id": "s7_fl4",
+    "strict": true,
+    "when": {
+     "after": [
+      "s7_fl3"
+     ]
+    }
+   },
+   {
+    "do": "pullLever",
+    "target": "s7_l2",
+    "at": {
+     "x": 12,
+     "y": 20
+    },
+    "face": "left",
+    "until": {
+     "objectOn": "s7_l2"
+    },
+    "say": "flare.lever",
+    "hint": "flare.hint.lever",
+    "hintPoint": {
+     "x": 12,
+     "y": 20
+    },
+    "id": "s7_fl3",
+    "strict": true,
+    "when": {
+     "after": [
+      "s7_fl2"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s7_p1",
+    "at": {
+     "x": 16,
+     "y": 20
+    },
+    "until": {
+     "playerIn": {
+      "x0": 1,
+      "x1": 12,
+      "y0": 14,
+      "y1": 16
+     }
+    },
+    "say": "flare.plateMine",
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 16,
+     "y": 20
+    },
+    "id": "s7_fl2",
+    "strict": true,
+    "when": {
+     "after": [
+      "s7_fl1"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s7_p0",
+    "at": {
+     "x": 6,
+     "y": 20
+    },
+    "until": {
+     "playerIn": {
+      "x0": 1,
+      "x1": 15,
+      "y0": 14,
+      "y1": 16
+     }
+    },
+    "say": "flare.plateMine",
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 6,
+     "y": 20
+    },
+    "id": "s7_fl1",
+    "strict": true,
+    "when": {
+     "after": [
+      "s7_fl0"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 21,
+     "y": 20
+    },
+    "face": "left",
+    "until": {
+     "playerIn": {
+      "x0": 0,
+      "x1": 25,
+      "y0": 14,
+      "y1": 20
+     }
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 21,
+     "y": 20
+    },
+    "id": "s7_fl0",
+    "strict": true,
+    "when": {
+     "after": [
+      "s6_fl4"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 18,
+     "y": 24
+    },
+    "face": "right",
+    "until": {
+     "objectOn": "s6_u2"
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 18,
+     "y": 24
+    },
+    "id": "s6_fl4",
+    "strict": true,
+    "when": {
+     "after": [
+      "s6_fl3"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 11,
+     "y": 24
+    },
+    "face": "right",
+    "until": {
+     "objectOn": "s6_u1"
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 11,
+     "y": 24
+    },
+    "id": "s6_fl3",
+    "strict": true,
+    "when": {
+     "after": [
+      "s6_fl2"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s6_go",
+    "at": {
+     "x": 9,
+     "y": 24
+    },
+    "until": {
+     "playerIn": {
+      "x0": 18,
+      "x1": 24,
+      "y0": 22,
+      "y1": 28
+     }
+    },
+    "say": "flare.plateMine",
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 9,
+     "y": 24
+    },
+    "id": "s6_fl2",
+    "strict": true,
+    "when": {
+     "after": [
+      "s6_fl1"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 8,
+     "y": 24
+    },
+    "face": "right",
+    "until": {
+     "playerIn": {
+      "x0": 9,
+      "x1": 10,
+      "y0": 28,
+      "y1": 28
+     }
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 8,
+     "y": 24
+    },
+    "id": "s6_fl1",
+    "strict": true,
+    "when": {
+     "after": [
+      "s6_fl0"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 4,
+     "y": 28
+    },
+    "face": "right",
+    "until": {
+     "playerIn": {
+      "x0": 0,
+      "x1": 25,
+      "y0": 22,
+      "y1": 28
+     }
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 4,
+     "y": 28
+    },
+    "id": "s6_fl0",
+    "strict": true,
+    "when": {
+     "after": [
+      "s5_fl6"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 6,
+     "y": 33
+    },
+    "face": "left",
+    "until": {
+     "objectOn": "s5_g4"
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 6,
+     "y": 33
+    },
+    "id": "s5_fl6",
+    "strict": true,
+    "when": {
+     "after": [
+      "s5_fl5"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 9,
+     "y": 33
+    },
+    "face": "left",
+    "until": {
+     "objectOn": "s5_g3"
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 9,
+     "y": 33
+    },
+    "id": "s5_fl5",
+    "strict": true,
+    "when": {
+     "after": [
+      "s5_fl4"
+     ]
+    }
+   },
+   {
+    "do": "collectGem",
+    "gem": 1,
+    "until": {
+     "gemCollected": 1
+    },
+    "optional": true,
+    "id": "s5_fl4",
+    "strict": true,
+    "when": {
+     "after": [
+      "s5_fl3"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 12,
+     "y": 33
+    },
+    "face": "left",
+    "until": {
+     "objectOn": "s5_g2"
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 12,
+     "y": 33
+    },
+    "id": "s5_fl3",
+    "strict": true,
+    "when": {
+     "after": [
+      "s5_fl2"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 15,
+     "y": 33
+    },
+    "face": "left",
+    "until": {
+     "objectOn": "s5_g1"
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 15,
+     "y": 33
+    },
+    "id": "s5_fl2",
+    "strict": true,
+    "when": {
+     "after": [
+      "s5_fl1"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 17,
+     "y": 33
+    },
+    "face": "left",
+    "until": {
+     "objectOn": "s5_g0"
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 17,
+     "y": 33
+    },
+    "id": "s5_fl1",
+    "strict": true,
+    "when": {
+     "after": [
+      "s5_fl0"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 21,
+     "y": 37
+    },
+    "face": "left",
+    "until": {
+     "playerIn": {
+      "x0": 0,
+      "x1": 25,
+      "y0": 31,
+      "y1": 37
+     }
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 21,
+     "y": 37
+    },
+    "id": "s5_fl0",
+    "strict": true,
+    "when": {
+     "after": [
+      "s4_fl4"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s4_out",
+    "at": {
+     "x": 20,
+     "y": 45
+    },
+    "until": {
+     "playerIn": {
+      "x0": 21,
+      "x1": 24,
+      "y0": 39,
+      "y1": 41
+     }
+    },
+    "say": "flare.plateMine",
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 20,
+     "y": 45
+    },
+    "id": "s4_fl4",
+    "strict": true,
+    "when": {
+     "after": [
+      "s4_fl3"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 15,
+     "y": 45
+    },
+    "face": "right",
+    "until": {
+     "objectOn": "s4_g1"
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 15,
+     "y": 45
+    },
+    "id": "s4_fl3",
+    "strict": true,
+    "when": {
+     "after": [
+      "s4_fl2"
+     ]
+    }
+   },
+   {
+    "do": "pushBlock",
+    "at": {
+     "x": 7,
+     "y": 45
+    },
+    "face": "right",
+    "until": {
+     "objectOn": "s4_slab"
+    },
+    "say": "flare.pushBlock",
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 16,
+     "y": 45
+    },
+    "id": "s4_fl2",
+    "strict": true,
+    "when": {
+     "after": [
+      "s4_fl1"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 6,
+     "y": 45
+    },
+    "face": "right",
+    "until": {
+     "event": "waterFrozen"
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 6,
+     "y": 45
+    },
+    "id": "s4_fl1",
+    "strict": true,
+    "when": {
+     "after": [
+      "s4_fl0"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 4,
+     "y": 45
+    },
+    "face": "right",
+    "until": {
+     "playerIn": {
+      "x0": 0,
+      "x1": 25,
+      "y0": 39,
+      "y1": 45
+     }
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 4,
+     "y": 45
+    },
+    "id": "s4_fl0",
+    "strict": true,
+    "when": {
+     "after": [
+      "s3_fl2"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s3_p2",
+    "at": {
+     "x": 20,
+     "y": 50
+    },
+    "until": {
+     "playerIn": {
+      "x0": 1,
+      "x1": 24,
+      "y0": 48,
+      "y1": 50
+     }
+    },
+    "say": "flare.plateMine",
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 20,
+     "y": 50
+    },
+    "id": "s3_fl2",
+    "strict": true,
+    "when": {
+     "after": [
+      "s3_fl1"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 6,
+     "y": 54
+    },
+    "face": "left",
+    "until": {
+     "objectOn": "s3_p1"
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 6,
+     "y": 54
+    },
+    "id": "s3_fl1",
+    "strict": true,
+    "when": {
+     "after": [
+      "s3_fl0"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 21,
+     "y": 54
+    },
+    "face": "left",
+    "until": {
+     "playerIn": {
+      "x0": 0,
+      "x1": 25,
+      "y0": 48,
+      "y1": 54
+     }
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 21,
+     "y": 54
+    },
+    "id": "s3_fl0",
+    "strict": true,
+    "when": {
+     "after": [
+      "s2_fl7"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s2_out",
+    "at": {
+     "x": 20,
+     "y": 62
+    },
+    "until": {
+     "playerIn": {
+      "x0": 21,
+      "x1": 24,
+      "y0": 56,
+      "y1": 58
+     }
+    },
+    "say": "flare.plateMine",
+    "hint": "flare.hint.plate",
+    "hintPoint": {
+     "x": 20,
+     "y": 62
+    },
+    "id": "s2_fl7",
+    "strict": true,
+    "when": {
+     "after": [
+      "s2_fl6"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 17,
+     "y": 62
+    },
+    "face": "right",
+    "until": {
+     "objectOn": "s2_g4"
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 17,
+     "y": 62
+    },
+    "id": "s2_fl6",
+    "strict": true,
+    "when": {
+     "after": [
+      "s2_fl5"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 15,
+     "y": 62
+    },
+    "face": "right",
+    "until": {
+     "objectOn": "s2_g3"
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 15,
+     "y": 62
+    },
+    "id": "s2_fl5",
+    "strict": true,
+    "when": {
+     "after": [
+      "s2_fl4"
+     ]
+    }
+   },
+   {
+    "do": "collectGem",
+    "gem": 0,
+    "until": {
+     "gemCollected": 0
+    },
+    "optional": true,
+    "id": "s2_fl4",
+    "strict": true,
+    "when": {
+     "after": [
+      "s2_fl3"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 12,
+     "y": 62
+    },
+    "face": "right",
+    "until": {
+     "objectOn": "s2_g2"
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 12,
+     "y": 62
+    },
+    "id": "s2_fl3",
+    "strict": true,
+    "when": {
+     "after": [
+      "s2_fl2"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 10,
+     "y": 62
+    },
+    "face": "right",
+    "until": {
+     "objectOn": "s2_g1"
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 10,
+     "y": 62
+    },
+    "id": "s2_fl2",
+    "strict": true,
+    "when": {
+     "after": [
+      "s2_fl1"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 8,
+     "y": 62
+    },
+    "face": "right",
+    "until": {
+     "objectOn": "s2_g0"
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 8,
+     "y": 62
+    },
+    "id": "s2_fl1",
+    "strict": true,
+    "when": {
+     "after": [
+      "s2_fl0"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 4,
+     "y": 62
+    },
+    "face": "right",
+    "until": {
+     "playerIn": {
+      "x0": 0,
+      "x1": 25,
+      "y0": 56,
+      "y1": 62
+     }
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 4,
+     "y": 62
+    },
+    "id": "s2_fl0",
+    "strict": true,
+    "when": {
+     "after": [
+      "s1_fl5"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 6,
+     "y": 66
+    },
+    "face": "left",
+    "until": {
+     "objectOn": "s1_gout"
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 6,
+     "y": 66
+    },
+    "id": "s1_fl5",
+    "strict": true,
+    "when": {
+     "after": [
+      "s1_fl4"
+     ]
+    }
+   },
+   {
+    "do": "usePower",
+    "at": {
+     "x": 8,
+     "y": 66
+    },
+    "face": "left",
+    "until": {
+     "event": "iceMelted"
+    },
+    "say": "flare.offerMelt",
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 8,
+     "y": 66
+    },
+    "id": "s1_fl4",
+    "strict": true,
+    "when": {
+     "after": [
+      "s1_fl3"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 11,
+     "y": 66
+    },
+    "face": "left",
+    "until": {
+     "objectOn": "s1_u1"
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 11,
+     "y": 66
+    },
+    "id": "s1_fl3",
+    "strict": true,
+    "when": {
+     "after": [
+      "s1_fl2"
+     ]
+    }
+   },
+   {
+    "do": "usePower",
+    "at": {
+     "x": 14,
+     "y": 66
+    },
+    "face": "left",
+    "until": {
+     "event": "iceMelted"
+    },
+    "say": "flare.offerMelt",
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 14,
+     "y": 66
+    },
+    "id": "s1_fl2",
+    "strict": true,
+    "when": {
+     "after": [
+      "s1_fl1"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 17,
+     "y": 66
+    },
+    "face": "left",
+    "until": {
+     "objectOn": "s1_u0"
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 17,
+     "y": 66
+    },
+    "id": "s1_fl1",
+    "strict": true,
+    "when": {
+     "after": [
+      "s1_fl0"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 21,
+     "y": 70
+    },
+    "face": "left",
+    "until": {
+     "playerIn": {
+      "x0": 0,
+      "x1": 25,
+      "y0": 64,
+      "y1": 70
+     }
+    },
+    "hint": "flare.hint.generic",
+    "hintPoint": {
+     "x": 21,
+     "y": 70
+    },
+    "id": "s1_fl0",
+    "strict": true
+   }
+  ],
+  "frost": [
+   {
+    "id": "frDoor",
+    "do": "goToDoor",
+    "when": {
+     "after": [
+      "s8_fr7"
+     ]
+    },
+    "until": {
+     "atDoor": true
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 21,
+     "y": 12
+    },
+    "face": "right",
+    "until": {
+     "seconds": 0
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 21,
+     "y": 12
+    },
+    "id": "s8_fr7",
+    "strict": true,
+    "when": {
+     "after": [
+      "s8_fr6"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 18,
+     "y": 12
+    },
+    "face": "right",
+    "until": {
+     "objectOn": "s8_g2"
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 18,
+     "y": 12
+    },
+    "id": "s8_fr6",
+    "strict": true,
+    "when": {
+     "after": [
+      "s8_fr5"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s8_b1",
+    "at": {
+     "x": 15,
+     "y": 12
+    },
+    "until": {
+     "playerIn": {
+      "x0": 18,
+      "x1": 24,
+      "y0": 6,
+      "y1": 8
+     }
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 15,
+     "y": 12
+    },
+    "id": "s8_fr5",
+    "strict": true,
+    "when": {
+     "after": [
+      "s8_fr4"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 13,
+     "y": 12
+    },
+    "face": "right",
+    "until": {
+     "objectOn": "s8_g1"
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 13,
+     "y": 12
+    },
+    "id": "s8_fr4",
+    "strict": true,
+    "when": {
+     "after": [
+      "s8_fr3"
+     ]
+    }
+   },
+   {
+    "do": "collectGem",
+    "gem": 3,
+    "until": {
+     "gemCollected": 3
+    },
+    "optional": true,
+    "id": "s8_fr3",
+    "strict": true,
+    "when": {
+     "after": [
+      "s8_fr2"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s8_b0",
+    "at": {
+     "x": 10,
+     "y": 12
+    },
+    "until": {
+     "playerIn": {
+      "x0": 13,
+      "x1": 24,
+      "y0": 6,
+      "y1": 8
+     }
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 10,
+     "y": 12
+    },
+    "id": "s8_fr2",
+    "strict": true,
+    "when": {
+     "after": [
+      "s8_fr1"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 8,
+     "y": 12
+    },
+    "face": "right",
+    "until": {
+     "objectOn": "s8_g0"
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 8,
+     "y": 12
+    },
+    "id": "s8_fr1",
+    "strict": true,
+    "when": {
+     "after": [
+      "s8_fr0"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 3,
+     "y": 12
+    },
+    "face": "right",
+    "until": {
+     "playerIn": {
+      "x0": 0,
+      "x1": 25,
+      "y0": 6,
+      "y1": 12
+     }
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 3,
+     "y": 12
+    },
+    "id": "s8_fr0",
+    "strict": true,
+    "when": {
+     "after": [
+      "s7_fr4"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 8,
+     "y": 16
+    },
+    "face": "left",
+    "until": {
+     "objectOn": "s7_g3"
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 8,
+     "y": 16
+    },
+    "id": "s7_fr4",
+    "strict": true,
+    "when": {
+     "after": [
+      "s7_fr3"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 11,
+     "y": 16
+    },
+    "face": "left",
+    "until": {
+     "objectOn": "s7_g2"
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 11,
+     "y": 16
+    },
+    "id": "s7_fr3",
+    "strict": true,
+    "when": {
+     "after": [
+      "s7_fr2"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 14,
+     "y": 16
+    },
+    "face": "left",
+    "until": {
+     "objectOn": "s7_g1"
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 14,
+     "y": 16
+    },
+    "id": "s7_fr2",
+    "strict": true,
+    "when": {
+     "after": [
+      "s7_fr1"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 17,
+     "y": 16
+    },
+    "face": "left",
+    "until": {
+     "objectOn": "s7_g0"
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 17,
+     "y": 16
+    },
+    "id": "s7_fr1",
+    "strict": true,
+    "when": {
+     "after": [
+      "s7_fr0"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 22,
+     "y": 20
+    },
+    "face": "left",
+    "until": {
+     "playerIn": {
+      "x0": 0,
+      "x1": 25,
+      "y0": 14,
+      "y1": 20
+     }
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 22,
+     "y": 20
+    },
+    "id": "s7_fr0",
+    "strict": true,
+    "when": {
+     "after": [
+      "s6_fr3"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s6_out",
+    "at": {
+     "x": 18,
+     "y": 28
+    },
+    "until": {
+     "playerIn": {
+      "x0": 21,
+      "x1": 24,
+      "y0": 22,
+      "y1": 24
+     }
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 18,
+     "y": 28
+    },
+    "id": "s6_fr3",
+    "strict": true,
+    "when": {
+     "after": [
+      "s6_fr2"
+     ]
+    }
+   },
+   {
+    "do": "pullLever",
+    "target": "s6_open",
+    "at": {
+     "x": 19,
+     "y": 28
+    },
+    "face": "right",
+    "until": {
+     "objectOn": "s6_open"
+    },
+    "say": "frost.lever",
+    "hint": "frost.hint.lever",
+    "hintPoint": {
+     "x": 19,
+     "y": 28
+    },
+    "id": "s6_fr2",
+    "strict": true,
+    "when": {
+     "after": [
+      "s6_fr1"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 9,
+     "y": 28
+    },
+    "face": "right",
+    "until": {
+     "objectAt": {
+      "id": "s6_ferry",
+      "end": "to"
+     }
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 9,
+     "y": 28
+    },
+    "id": "s6_fr1",
+    "strict": true,
+    "when": {
+     "after": [
+      "s6_fr0"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 3,
+     "y": 28
+    },
+    "face": "right",
+    "until": {
+     "playerIn": {
+      "x0": 0,
+      "x1": 25,
+      "y0": 22,
+      "y1": 28
+     }
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 3,
+     "y": 28
+    },
+    "id": "s6_fr0",
+    "strict": true,
+    "when": {
+     "after": [
+      "s5_fr7"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s5_p4",
+    "at": {
+     "x": 6,
+     "y": 37
+    },
+    "until": {
+     "playerIn": {
+      "x0": 1,
+      "x1": 4,
+      "y0": 31,
+      "y1": 33
+     }
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 6,
+     "y": 37
+    },
+    "id": "s5_fr7",
+    "strict": true,
+    "when": {
+     "after": [
+      "s5_fr6"
+     ]
+    }
+   },
+   {
+    "do": "pullLever",
+    "target": "s5_l4",
+    "at": {
+     "x": 12,
+     "y": 37
+    },
+    "face": "left",
+    "until": {
+     "objectOn": "s5_l4"
+    },
+    "say": "frost.lever",
+    "hint": "frost.hint.lever",
+    "hintPoint": {
+     "x": 12,
+     "y": 37
+    },
+    "id": "s5_fr6",
+    "strict": true,
+    "when": {
+     "after": [
+      "s5_fr5"
+     ]
+    }
+   },
+   {
+    "do": "collectGem",
+    "gem": 2,
+    "until": {
+     "gemCollected": 2
+    },
+    "optional": true,
+    "id": "s5_fr5",
+    "strict": true,
+    "when": {
+     "after": [
+      "s5_fr4"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s5_p3",
+    "at": {
+     "x": 15,
+     "y": 37
+    },
+    "until": {
+     "playerIn": {
+      "x0": 1,
+      "x1": 7,
+      "y0": 31,
+      "y1": 33
+     }
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 15,
+     "y": 37
+    },
+    "id": "s5_fr4",
+    "strict": true,
+    "when": {
+     "after": [
+      "s5_fr3"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s5_p2",
+    "at": {
+     "x": 7,
+     "y": 37
+    },
+    "until": {
+     "playerIn": {
+      "x0": 1,
+      "x1": 10,
+      "y0": 31,
+      "y1": 33
+     }
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 7,
+     "y": 37
+    },
+    "id": "s5_fr3",
+    "strict": true,
+    "when": {
+     "after": [
+      "s5_fr2"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s5_p1",
+    "at": {
+     "x": 16,
+     "y": 37
+    },
+    "until": {
+     "playerIn": {
+      "x0": 1,
+      "x1": 13,
+      "y0": 31,
+      "y1": 33
+     }
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 16,
+     "y": 37
+    },
+    "id": "s5_fr2",
+    "strict": true,
+    "when": {
+     "after": [
+      "s5_fr1"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s5_p0",
+    "at": {
+     "x": 5,
+     "y": 37
+    },
+    "until": {
+     "playerIn": {
+      "x0": 1,
+      "x1": 15,
+      "y0": 31,
+      "y1": 33
+     }
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 5,
+     "y": 37
+    },
+    "id": "s5_fr1",
+    "strict": true,
+    "when": {
+     "after": [
+      "s5_fr0"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 22,
+     "y": 37
+    },
+    "face": "left",
+    "until": {
+     "playerIn": {
+      "x0": 0,
+      "x1": 25,
+      "y0": 31,
+      "y1": 37
+     }
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 22,
+     "y": 37
+    },
+    "id": "s5_fr0",
+    "strict": true,
+    "when": {
+     "after": [
+      "s4_fr4"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 19,
+     "y": 41
+    },
+    "face": "right",
+    "until": {
+     "objectOn": "s4_u2"
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 19,
+     "y": 41
+    },
+    "id": "s4_fr4",
+    "strict": true,
+    "when": {
+     "after": [
+      "s4_fr3"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s4_a",
+    "at": {
+     "x": 18,
+     "y": 41
+    },
+    "until": {
+     "playerIn": {
+      "x0": 18,
+      "x1": 24,
+      "y0": 39,
+      "y1": 45
+     }
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 18,
+     "y": 41
+    },
+    "id": "s4_fr3",
+    "strict": true,
+    "when": {
+     "after": [
+      "s4_fr2"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 13,
+     "y": 41
+    },
+    "face": "right",
+    "until": {
+     "objectOn": "s4_u1"
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 13,
+     "y": 41
+    },
+    "id": "s4_fr2",
+    "strict": true,
+    "when": {
+     "after": [
+      "s4_fr1"
+     ]
+    }
+   },
+   {
+    "do": "usePower",
+    "at": {
+     "x": 11,
+     "y": 41
+    },
+    "face": "right",
+    "until": {
+     "objectOn": "s4_slab"
+    },
+    "say": "frost.offerFreeze",
+    "hint": "frost.hint.freeze",
+    "hintPoint": {
+     "x": 11,
+     "y": 41
+    },
+    "id": "s4_fr1",
+    "strict": true,
+    "when": {
+     "after": [
+      "s4_fr0"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 3,
+     "y": 45
+    },
+    "face": "right",
+    "until": {
+     "playerIn": {
+      "x0": 0,
+      "x1": 25,
+      "y0": 39,
+      "y1": 45
+     }
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 3,
+     "y": 45
+    },
+    "id": "s4_fr0",
+    "strict": true,
+    "when": {
+     "after": [
+      "s3_fr2"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 13,
+     "y": 54
+    },
+    "face": "left",
+    "until": {
+     "objectOn": "s3_p2"
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 13,
+     "y": 54
+    },
+    "id": "s3_fr2",
+    "strict": true,
+    "when": {
+     "after": [
+      "s3_fr1"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s3_p1",
+    "at": {
+     "x": 18,
+     "y": 54
+    },
+    "until": {
+     "playerIn": {
+      "x0": 1,
+      "x1": 24,
+      "y0": 48,
+      "y1": 50
+     }
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 18,
+     "y": 54
+    },
+    "id": "s3_fr1",
+    "strict": true,
+    "when": {
+     "after": [
+      "s3_fr0"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 22,
+     "y": 54
+    },
+    "face": "left",
+    "until": {
+     "playerIn": {
+      "x0": 0,
+      "x1": 25,
+      "y0": 48,
+      "y1": 54
+     }
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 22,
+     "y": 54
+    },
+    "id": "s3_fr0",
+    "strict": true,
+    "when": {
+     "after": [
+      "s2_fr7"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 19,
+     "y": 58
+    },
+    "face": "right",
+    "until": {
+     "objectOn": "s2_gout"
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 19,
+     "y": 58
+    },
+    "id": "s2_fr7",
+    "strict": true,
+    "when": {
+     "after": [
+      "s2_fr6"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s2_p4",
+    "at": {
+     "x": 14,
+     "y": 58
+    },
+    "until": {
+     "playerIn": {
+      "x0": 19,
+      "x1": 24,
+      "y0": 56,
+      "y1": 62
+     }
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 14,
+     "y": 58
+    },
+    "id": "s2_fr6",
+    "strict": true,
+    "when": {
+     "after": [
+      "s2_fr5"
+     ]
+    }
+   },
+   {
+    "do": "pullLever",
+    "target": "s2_l4",
+    "at": {
+     "x": 11,
+     "y": 58
+    },
+    "face": "right",
+    "until": {
+     "objectOn": "s2_l4"
+    },
+    "say": "frost.lever",
+    "hint": "frost.hint.lever",
+    "hintPoint": {
+     "x": 11,
+     "y": 58
+    },
+    "id": "s2_fr5",
+    "strict": true,
+    "when": {
+     "after": [
+      "s2_fr4"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s2_p3",
+    "at": {
+     "x": 9,
+     "y": 58
+    },
+    "until": {
+     "playerIn": {
+      "x0": 17,
+      "x1": 24,
+      "y0": 56,
+      "y1": 62
+     }
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 9,
+     "y": 58
+    },
+    "id": "s2_fr4",
+    "strict": true,
+    "when": {
+     "after": [
+      "s2_fr3"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s2_p2",
+    "at": {
+     "x": 16,
+     "y": 58
+    },
+    "until": {
+     "playerIn": {
+      "x0": 14,
+      "x1": 24,
+      "y0": 56,
+      "y1": 62
+     }
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 16,
+     "y": 58
+    },
+    "id": "s2_fr3",
+    "strict": true,
+    "when": {
+     "after": [
+      "s2_fr2"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s2_p1",
+    "at": {
+     "x": 8,
+     "y": 58
+    },
+    "until": {
+     "playerIn": {
+      "x0": 12,
+      "x1": 24,
+      "y0": 56,
+      "y1": 62
+     }
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 8,
+     "y": 58
+    },
+    "id": "s2_fr2",
+    "strict": true,
+    "when": {
+     "after": [
+      "s2_fr1"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s2_p0",
+    "at": {
+     "x": 18,
+     "y": 58
+    },
+    "until": {
+     "playerIn": {
+      "x0": 10,
+      "x1": 24,
+      "y0": 56,
+      "y1": 62
+     }
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 18,
+     "y": 58
+    },
+    "id": "s2_fr1",
+    "strict": true,
+    "when": {
+     "after": [
+      "s2_fr0"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 3,
+     "y": 62
+    },
+    "face": "right",
+    "until": {
+     "playerIn": {
+      "x0": 0,
+      "x1": 25,
+      "y0": 56,
+      "y1": 62
+     }
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 3,
+     "y": 62
+    },
+    "id": "s2_fr0",
+    "strict": true,
+    "when": {
+     "after": [
+      "s1_fr3"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s1_out",
+    "at": {
+     "x": 5,
+     "y": 70
+    },
+    "until": {
+     "playerIn": {
+      "x0": 1,
+      "x1": 4,
+      "y0": 64,
+      "y1": 66
+     }
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 5,
+     "y": 70
+    },
+    "id": "s1_fr3",
+    "strict": true,
+    "when": {
+     "after": [
+      "s1_fr2"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s1_p1",
+    "at": {
+     "x": 12,
+     "y": 70
+    },
+    "until": {
+     "playerIn": {
+      "x0": 1,
+      "x1": 9,
+      "y0": 64,
+      "y1": 66
+     }
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 12,
+     "y": 70
+    },
+    "id": "s1_fr2",
+    "strict": true,
+    "when": {
+     "after": [
+      "s1_fr1"
+     ]
+    }
+   },
+   {
+    "do": "holdPlate",
+    "target": "s1_p0",
+    "at": {
+     "x": 16,
+     "y": 70
+    },
+    "until": {
+     "playerIn": {
+      "x0": 1,
+      "x1": 15,
+      "y0": 64,
+      "y1": 66
+     }
+    },
+    "say": "frost.waitLift",
+    "hint": "frost.hint.plate",
+    "hintPoint": {
+     "x": 16,
+     "y": 70
+    },
+    "id": "s1_fr1",
+    "strict": true,
+    "when": {
+     "after": [
+      "s1_fr0"
+     ]
+    }
+   },
+   {
+    "do": "waitAt",
+    "at": {
+     "x": 22,
+     "y": 70
+    },
+    "face": "left",
+    "until": {
+     "playerIn": {
+      "x0": 0,
+      "x1": 25,
+      "y0": 64,
+      "y1": 70
+     }
+    },
+    "hint": "frost.hint.generic",
+    "hintPoint": {
+     "x": 22,
+     "y": 70
+    },
+    "id": "s1_fr0",
+    "strict": true
+   }
+  ]
+ }
+}
