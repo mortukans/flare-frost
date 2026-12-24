@@ -119,7 +119,10 @@ final class CompanionTests: XCTestCase {
             guard l.companion != nil else { failures.append("\(l.id): no companion scripts"); continue }
             // One seed here (Debug builds are slow); tools/sim/run.mjs checks several on a PC and in CI.
             for seed in UInt64(1)...1 {
+                let started = Date()
                 let r = duoRun(l, seed: seed)
+                // Real time per level: the buddy must stay far faster than the game itself.
+                print(String(format: "Golden %@: %.1f s of play took %.1f s", l.id, r.time, Date().timeIntervalSince(started)))
                 if let problem = r.problem { failures.append("\(l.id) seed \(seed): \(problem)") }
                 if seed == 1 { times.append(String(format: "%@ %.1fs", l.id, r.time)) }
             }

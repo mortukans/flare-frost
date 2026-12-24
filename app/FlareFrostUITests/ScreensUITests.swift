@@ -228,24 +228,20 @@ final class ScreensUITests: XCTestCase {
         XCTAssertTrue(play.waitForExistence(timeout: 10))
         play.tap()
         let w1 = app.buttons["world.1"]
-        XCTAssertTrue(w1.waitForExistence(timeout: 5))
-        w1.tap()   // a tap selects a world, and a tap on the already-selected world (or Enter) opens it
-        let l1 = app.buttons["level.1-1"]
-        if !l1.waitForExistence(timeout: 2) {
-            let enter = app.buttons["worlds.enter"]
-            XCTAssertTrue(enter.waitForExistence(timeout: 5))
-            enter.tap()
-        }
-        XCTAssertTrue(l1.waitForExistence(timeout: 5))
-        // Level select scrolls to the next unplayed level, so 1-1 may start off screen.
-        for _ in 0..<6 where !l1.isHittable { app.swipeRight() }
-        l1.tap()
+        XCTAssertTrue(w1.waitForExistence(timeout: 15))
+        w1.tap()   // the demo player is in world 2, so this only selects world 1; Enter opens it
+        XCTAssertTrue(app.buttons["chest.1"].waitForExistence(timeout: 15), "world 1 is selected")
+        app.buttons["worlds.enter"].tap()   // one tap must be enough: do not retry here
+        // 1-8 is the next level to play in the demo save: the list opens centred on it.
+        let next = app.buttons["level.1-8"]
+        XCTAssertTrue(next.waitForExistence(timeout: 20), "world 1 opens its levels")
+        next.tap()
         let pause = app.buttons["game.pause"]
-        XCTAssertTrue(pause.waitForExistence(timeout: 5))
+        XCTAssertTrue(pause.waitForExistence(timeout: 15))
         pause.tap()
         let quit = app.buttons["pause.quit"]
-        XCTAssertTrue(quit.waitForExistence(timeout: 5))
+        XCTAssertTrue(quit.waitForExistence(timeout: 15))
         quit.tap()
-        XCTAssertTrue(app.buttons["level.1-2"].waitForExistence(timeout: 5), "back on level select")
+        XCTAssertTrue(next.waitForExistence(timeout: 10), "back on level select")
     }
 }

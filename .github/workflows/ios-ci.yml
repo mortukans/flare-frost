@@ -18,6 +18,10 @@ on:
         description: "Skip unit tests (already green) and only make screenshots + recordings"
         type: boolean
         default: false
+      journeys_only:
+        description: "Quick check: only the sign-in and home-to-level tests, plus Results on iPhone SE"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -29,6 +33,7 @@ concurrency:
 jobs:
   # Level checks need no Mac: one Linux job per world, all at once.
   levels:
+    if: ${{ !inputs.journeys_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -47,8 +52,76 @@ jobs:
       - name: Play every level with two bots (JS copy of the simulation)
         run: node tools/sim/run.mjs $(ls app/FlareFrost/Resources/Levels | grep "^${{ matrix.world }}-" | sed 's/.json//') --seeds 2
 
+  journeys:
+    if: ${{ inputs.journeys_only }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode and project
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -z "$X" ] && X=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$X"
+          brew install xcodegen
+          cd app && xcodegen generate
+
+      - name: Journeys on iPhone Pro
+        working-directory: app
+        run: |
+          NAME=$(xcrun simctl list devices available | grep -oE "iPhone 1[5-9] Pro" | sort -u | sort -V | tail -1)
+          echo "Using $NAME"
+          mkdir -p "$RUNNER_TEMP/out"
+          xcodebuild test \
+            -project FlareFrost.xcodeproj -scheme FlareFrost -configuration Debug \
+            -destination "platform=iOS Simulator,name=$NAME" \
+            -derivedDataPath "$RUNNER_TEMP/dd" -resultBundlePath "$RUNNER_TEMP/out/pro.xcresult" \
+            -only-testing:FlareFrostUITests/ScreensUITests/test40_JourneyHomeToLevelAndBack \
+            -only-testing:FlareFrostUITests/ScreensUITests/test41_SignedOutAlwaysGetsAnAnswer \
+            -test-iterations 6 -parallel-testing-enabled NO SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/pro.log" 2>&1 || true
+          grep -E "error:|Test Case .* (failed|passed)|[*][*] (TEST|BUILD)" "$RUNNER_TEMP/pro.log" | sort -u | head -60 || true
+          grep -qF "** TEST SUCCEEDED **" "$RUNNER_TEMP/pro.log"
+
+      - name: Sign-in and Results on iPhone SE
+        if: always()
+        working-directory: app
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ runner.temp }}/out/se-shots
+        run: |
+          mkdir -p "$RUNNER_TEMP/out/se-shots"
+          SE=$(xcrun simctl list devices available | grep -oE "iPhone SE \([0-9a-z]+ generation\)" | sort -u | tail -1)
+          if [ -z "$SE" ]; then
+            RT=$(xcrun simctl list runtimes available | grep -oE "com.apple.CoreSimulator.SimRuntime.iOS-[0-9-]+" | sort -V | tail -1)
+            SE="iPhone SE (3rd generation)"
+            xcrun simctl create "$SE" com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation "$RT"
+          fi
+          xcodebuild test \
+            -project FlareFrost.xcodeproj -scheme FlareFrost -configuration Debug \
+            -destination "platform=iOS Simulator,name=$SE" \
+            -derivedDataPath "$RUNNER_TEMP/dd" -resultBundlePath "$RUNNER_TEMP/out/se.xcresult" \
+            -only-testing:FlareFrostUITests/ScreensUITests/test11_Results \
+            -only-testing:FlareFrostUITests/ScreensUITests/test11b_ResultsOnline \
+            -only-testing:FlareFrostUITests/ScreensUITests/test41_SignedOutAlwaysGetsAnAnswer \
+            -parallel-testing-enabled NO SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/se.log" 2>&1 || true
+          grep -E "error:|Test Case .* (failed|passed)|R3-1 edges|[*][*] (TEST|BUILD)" "$RUNNER_TEMP/se.log" | sort -u | head -60 || true
+          grep -qF "** TEST SUCCEEDED **" "$RUNNER_TEMP/se.log"
+
+      - name: Keep results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journeys
+          path: |
+            ${{ runner.temp }}/out
+            ${{ runner.temp }}/pro.log
+            ${{ runner.temp }}/se.log
+          retention-days: 7
+          if-no-files-found: ignore
+
   # Unit tests and screen tests side by side (together they no longer fit in one job).
   test:
+    if: ${{ !inputs.journeys_only }}
     runs-on: macos-26
     timeout-minutes: 170
     strategy:
@@ -96,8 +169,8 @@ jobs:
             -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
             -derivedDataPath "$RUNNER_TEMP/dd" \
             -only-testing:FlareFrostTests -parallel-testing-enabled NO \
-            CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || true
-          grep -E "error:|Test Case .* failed|XCTAssert|Executed [0-9]+ tests|R2-1 |[*][*] (TEST|BUILD)" "$RUNNER_TEMP/xcodebuild.log" | sort -u | head -200 || true
+            SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || true
+          grep -E "error:|Test Case .* failed|XCTAssert|Executed [0-9]+ tests|Golden |R2-1 |[*][*] (TEST|BUILD)" "$RUNNER_TEMP/xcodebuild.log" | sort -u | head -200 || true
           grep -qF "** TEST SUCCEEDED **" "$RUNNER_TEMP/xcodebuild.log"
 
       - name: Clean status bar for store screenshots
@@ -123,7 +196,7 @@ jobs:
             -skip-testing:FlareFrostUITests/ScreensUITests/test50_PlayLevelForRecording \
             -skip-testing:FlareFrostUITests/ScreensUITests/test51_AutoplayShowcase \
             -skip-testing:FlareFrostUITests/ScreensUITests/test30_AllLevels \
-            CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-ui.log" 2>&1 || true
+            SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-ui.log" 2>&1 || true
           grep -E "error:|Test Case .* (failed|passed)|Executed [0-9]+ tests|R3-1 edges|[*][*] (TEST|BUILD)" "$RUNNER_TEMP/xcodebuild-ui.log" | sort -u | head -150 || true
           ls "$RUNNER_TEMP/screenshots" | head -80 || true
           grep -qF "** TEST SUCCEEDED **" "$RUNNER_TEMP/xcodebuild-ui.log"
@@ -153,7 +226,7 @@ jobs:
             -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
             -derivedDataPath "$RUNNER_TEMP/dd" \
             -only-testing:FlareFrostUITests/ScreensUITests/test50_PlayLevelForRecording \
-            CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-rec.log" 2>&1 || true
+            SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-rec.log" 2>&1 || true
           kill -INT $REC || true
           wait $REC || true
           ls -la "$RUNNER_TEMP/recording" || true
@@ -165,7 +238,7 @@ jobs:
             -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
             -derivedDataPath "$RUNNER_TEMP/dd" \
             -only-testing:FlareFrostUITests/ScreensUITests/test51_AutoplayShowcase \
-            CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-rec2.log" 2>&1 || true
+            SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-rec2.log" 2>&1 || true
           kill -INT $REC || true
           wait $REC || true
           grep -E "error:|Test Case .* (failed|passed)" "$RUNNER_TEMP/xcodebuild-rec2.log" | head || true
@@ -204,7 +277,7 @@ jobs:
             -skip-testing:FlareFrostUITests/ScreensUITests/test50_PlayLevelForRecording \
             -skip-testing:FlareFrostUITests/ScreensUITests/test51_AutoplayShowcase \
             -parallel-testing-enabled NO \
-            CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-se.log" 2>&1 || true
+            SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-se.log" 2>&1 || true
           grep -E "error:|Test Case .* failed|Executed [0-9]+ tests|R3-1 edges" "$RUNNER_TEMP/xcodebuild-se.log" | sort -u | head -60 || true
           ls "$RUNNER_TEMP/screenshots-se" | head -80 || true
 
@@ -248,7 +321,7 @@ jobs:
               -only-testing:FlareFrostUITests/ScreensUITests/test23_Daily \
               -only-testing:FlareFrostUITests/ScreensUITests/test31_LevelOne \
               -parallel-testing-enabled NO \
-              CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-$TAG.log" 2>&1 || true
+              SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild-$TAG.log" 2>&1 || true
             grep -E "error:|Test Case .* failed|Executed [0-9]+ tests|R3-1 edges" "$RUNNER_TEMP/xcodebuild-$TAG.log" | sort -u | head -40 || true
             ls "$OUT" || true
           done
