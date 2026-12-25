@@ -140,6 +140,12 @@ final class ScreensUITests: XCTestCase {
     func test14_JoinCode() { Shot.save(open("join"), "14_join_with_code") }
     func test15_QuickMatch() { Shot.save(open("quick", wait: 2.5), "15_quick_match_search") }
     func test16_Lobby() { Shot.save(open("lobby"), "16_room_lobby") }
+    func test16b_LobbyPartnerLeft() {
+        let app = open("lobbyLeft")
+        XCTAssertTrue(app.staticTexts["lobby.note"].label.hasPrefix("Liga left."))
+        XCTAssertFalse(app.buttons["lobby.start"].isEnabled)
+        Shot.save(app, "16b_room_lobby_partner_left")
+    }
     func test17_Disconnected() { Shot.save(open("disconnected", ["-level", "2-4"], wait: 3), "17_partner_disconnected") }
     func test18_Report() { Shot.save(open("report"), "18_report_player") }
     func test19_Paywall() { Shot.save(open("paywall"), "19_pro_paywall") }

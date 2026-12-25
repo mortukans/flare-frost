@@ -70,6 +70,8 @@ final class MatchService: NSObject, ObservableObject {
         super.init()
         // Screenshot state for the lobby: you host a room, your partner is ready.
         if LaunchConfig.screen == "lobby" { isHost = true; roomCode = "KX7Q2M"; status = .lobby; guestReady = true }
+        // … and one whose partner has just left.
+        if LaunchConfig.screen == "lobbyLeft" { isHost = true; roomCode = "KX7Q2M"; partnerLeft() }
     }
     var bothReady: Bool { hostReady && guestReady }
 
