@@ -14,6 +14,8 @@ import Foundation
 enum LaunchConfig {
     static let args = ProcessInfo.processInfo.arguments
     static var isUITest: Bool { args.contains("-uitest") }
+    /// The app is only the host of the unit tests: it leaves Game Center and the App Store to them.
+    static let isUnitTest = NSClassFromString("XCTestCase") != nil
     static var isDemo: Bool { args.contains("-demo") }
     static var forcePro: Bool { args.contains("-pro") }
     /// Recording only: both heroes are played by buddy brains on the level's scripts.

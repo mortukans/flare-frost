@@ -38,6 +38,8 @@ final class PayOutTests: XCTestCase {
 @MainActor
 final class PurchaseTests: XCTestCase {
     private var session: SKTestSession!
+    /// A purchase that waits for something no test can answer fails here instead of holding everything up.
+    override var executionTimeAllowance: TimeInterval { get { 60 } set {} }
 
     override func setUp() async throws {
         let url = try XCTUnwrap(Bundle(for: PurchaseTests.self).url(forResource: "Store", withExtension: "storekit"))
@@ -45,17 +47,9 @@ final class PurchaseTests: XCTestCase {
         session.resetToDefaultState()
         session.disableDialogs = true
         session.clearTransactions()
-        // A buy button needs the app in front, and the test store of a new simulator needs one purchase to wake up.
+        // A buy button needs the app in front.
         for _ in 0..<100 where UIApplication.shared.applicationState != .active { try await Task.sleep(nanoseconds: 100_000_000) }
-        if !Self.warm {
-            _ = try? await session.buyProduct(identifier: "lv.flarefrost.coins.small")
-            try await Task.sleep(nanoseconds: 2_000_000_000)
-            session.clearTransactions()
-            Self.warm = true
-        }
-        print("Golden store ready: app state \(UIApplication.shared.applicationState.rawValue)")
     }
-    private static var warm = false
 
     override func tearDown() async throws { session?.clearTransactions() }
 
@@ -86,12 +80,12 @@ final class PurchaseTests: XCTestCase {
 
     /// Ask to Buy, or the app closed in the middle: the purchase arrives by itself, here at two listeners at once.
     func testCoinPackThatArrivesByItselfPaysOnce() async throws {
-        let s = try await service(), before = SaveStore.shared.data.coins
+        let s = try await service(), other = try await service(), before = SaveStore.shared.data.coins
         _ = try await session.buyProduct(identifier: "lv.flarefrost.coins.medium")
         await wait("the coins arrive") { SaveStore.shared.data.coins != before }
         try await Task.sleep(nanoseconds: 1_000_000_000)
         XCTAssertEqual(SaveStore.shared.data.coins, before + 1200)
-        withExtendedLifetime(s) {}
+        withExtendedLifetime((s, other)) {}
     }
 
     func testProRunsOut() async throws {

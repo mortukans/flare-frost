@@ -52,6 +52,7 @@ struct RootView: View {
             Text("In the Settings app, search for “Game Center” and sign in there. Then come back to Flare & Frost.")
         }
         .onAppear {
+            if LaunchConfig.isUnitTest { return }
             app.match.authenticate()
             let store = app.store
             Ads.shared.isPro = { store.isPro }
@@ -63,7 +64,7 @@ struct RootView: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await app.store.appBecameActive() } }
+            if phase == .active, !LaunchConfig.isUnitTest { Task { await app.store.appBecameActive() } }
         }
     }
 
