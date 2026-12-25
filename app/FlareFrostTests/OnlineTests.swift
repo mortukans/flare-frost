@@ -14,6 +14,11 @@ final class LoopbackTransport: MatchTransport {
     private(set) var disconnected = false
     private var inbox: [(due: Int, data: Data)] = []
     private var now = 0
+    /// Bad network: unreliable messages get lost, doubled and overtake each other; reliable ones keep their order (Game
+    /// Center promises that) but some take up to 0.4 s longer, so unreliable ones overtake them.
+    var rng: CompanionRNG?
+    private var lastReliableDue = 0
+    private func roll(_ n: Int) -> Int { Int(rng!.next() % UInt64(n)) }
 
     static func pair(delay: Int = 0) -> (LoopbackTransport, LoopbackTransport) {
         let a = LoopbackTransport(), b = LoopbackTransport()
@@ -25,16 +30,22 @@ final class LoopbackTransport: MatchTransport {
     func send(_ message: NetMessage) throws {
         sent.append(message)
         guard let other, !disconnected else { return }
-        other.inbox.append((due: other.now + delay, data: try JSONEncoder().encode(message)))
+        let data = try JSONEncoder().encode(message)
+        guard rng != nil else { other.inbox.append((due: other.now + delay, data: data)); return }
+        if message.delivery == .reliable {
+            lastReliableDue = max(lastReliableDue, other.now + delay + roll(3) + (roll(6) == 0 ? roll(24) : 0))
+            other.inbox.append((due: lastReliableDue, data: data))
+        } else {
+            for _ in 0..<(roll(5) == 0 ? 0 : roll(8) == 0 ? 2 : 1) { other.inbox.append((due: other.now + delay + roll(9), data: data)) }
+        }
     }
 
     /// One tick passes; everything due is handed over in order.
     func tick() {
         now += 1
-        while let first = inbox.first, first.due <= now {
-            inbox.removeFirst()
-            if let m = try? JSONDecoder().decode(NetMessage.self, from: first.data) { onMessage?(m) }
-        }
+        let due = inbox.enumerated().filter { $0.element.due <= now }.sorted { ($0.element.due, $0.offset) < ($1.element.due, $1.offset) }
+        inbox.removeAll { $0.due <= now }
+        for d in due { if let m = try? JSONDecoder().decode(NetMessage.self, from: d.element.data) { onMessage?(m) } }
     }
 
     func disconnect() {

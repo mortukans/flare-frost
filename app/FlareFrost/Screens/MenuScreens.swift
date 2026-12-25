@@ -875,7 +875,7 @@ struct ResultsView: View {
 
     /// Leaving results: an interstitial may play first (every 3rd solo level, at most every 4 min; never online or Pro).
     private func leave(_ next: @escaping () -> Void) {
-        Ads.shared.showInterstitialIfDue(online: result.partnerName != nil || store.isPro, then: next)
+        app.leaveResults(result, then: next)
     }
 
     private func replay() {

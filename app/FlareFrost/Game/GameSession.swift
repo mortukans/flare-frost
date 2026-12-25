@@ -103,9 +103,17 @@ final class GameSession: ObservableObject {
     var onExit: (() -> Void)?
     /// Lobby messages that arrive while we are still on the results screen go to the match service.
     var onLobbyMessage: ((NetMessage) -> Void)?
-    /// Online guest: just restarted, and the host may still be sending the old run for a moment.
-    private var awaitingNewRun = false
+    /// The clock of the run before the last restart: a late snapshot from it is recognised by its time.
+    private var oldRunTime = 0.0
+    /// We restarted first, and what the partner sends is still about the old run (until they are back at their start).
+    private var awaitingPartner = false
+    private var restartTick: UInt32 = 0
+    private var partnerSpawn = CGPoint.zero
+    private var lastRemoteTick: UInt32 = 0
+    private var lastReliableSnapshot: WorldSnapshot?
     private var partnerPaused = false
+    /// The day this level belongs to: finished after midnight, it is still that day's challenge.
+    var dailyKey = DailyKey.today
 
     var isSolo: Bool { if case .online = mode { return false }; return true }
     var isOnline: Bool { !isSolo }
@@ -244,9 +252,8 @@ final class GameSession: ObservableObject {
                     }
                 }
                 if s.haptics { HapticsPlayer.death() }
-                if isOnline {
-                    if h == localHero { send(.death(hero: h, tick: tick)) }
-                }
+                // A hero who also dies while the level is already restarting is no news: it would restart the partner's new run.
+                if isOnline, h == localHero, phase == .playing || phase == .paused { send(.death(hero: h, tick: tick)) }
                 die()
             case .power(let h, let hit):
                 scene.powerEffect(h, hit: hit)
@@ -335,7 +342,9 @@ final class GameSession: ObservableObject {
         if store.settings.haptics { HapticsPlayer.medium() }
     }
 
-    func restart(sendToPartner: Bool = true) {
+    /// `partnerFirst`: the partner's death or restart caused this one, so they are in the new run before us.
+    func restart(sendToPartner: Bool = true, partnerFirst: Bool = false) {
+        oldRunTime = world.time < 3 ? max(oldRunTime, world.time) : world.time
         let w = GameWorld(level: level)
         if let c = checkpoint, let spots = level.checkpoints, isSolo {
             w.apply(c.world)
@@ -356,8 +365,10 @@ final class GameSession: ObservableObject {
         if let c = checkpoint { brain?.resume(done: c.done) }
         if mode == .tutorial { coachDone = []; coach = .move; coachStart = w.heroes[activeHero]?.pos ?? .zero }
         lastSnapshotTime = -1
-        awaitingNewRun = isOnline && !isHost
         remoteTarget = nil
+        awaitingPartner = isOnline && !partnerFirst
+        restartTick = tick
+        partnerSpawn = w.heroes[localHero.other]?.pos ?? .zero
         if isOnline && sendToPartner { send(.restart) }
         publish(force: true)
     }
@@ -399,7 +410,7 @@ final class GameSession: ObservableObject {
 
     // MARK: Death and finish
 
-    private func die() {
+    private func die(partnerFirst: Bool = false) {
         // Online the level runs on behind the pause menu, so a death there counts too (or the two phones drift apart).
         let behindPause = isOnline && phase == .paused
         guard phase == .playing || behindPause else { return }
@@ -408,7 +419,7 @@ final class GameSession: ObservableObject {
         triesHere += 1
         DispatchQueue.main.asyncAfter(deadline: .now() + Physics.deathRestartDelay) { [weak self] in
             guard let self, self.phase == .dying else { return }
-            self.restart(sendToPartner: false)
+            self.restart(sendToPartner: false, partnerFirst: partnerFirst)
             if behindPause { self.phase = .paused }
             // Tall levels count tries per checkpoint and offer help once each time.
             let stuck = self.level.isTall ? self.triesHere == AdRules.skipOfferAfterFailedTries : self.failedTries >= AdRules.skipOfferAfterFailedTries
@@ -424,7 +435,7 @@ final class GameSession: ObservableObject {
         let allGems = g.flare == g.flareTotal && g.frost == g.frostTotal
         let saved = store.finish(level: level, time: time, allGems: allGems, assist: world.assist)
         if mode == .daily {
-            let key = DailyKey.today
+            let key = dailyKey
             store.update { d in
                 if d.dailyBest[key].map({ time < $0 }) ?? true { d.dailyBest[key] = time }
             }
@@ -452,6 +463,9 @@ final class GameSession: ObservableObject {
     func debugFinish() {
         finish(time: Double(level.parSeconds) * 0.8)
     }
+
+    /// Unit tests: the level ends now, with the clock as it is.
+    func debugFinishNow() { finish(time: world.time) }
 
     // MARK: Game controller
 
@@ -488,6 +502,8 @@ final class GameSession: ObservableObject {
     }
 
     private func sendNet(_ dt: Double) {
+        // This run is over. Sent on, its last moments would arrive in the partner's new run (1.0.0 then shuts out the new one).
+        guard phase != .dying else { return }
         sendAccumulator += dt
         snapshotAccumulator += dt
         if sendAccumulator >= 1 / NetRates.heroStatePerSecond, let b = world.heroes[localHero] {
@@ -512,23 +528,33 @@ final class GameSession: ObservableObject {
         lastRemoteAt = Date()
         switch m {
         case .heroState(let s):
-            if s.hero == localHero.other { remoteTarget = s }
+            if s.hero == localHero.other && isCurrent(s) { lastRemoteTick = s.tick; remoteTarget = s }
         case .worldSnapshot(let s), .worldSnapshotReliable(let s):
+            if case .worldSnapshotReliable = m { lastReliableSnapshot = s }
             if !isHost && isCurrent(s) { lastSnapshotTime = s.time; world.apply(s) }
-        case .powerUsed(let h, _, _, _):
-            if isHost && h == localHero.other { _ = world.usePower(h); scene.powerEffect(h, hit: true) }
+        case .powerUsed(let h, let x, let y, _):
+            if partnerInOldRun { break }
+            if isHost && h == localHero.other {
+                // From where the partner stood: here they are drawn a little behind, and could miss the wall they melted.
+                world.heroes[h]?.pos = CGPoint(x: CGFloat(x), y: CGFloat(y))
+                _ = world.usePower(h); scene.powerEffect(h, hit: true)
+            }
             else if !isHost { scene.powerEffect(h, hit: true) }
         case .death(let h, _):
+            if partnerInOldRun { break }   // they died in the run we have already restarted
             scene.deathEffect(h)
-            die()
+            die(partnerFirst: true)
         case .restart:
             guard phase != .complete, phase != .partnerLost else { return }
             partnerPaused = false   // they restarted from their pause menu
             let paused = phase == .paused
-            restart(sendToPartner: false)
+            restart(sendToPartner: false, partnerFirst: true)
             if paused { phase = .paused }
         case .levelComplete(let t, _):
-            if !isHost { finish(time: t) }
+            guard !isHost else { break }
+            // The host's last word on the gems, even if we had just restarted and held it for an old one.
+            if let s = lastReliableSnapshot, abs(s.time - t) < 0.01 { world.apply(s) }
+            finish(time: t)
         case .emote(let e):
             show(bubble: EmoteText.text(e), for: localHero.other)
             if store.settings.haptics { HapticsPlayer.light() }
@@ -545,14 +571,20 @@ final class GameSession: ObservableObject {
         }
     }
 
+    private var partnerInOldRun: Bool { awaitingPartner && tick &- restartTick < 90 }
+
+    /// Is this where the partner is now? Not if a newer state came first, and not if they have yet to restart: their old
+    /// place would pull levers and collect gems in our new run.
+    private func isCurrent(_ s: HeroState) -> Bool {
+        if s.tick < lastRemoteTick && lastRemoteTick - s.tick < 120 { return false }
+        if hypot(CGFloat(s.x) - partnerSpawn.x, CGFloat(s.y) - partnerSpawn.y) < 2 * world.ts { awaitingPartner = false }
+        return !partnerInOldRun
+    }
+
     /// Guest: is this snapshot from the run we are in? Late ones are dropped, and after a restart the old run's last ones:
-    /// their clock is far ahead, and trusting it would shut out every snapshot of the new run until it caught up.
+    /// their clock is far ahead, and what had melted there would stay melted here.
     private func isCurrent(_ s: WorldSnapshot) -> Bool {
-        if awaitingNewRun {
-            if s.time > world.time + 1 && world.time < 3 { return false }
-            awaitingNewRun = false
-            return true
-        }
+        if world.time < 3 && s.time > world.time + 1 && oldRunTime > 0 && s.time > oldRunTime - 3 { return false }
         return s.time > lastSnapshotTime || s.time < lastSnapshotTime - 1   // far back: the host has restarted
     }
 
