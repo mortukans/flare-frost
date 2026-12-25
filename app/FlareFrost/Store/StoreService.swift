@@ -122,7 +122,6 @@ final class StoreService: ObservableObject {
 
     @MainActor
     func buy(_ id: String) async -> Bool {
-        guard !busy else { return false }
         busy = true
         defer { busy = false }
         message = nil
