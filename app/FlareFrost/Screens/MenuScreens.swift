@@ -905,7 +905,7 @@ struct Sunburst: Shape {
         let c = CGPoint(x: r.midX, y: r.height * 0.36)
         let len = max(r.width, r.height)
         for i in 0..<18 {
-            let a = Double(i) / 18 * 2 * .pi
+            let a = CGFloat(i) / 18 * 2 * .pi   // CGFloat: the older Xcode on Intel Macs cannot choose a cos() for Double here
             let a1 = a - 0.07, a2 = a + 0.07
             p.move(to: c)
             p.addLine(to: CGPoint(x: c.x + cos(a1) * len, y: c.y + sin(a1) * len))
