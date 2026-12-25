@@ -10,6 +10,14 @@ import Foundation
 import GameKit
 import UIKit
 
+/// Game Center's local player, as much of it as signing in needs. Tests use a stand-in.
+protocol GameCenterAccount: AnyObject {
+    var isAuthenticated: Bool { get }
+    var displayName: String { get }
+    var authenticateHandler: ((UIViewController?, Error?) -> Void)? { get set }
+}
+extension GKLocalPlayer: GameCenterAccount {}
+
 final class MatchService: NSObject, ObservableObject {
     enum Status: Equatable {
         case idle
@@ -36,8 +44,18 @@ final class MatchService: NSObject, ObservableObject {
     private var signInSheet: UIViewController?
     private var signInRequested = false
     private var signInTap = 0
+    private let account: GameCenterAccount
+    private let presentSheet: (UIViewController) -> Bool
+    /// How long a tap on "Sign in" waits for iOS before showing our own steps.
+    private let answerWait: TimeInterval
 
-    private(set) var transport: GameKitTransport?
+    private(set) var transport: MatchTransport?
+    private var searchId = 0
+    private var quickMatching = false
+    /// The partner left while we were still on the results screen.
+    private var partnerGone = false
+    /// Both phones are connected: the app shows the lobby, wherever the player is.
+    var onLobby: (() -> Void)?
     /// Called when the host starts the level: (levelId, local hero, transport, partner name).
     var onStart: ((String, Hero, MatchTransport, String) -> Void)?
     /// Called when the partner leaves the lobby.
@@ -45,7 +63,10 @@ final class MatchService: NSObject, ObservableObject {
 
     var localHero: Hero { isHost ? hostHero : hostHero.other }
 
-    override init() {
+    init(account: GameCenterAccount = GKLocalPlayer.local, answerWait: TimeInterval = 2.5, presentSheet: @escaping (UIViewController) -> Bool = { MatchService.present($0) }) {
+        self.account = account
+        self.answerWait = answerWait
+        self.presentSheet = presentSheet
         super.init()
         // Screenshot state for the lobby: you host a room, your partner is ready.
         if LaunchConfig.screen == "lobby" { isHost = true; roomCode = "KX7Q2M"; status = .lobby; guestReady = true }
@@ -60,7 +81,7 @@ final class MatchService: NSObject, ObservableObject {
     /// Quiet sign-in at launch. iOS hands over its sign-in sheet at most once; after a cancel it only reports an error.
     func authenticate() {
         guard !LaunchConfig.isUITest else { return }
-        GKLocalPlayer.local.authenticateHandler = { [weak self] vc, error in
+        account.authenticateHandler = { [weak self] vc, error in
             DispatchQueue.main.async { self?.handleAuth(vc, error) }
         }
     }
@@ -69,14 +90,14 @@ final class MatchService: NSObject, ObservableObject {
     func signIn() {
         guard !signedIn else { return }
         if LaunchConfig.isUITest { showSignInHelp = true; return }
-        if GKLocalPlayer.local.isAuthenticated { handleAuth(nil, nil); return }
+        if account.isAuthenticated { handleAuth(nil, nil); return }
         if presentSignInSheet() { return }
         signInTap += 1
         let tap = signInTap
         signInRequested = true
         authenticate()
         // iOS may also stay silent, so don't wait for an answer forever.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + answerWait) { [weak self] in
             guard let self, self.signInRequested, self.signInTap == tap else { return }
             self.signInRequested = false
             if !self.authenticated { self.showSignInHelp = true }
@@ -85,12 +106,12 @@ final class MatchService: NSObject, ObservableObject {
 
     private func handleAuth(_ vc: UIViewController?, _ error: Error?) {
         signInSheet = vc
-        authenticated = GKLocalPlayer.local.isAuthenticated
+        authenticated = account.isAuthenticated
         if authenticated {
             signInRequested = false
             showSignInHelp = false
-            playerName = GKLocalPlayer.local.displayName
-            GKLocalPlayer.local.register(self)
+            playerName = account.displayName
+            (account as? GKLocalPlayer)?.register(self)
             authError = nil
         } else if vc != nil {
             if presentSignInSheet() { signInRequested = false }
@@ -107,7 +128,7 @@ final class MatchService: NSObject, ObservableObject {
     private func presentSignInSheet() -> Bool {
         guard let vc = signInSheet else { return false }
         if vc.presentingViewController != nil { return true }
-        return MatchService.present(vc)
+        return presentSheet(vc)
     }
 
     func openSettings() {
@@ -143,7 +164,7 @@ final class MatchService: NSObject, ObservableObject {
         request.maxPlayers = 2
         request.playerGroup = 90_000 + world
         isHost = false
-        search(request: request, label: "Looking for a partner in World \(world)")
+        search(request: request, label: "Looking for a partner in World \(world)", quick: true)
     }
 
     func inviteFriend() {
@@ -158,26 +179,32 @@ final class MatchService: NSObject, ObservableObject {
         MatchService.present(vc)
     }
 
-    private func search(request: GKMatchRequest, label: String) {
+    private func search(request: GKMatchRequest, label: String, quick: Bool = false) {
         guard authenticated else {
             status = .failed("Sign in to Game Center first: Settings › Game Center.")
             return
         }
         status = .searching(label)
         searchStarted = Date()
+        searchId += 1
+        let id = searchId
         GKMatchmaker.shared().findMatch(for: request) { [weak self] match, error in
+            // Listen from the first moment, so no message is missed on the way to the main thread.
+            let transport = match.map { GameKitTransport(match: $0) }
             DispatchQueue.main.async {
-                guard let self else { return }
-                if let match { self.connected(match) }
+                guard let self, self.searchId == id else { transport?.disconnect(); return }   // cancelled meanwhile
+                if let transport { self.connected(transport, myId: GKLocalPlayer.local.gamePlayerID, quick: quick) }
                 else if let error, (error as NSError).code != GKError.cancelled.rawValue { self.status = .failed(error.localizedDescription) }
             }
         }
     }
 
     func cancel() {
+        searchId += 1
         GKMatchmaker.shared().cancel()
         transport?.disconnect()
         transport = nil
+        partnerGone = false
         status = .idle
         roomCode = nil
         searchStarted = nil
@@ -185,36 +212,60 @@ final class MatchService: NSObject, ObservableObject {
         guestReady = false
     }
 
-    private func connected(_ match: GKMatch) {
-        let t = GameKitTransport(match: match)
+    /// A match was found. The lobby opens once the other phone is really there (at once, or a moment later).
+    func connected(_ t: MatchTransport, myId: String, quick: Bool = false) {
+        if let old = transport, old !== t { old.disconnect() }
         transport = t
-        if roomCode == nil {
-            // Invite or quick match: the lower player id hosts, so both phones agree without talking.
-            let me = GKLocalPlayer.local.gamePlayerID
-            let other = match.players.first?.gamePlayerID ?? ""
-            isHost = me < other
+        searchId += 1            // a search still running (an invite was accepted meanwhile) no longer counts
+        quickMatching = quick
+        partnerGone = false
+        t.onDisconnect = { [weak self] in
+            self?.status = .failed("The connection failed. Please try again.")
         }
-        partnerName = match.players.first?.displayName ?? "Partner"
+        if t.partner != nil { partnerJoined(t, myId: myId); return }
+        t.onConnect = { [weak self, weak t] in
+            guard let self, let t, self.transport === t, t.partner != nil else { return }
+            self.partnerJoined(t, myId: myId)
+        }
+        t.onMessage = { [weak t] m in t?.onConnect?(); t?.onMessage?(m) }   // a first message also means they are here
+    }
+
+    private func partnerJoined(_ t: MatchTransport, myId: String) {
+        guard let partner = t.partner else { return }
+        t.onConnect = nil
+        partnerName = partner.name
+        if quickMatching && SaveStore.shared.data.blockedPlayers.contains(partner.name) {
+            cancel()
+            status = .failed("The only player waiting is someone you blocked. Please try again later.")
+            return
+        }
+        // Invite or quick match: the lower player id hosts, so both phones agree without talking.
+        if roomCode == nil { isHost = myId < partner.id }
         hostReady = false
         guestReady = false
-        status = .lobby
         searchStarted = nil
         hookLobby()
         try? t.send(.hello(protocolVersion: netProtocolVersion, playerName: playerName, skinId: SaveStore.shared.equippedSkin(for: .flare).id, unlockedWorld: 1))
-        if isHost { sendLobby() }
+        onLobby?()
     }
 
     /// The lobby owns the transport until the level starts (and again after "Play again together").
+    /// The ready flags are cleared when a level starts, not here: the partner may be back in the lobby first.
     func hookLobby() {
         transport?.onMessage = { [weak self] m in self?.receive(m) }
-        transport?.onDisconnect = { [weak self] in
-            self?.status = .failed("\(self?.partnerName ?? "Your partner") left.")
-            self?.onPartnerLeft?()
+        transport?.onDisconnect = { [weak self] in self?.partnerLeft() }
+        if transport == nil { status = .idle } else if partnerGone { partnerLeft() } else {
+            status = .lobby
+            if isHost { sendLobby() }
         }
-        status = transport == nil ? .idle : .lobby
+    }
+
+    private func partnerLeft() {
+        partnerGone = true
         hostReady = false
         guestReady = false
-        if isHost { sendLobby() }
+        status = .failed("\(partnerName) left.")
+        onPartnerLeft?()
     }
 
     func sendLobby() {
@@ -234,29 +285,44 @@ final class MatchService: NSObject, ObservableObject {
 
     /// Host taps Start once the partner is ready.
     func start() {
-        guard isHost, guestReady, let t = transport else { return }
+        guard isHost, guestReady, status == .lobby, let t = transport else { return }
         try? t.send(.startLevel(levelId: lobbyLevelId, hostHero: hostHero, seed: 0))
+        hostReady = false
+        guestReady = false
         onStart?(lobbyLevelId, hostHero, t, partnerName)
     }
 
-    private func receive(_ m: NetMessage) {
+    private static let versionProblem = "Your partner has a different version of the game. Both of you need the latest update."
+
+    /// Lobby messages. The game passes them on too: the partner may leave the results screen before us.
+    func receive(_ m: NetMessage) {
         switch m {
         case .hello(let version, let name, _, _):
             partnerName = name
-            if version != netProtocolVersion { status = .failed("Your partner has a different version of the game. Both of you need the latest update.") }
+            if version != netProtocolVersion { status = .failed(Self.versionProblem) } else if isHost { sendLobby() }
         case .lobby(let levelId, let hero, let ready):
-            if !isHost { lobbyLevelId = levelId; hostHero = hero; hostReady = ready }
+            guard !isHost else { return }
+            lobbyLevelId = levelId; hostHero = hero; hostReady = ready
+            // A host on 1.0.0 forgets our "ready" when it comes back to the lobby after us: say it again.
+            if guestReady { try? transport?.send(.ready(true)) }
         case .ready(let r):
             if isHost { guestReady = r }
         case .startLevel(let levelId, let hero, _):
             if !isHost, let t = transport {
                 lobbyLevelId = levelId
                 hostHero = hero
+                hostReady = false
+                guestReady = false
+                guard Catalog.shared.level(levelId) != nil else {
+                    // A level only the newer version has: tell both players instead of leaving the host alone in it.
+                    try? t.send(.leave)
+                    status = .failed(Self.versionProblem)
+                    return
+                }
                 onStart?(levelId, hero.other, t, partnerName)
             }
         case .leave:
-            status = .failed("\(partnerName) left the room.")
-            onPartnerLeft?()
+            partnerLeft()
         default:
             break
         }
@@ -291,7 +357,8 @@ extension MatchService: GKMatchmakerViewControllerDelegate, GKLocalPlayerListene
 
     func matchmakerViewController(_ viewController: GKMatchmakerViewController, didFind match: GKMatch) {
         viewController.dismiss(animated: true)
-        DispatchQueue.main.async { self.connected(match) }
+        let transport = GameKitTransport(match: match)
+        DispatchQueue.main.async { self.connected(transport, myId: GKLocalPlayer.local.gamePlayerID) }
     }
 
     /// A friend's invite was accepted from a notification or Messages.

@@ -233,6 +233,28 @@ final class CompanionTests: XCTestCase {
         XCTAssertLessThanOrEqual(abs(p.x - me.x) + abs(p.y - me.y), CompanionTuning.catchUpDistanceTiles + 1, "the buddy did not catch up")
     }
 
+    /// The first map used to be made inside the first frame: the picture froze at the start and after every death.
+    func testFirstMapIsNotMadeInsideTheFrame() throws {
+        for id in ["4-12", allLevelIds.last!] {
+            let w = GameWorld(level: try level(id))
+            let b = CompanionBrain(buddy: .frost, script: w.level.companion, lines: LineBook())
+            b.levelStarted(time: 0)
+            let spot = w.heroes[.frost]!.pos
+            XCTAssertEqual(b.tick(world: w), HeroInput(), "\(id): the buddy waits for its map")
+            XCTAssertFalse(b.hasMap, "\(id): the first frame made the whole map")
+            let began = Date()
+            while !b.hasMap && Date().timeIntervalSince(began) < 20 {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.005))
+                w.step(Physics.fixedStep, inputs: [.frost: b.tick(world: w)])
+            }
+            XCTAssertTrue(b.hasMap, "\(id): the map never came")
+            print(String(format: "Golden first map %@: %.0f ms, off the game's thread", id, Date().timeIntervalSince(began) * 1000))
+            XCTAssertEqual(w.heroes[.frost]!.pos.x, spot.x, accuracy: 1, "\(id): the buddy moved without a map")
+            for _ in 0..<600 where b.log.isEmpty { w.step(Physics.fixedStep, inputs: [.frost: b.tick(world: w)]) }
+            XCTAssertFalse(b.log.isEmpty, "\(id): the buddy starts working once it has a map")
+        }
+    }
+
     func testLineCooldowns() throws {
         let book = LineBook()
         var shown = 0

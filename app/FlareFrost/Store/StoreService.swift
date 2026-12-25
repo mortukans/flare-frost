@@ -1,7 +1,7 @@
 // StoreService.swift
 // StoreKit 2: the Pro subscription (monthly, yearly with a 7-day trial), the skin pack
 // and coin bundles. Product ids follow GameConstants.Products.
-// Until the products exist in App Store Connect, the store screens show "not available yet".
+// Coins are paid out once per transaction (SaveStore.payOut), then the transaction is finished.
 
 import Foundation
 import StoreKit
@@ -17,6 +17,8 @@ final class StoreService: ObservableObject {
     @Published private(set) var loaded = false
     @Published private(set) var busy = false
     @Published var message: String?
+    /// The 7 free days are for first-time subscribers only; someone whose Pro ran out pays at once.
+    @Published private(set) var trialAvailable = true
 
     private var updates: Task<Void, Never>?
 
@@ -28,9 +30,7 @@ final class StoreService: ObservableObject {
             for await result in Transaction.updates {
                 if case .verified(let t) = result {
                     // A coin purchase that finished outside buy() (interrupted, Ask to Buy) still pays out.
-                    if let bundle = StoreService.coinBundles.first(where: { $0.id == t.productID }), t.revocationDate == nil {
-                        await MainActor.run { SaveStore.shared.update { $0.coins += bundle.coins } }
-                    }
+                    await self?.payOut(t)
                     await t.finish()
                 }
                 await self?.refreshEntitlements()
@@ -42,7 +42,23 @@ final class StoreService: ObservableObject {
     deinit { updates?.cancel() }
 
     @MainActor
+    private func payOut(_ t: Transaction) {
+        guard let bundle = StoreService.coinBundles.first(where: { $0.id == t.productID }), t.revocationDate == nil else { return }
+        SaveStore.shared.payOut(coins: bundle.coins, transaction: String(t.id))
+    }
+
+    /// The app came to the front: Pro may have run out or been renewed, and prices may have failed to load earlier.
+    @MainActor
+    func appBecameActive() async {
+        guard !LaunchConfig.isUITest else { return }
+        await refreshEntitlements()
+        if loaded && products.isEmpty { await load() }
+    }
+
+    @MainActor
     func load() async {
+        // What the player owns first: it needs no network, and Pro must not wait for prices.
+        await refreshEntitlements()
         do {
             let list = try await Product.products(for: StoreService.allIds)
             products = Dictionary(uniqueKeysWithValues: list.map { ($0.id, $0) })
@@ -50,7 +66,12 @@ final class StoreService: ObservableObject {
             products = [:]
         }
         loaded = true
-        await refreshEntitlements()
+        await refreshTrial()
+    }
+
+    @MainActor
+    private func refreshTrial() async {
+        if let s = products[Products.proYearly]?.subscription { trialAvailable = await s.isEligibleForIntroOffer }
     }
 
     @MainActor
@@ -62,6 +83,8 @@ final class StoreService: ObservableObject {
             if t.productType == .autoRenewable { pro = true } else if t.productType == .nonConsumable { packs.insert(t.productID) }
         }
         subscribed = pro
+        let skins = subscribed || LaunchConfig.forcePro
+        if SaveStore.shared.proSkinsOn != skins { SaveStore.shared.proSkinsOn = skins }
         ownedPacks = packs
         if packs.contains(StoreService.skinPack) {
             SaveStore.shared.update { $0.ownedSkins.formUnion(["flare.lavaknight", "frost.icequeen"]) }
@@ -83,21 +106,23 @@ final class StoreService: ObservableObject {
 
     @MainActor
     func buy(_ id: String) async -> Bool {
-        guard let product = products[id] else {
-            message = "Purchases are not available in this test build yet."
-            return false
-        }
+        guard !busy else { return false }
         busy = true
         defer { busy = false }
+        message = nil
+        if products[id] == nil { await load() }   // offline at launch
+        guard let product = products[id] else {
+            message = "The App Store can't be reached. Check your connection and try again."
+            return false
+        }
         do {
             switch try await product.purchase() {
             case .success(let verification):
                 guard case .verified(let t) = verification else { message = "The purchase could not be verified."; return false }
-                if let bundle = StoreService.coinBundles.first(where: { $0.id == id }) {
-                    SaveStore.shared.update { $0.coins += bundle.coins }
-                }
+                payOut(t)
                 await t.finish()
                 await refreshEntitlements()
+                await refreshTrial()
                 return true
             case .userCancelled, .pending:
                 return false

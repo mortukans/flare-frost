@@ -101,6 +101,11 @@ final class GameSession: ObservableObject {
     private var padPrevious = (jump: false, power: false, swap: false, pause: false)
     private let store = SaveStore.shared
     var onExit: (() -> Void)?
+    /// Lobby messages that arrive while we are still on the results screen go to the match service.
+    var onLobbyMessage: ((NetMessage) -> Void)?
+    /// Online guest: just restarted, and the host may still be sending the old run for a moment.
+    private var awaitingNewRun = false
+    private var partnerPaused = false
 
     var isSolo: Bool { if case .online = mode { return false }; return true }
     var isOnline: Bool { !isSolo }
@@ -164,7 +169,7 @@ final class GameSession: ObservableObject {
     }
 
     func skin(for hero: Hero) -> Skin { store.equippedSkin(for: hero) }
-    func bubble(for hero: Hero) -> String? { bubbles[hero] }
+    func bubble(for hero: Hero) -> String? { bubbles[hero] ?? (partnerPaused && isOnline && hero == localHero.other ? "Paused" : nil) }
 
     private func configureWorld() {
         world.assist = store.settings.assistMode
@@ -351,6 +356,8 @@ final class GameSession: ObservableObject {
         if let c = checkpoint { brain?.resume(done: c.done) }
         if mode == .tutorial { coachDone = []; coach = .move; coachStart = w.heroes[activeHero]?.pos ?? .zero }
         lastSnapshotTime = -1
+        awaitingNewRun = isOnline && !isHost
+        remoteTarget = nil
         if isOnline && sendToPartner { send(.restart) }
         publish(force: true)
     }
@@ -393,13 +400,16 @@ final class GameSession: ObservableObject {
     // MARK: Death and finish
 
     private func die() {
-        guard phase == .playing else { return }
+        // Online the level runs on behind the pause menu, so a death there counts too (or the two phones drift apart).
+        let behindPause = isOnline && phase == .paused
+        guard phase == .playing || behindPause else { return }
         phase = .dying
         store.noteDeath(level: level.id)
         triesHere += 1
         DispatchQueue.main.asyncAfter(deadline: .now() + Physics.deathRestartDelay) { [weak self] in
             guard let self, self.phase == .dying else { return }
             self.restart(sendToPartner: false)
+            if behindPause { self.phase = .paused }
             // Tall levels count tries per checkpoint and offer help once each time.
             let stuck = self.level.isTall ? self.triesHere == AdRules.skipOfferAfterFailedTries : self.failedTries >= AdRules.skipOfferAfterFailedTries
             if self.isSolo && stuck && self.mode != .tutorial {
@@ -428,10 +438,13 @@ final class GameSession: ObservableObject {
         result = LevelResult(levelId: level.id, levelName: level.name, time: time, par: level.parSeconds,
                              gemsFlare: g.flare, gemsFrost: g.frost, gemsTotal: g.flareTotal + g.frostTotal,
                              stars: saved.stars, starFlags: flags, coins: saved.coins, newBest: saved.newBest,
-                             partnerName: partnerName, nextLevelId: Catalog.shared.next(after: level.id)?.id)
+                             partnerName: isOnline ? partnerName : nil, nextLevelId: Catalog.shared.next(after: level.id)?.id)
         phase = .complete
         coach = nil
-        if isOnline && isHost { send(.levelComplete(timeSeconds: time, gems: g.flare + g.frost)) }
+        if isOnline && isHost {
+            send(.worldSnapshotReliable(world.snapshot()))   // so both phones count the same gems
+            send(.levelComplete(timeSeconds: time, gems: g.flare + g.frost))
+        }
         if store.settings.haptics { HapticsPlayer.success() }
     }
 
@@ -501,8 +514,7 @@ final class GameSession: ObservableObject {
         case .heroState(let s):
             if s.hero == localHero.other { remoteTarget = s }
         case .worldSnapshot(let s), .worldSnapshotReliable(let s):
-            // Drop snapshots that arrive late or out of order.
-            if !isHost && s.time > lastSnapshotTime { lastSnapshotTime = s.time; world.apply(s) }
+            if !isHost && isCurrent(s) { lastSnapshotTime = s.time; world.apply(s) }
         case .powerUsed(let h, _, _, _):
             if isHost && h == localHero.other { _ = world.usePower(h); scene.powerEffect(h, hit: true) }
             else if !isHost { scene.powerEffect(h, hit: true) }
@@ -510,7 +522,11 @@ final class GameSession: ObservableObject {
             scene.deathEffect(h)
             die()
         case .restart:
+            guard phase != .complete, phase != .partnerLost else { return }
+            partnerPaused = false   // they restarted from their pause menu
+            let paused = phase == .paused
             restart(sendToPartner: false)
+            if paused { phase = .paused }
         case .levelComplete(let t, _):
             if !isHost { finish(time: t) }
         case .emote(let e):
@@ -518,14 +534,30 @@ final class GameSession: ObservableObject {
             if store.settings.haptics { HapticsPlayer.light() }
         case .ping(let x, let y):
             scene.pingMarker(at: CGPoint(x: CGFloat(x), y: CGFloat(y)))
+        case .paused(let on):
+            partnerPaused = on
         case .leave:
-            partnerLost()
-        case .paused, .hello, .startLevel, .worldEvent, .lobby, .ready:
+            if phase == .complete { onLobbyMessage?(m) } else { partnerLost() }
+        case .hello, .lobby, .ready:
+            if phase == .complete { onLobbyMessage?(m) }
+        case .startLevel, .worldEvent:
             break
         }
     }
 
+    /// Guest: is this snapshot from the run we are in? Late ones are dropped, and after a restart the old run's last ones:
+    /// their clock is far ahead, and trusting it would shut out every snapshot of the new run until it caught up.
+    private func isCurrent(_ s: WorldSnapshot) -> Bool {
+        if awaitingNewRun {
+            if s.time > world.time + 1 && world.time < 3 { return false }
+            awaitingNewRun = false
+            return true
+        }
+        return s.time > lastSnapshotTime || s.time < lastSnapshotTime - 1   // far back: the host has restarted
+    }
+
     private func partnerLost() {
+        if isOnline, phase == .complete { onLobbyMessage?(.leave) }
         guard isOnline, phase != .complete, phase != .partnerLost else { return }
         phase = .partnerLost
         disconnectSeconds = Int(NetRates.disconnectWait)
@@ -549,6 +581,8 @@ final class GameSession: ObservableObject {
         world.setRemote(local.other, remote: false)
         activeHero = local
         phase = .playing
+        // The partner left during a death: nobody else will restart the level.
+        if world.heroes.values.contains(where: { !$0.alive }) { restart(sendToPartner: false) }
     }
 
     func leave() {

@@ -43,6 +43,7 @@ final class AppModel: ObservableObject {
             guard let self, let level = Catalog.shared.level(levelId) else { return }
             self.startGame(level: level, mode: .online(host: self.match.isHost, local: hero), transport: transport, partner: partner)
         }
+        match.onLobby = { [weak self] in self?.openLobby() }
         applyLaunchScreen()
     }
 
@@ -71,6 +72,7 @@ final class AppModel: ObservableObject {
     func startGame(level: Level, mode: GameSession.Mode, transport: MatchTransport?, partner: String?) {
         let s = GameSession(level: level, mode: mode, transport: transport, partnerName: partner)
         s.onExit = { [weak self] in self?.endGame() }
+        s.onLobbyMessage = { [weak self] m in self?.match.receive(m) }
         session = s
         if top == .game || isResults(top) {
             // Replay / next level: swap the game in place.
@@ -103,7 +105,15 @@ final class AppModel: ObservableObject {
         withAnimation(.easeOut(duration: 0.2)) {
             while stack.count > 1 && (top == .game || isResults(top)) { stack.removeLast() }
         }
-        if wasOnline { match.cancel() }
+        // Also after "Keep playing solo", when the match is over but not yet cleared away.
+        if wasOnline || match.transport != nil { match.cancel() }
+    }
+
+    /// A partner connected: by room code, quick match (maybe while playing solo) or an accepted invite (from any screen).
+    private func openLobby() {
+        guard top != .lobby else { return }
+        session = nil
+        withAnimation(.easeOut(duration: 0.2)) { stack = [.home, .onlineHub, .lobby] }
     }
 
     /// "Play again together": back to the lobby with the same partner.
@@ -120,6 +130,7 @@ final class AppModel: ObservableObject {
 
     func finishSplash() {
         showSplash = false
+        guard top != .lobby || LaunchConfig.isUITest else { return }   // an invite was accepted during the splash
         if !save.data.tutorialDone && !LaunchConfig.isUITest, let first = Catalog.shared.level("1-1") {
             play(first, mode: .tutorial)
         }

@@ -592,13 +592,15 @@ struct LevelSelectView: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("levels.hero")
                     }
-                    HStack(spacing: 0) {
-                        toggle("Solo", selected: !online) { online = false }
-                        toggle("Online", selected: online) { online = true }
+                    if !levels.contains(where: \.isTall) {   // tall levels are solo only for now
+                        HStack(spacing: 0) {
+                            toggle("Solo", selected: !online) { online = false }
+                            toggle("Online", selected: online) { online = true }
+                        }
+                        .padding(4)
+                        .glassPanel(radius: 24)
+                        .fixedSize()
                     }
-                    .padding(4)
-                    .glassPanel(radius: 24)
-                    .fixedSize()
                 }
                 FitHeight {
                     VStack(spacing: 14) {

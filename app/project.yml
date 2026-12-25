@@ -140,6 +140,9 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: FlareFrostTests
+        excludes: ["*.storekit"]
+      - path: FlareFrostTests/Store.storekit
+        buildPhase: resources
     dependencies:
       - target: FlareFrost
     settings:

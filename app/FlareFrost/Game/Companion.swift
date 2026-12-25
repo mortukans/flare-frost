@@ -543,6 +543,7 @@ final class CompanionBrain {
     /// The last few maps, newest first; a new one reuses what did not change.
     private var navPast: [CompanionNav] = []
     private var navBuilding = false
+    var hasMap: Bool { nav != nil }
     private var lastNavCheck = -1.0
     /// Tests build the graph on the calling thread.
     var synchronousNav = false
@@ -627,6 +628,7 @@ final class CompanionBrain {
     func carryOver(from old: CompanionBrain) {
         deaths = old.deaths.map { (x: $0.x, time: 0.0) }
         nudges = 0
+        navPast = old.navPast   // the level is the same: most of the map can be reused
     }
 
     /// Jobs finished so far, saved with a checkpoint.
@@ -660,6 +662,8 @@ final class CompanionBrain {
         if w.platforms.contains(where: { $0.delta != .zero }) { lastLiftMove = t }
         if strict, me.onGround, let m = w.heroTile(buddy), w.tile(m.x, m.y + 1) == .stone, w.tile(m.x, m.y) == .empty { lastSafe = m }
         refreshNav(w, t)
+        // No map yet (the first moment of a level): stand still, and do not give up jobs for want of a path.
+        guard hasMap else { return HeroInput() }
         trackPlayer(pb, tile: pTile, t)
         flying = false
         if let current = move, current.0.kind == .air {
@@ -715,7 +719,8 @@ final class CompanionBrain {
         let snap = w.navSnapshot(for: buddy)
         guard snap.signature != navSignature else { return }
         navSignature = snap.signature
-        if synchronousNav || nav == nil {
+        // The first map too is made off the game's thread: on a tall level it takes long enough to freeze the picture.
+        if synchronousNav {
             keep(CompanionNav(snapshot: snap, previous: navPast), builtAt: t)
             return
         }

@@ -190,7 +190,6 @@ struct JoinCodeView: View {
         .padding(.horizontal, FFLayout.side)
         .padding(.vertical, 16)
         .background(TempleBackground(mood: .night))
-        .onChange(of: match.status) { _, s in if s == .lobby { app.replaceTop(.lobby) } }
     }
 }
 
@@ -259,7 +258,6 @@ struct QuickMatchView: View {
         .background(TempleBackground(mood: .night))
         .onAppear { withAnimation(.linear(duration: 1.2).repeatForever(autoreverses: false)) { spin = true } }
         .onReceive(timer) { now = $0 }
-        .onChange(of: match.status) { _, s in if s == .lobby { app.replaceTop(.lobby) } }
     }
 }
 
@@ -274,6 +272,7 @@ struct LobbyView: View {
     var body: some View {
         let demo = LaunchConfig.isUITest
         let connected = match.status == .lobby || demo
+        let problem: String? = if case .failed(let msg) = match.status { msg } else { nil }
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 16) {
                 IconButton(systemName: "chevron.left", label: "Leave room") { match.leaveRoom(); app.pop() }
@@ -292,15 +291,16 @@ struct LobbyView: View {
                     }
                 }
             }
-            let partnerName = connected ? (demo ? "Liga" : match.partnerName) : "Waiting for a friend…"
+            let partnerName = connected ? (demo ? "Liga" : match.partnerName) : problem == nil ? "Waiting for a friend…" : "No partner"
             FitHeight { HStack(spacing: 14) {
                 playerCard(name: match.playerName, hero: match.localHero, ready: match.isHost ? true : match.guestReady, you: true, host: match.isHost, pro: store.isPro)
                 levelCard(connected: connected, demo: demo)
                 playerCard(name: partnerName, hero: match.localHero.other, ready: match.isHost ? match.guestReady : true,
-                           you: false, host: !match.isHost, pro: false, empty: !connected)
+                           you: false, host: !match.isHost, pro: false, empty: !connected, waiting: problem == nil)
             } }
-            Text(match.isHost ? "You are the host: pick the level and heroes, then start when your partner is ready." : "The host picks the level and starts the game.")
-                .font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary)
+            Text(problem.map { "\($0) Go back to start a new game." } ?? (match.isHost ? "You are the host: pick the level and heroes, then start when your partner is ready." : "The host picks the level and starts the game."))
+                .font(FFFont.body(13)).foregroundStyle(problem == nil ? FFColor.textSecondary : FFColor.ember)
+                .accessibilityIdentifier("lobby.note")
         }
         .padding(.horizontal, FFLayout.side)
         .padding(.vertical, 16)
@@ -329,7 +329,7 @@ struct LobbyView: View {
             }
             if match.isHost || demo {
                 Menu {
-                    ForEach(Catalog.shared.levels.filter { save.isLevelUnlocked($0) }, id: \.id) { l in
+                    ForEach(Catalog.shared.levels.filter { save.isLevelUnlocked($0) && !$0.isTall }, id: \.id) { l in
                         Button("\(l.id) \(l.name)") { match.lobbyLevelId = l.id; match.sendLobby() }
                     }
                 } label: {
@@ -357,7 +357,7 @@ struct LobbyView: View {
         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(FFColor.stone))
     }
 
-    private func playerCard(name: String, hero: Hero, ready: Bool, you: Bool, host: Bool, pro: Bool, empty: Bool = false) -> some View {
+    private func playerCard(name: String, hero: Hero, ready: Bool, you: Bool, host: Bool, pro: Bool, empty: Bool = false, waiting: Bool = true) -> some View {
         VStack(spacing: 8) {
             HStack(spacing: 6) {
                 Text(you ? "YOU" : "PARTNER").font(FFFont.body(12, weight: .bold)).tracking(1.5).foregroundStyle(FFColor.textSecondary)
@@ -365,7 +365,9 @@ struct LobbyView: View {
                 if host && !empty { badge("HOST", FFColor.glacier) }
                 if pro { badge("PRO", FFColor.gold) }
             }
-            if empty {
+            if empty && !waiting {
+                Image(systemName: "person.slash").font(.system(size: 40)).foregroundStyle(FFColor.textSecondary).frame(height: 90)
+            } else if empty {
                 ProgressView().tint(FFColor.glacier).frame(height: 90)
             } else {
                 HeroImage(hero: hero, height: 90)
