@@ -47,6 +47,8 @@ final class PurchaseTests: XCTestCase {
         session.resetToDefaultState()
         session.disableDialogs = true
         session.clearTransactions()
+        // A reset test store numbers its transactions from 0 again; the real App Store never reuses a number.
+        SaveStore.shared.update { $0.paidTransactions = [] }
         // A buy button needs the app in front.
         for _ in 0..<100 where UIApplication.shared.applicationState != .active { try await Task.sleep(nanoseconds: 100_000_000) }
     }
