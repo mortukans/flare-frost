@@ -70,6 +70,8 @@ final class MatchService: NSObject, ObservableObject {
         super.init()
         // Screenshot state for the lobby: you host a room, your partner is ready.
         if LaunchConfig.screen == "lobby" { isHost = true; roomCode = "KX7Q2M"; status = .lobby; guestReady = true }
+        // … and one whose partner has just left.
+        if LaunchConfig.screen == "lobbyLeft" { isHost = true; roomCode = "KX7Q2M"; partnerLeft() }
     }
     var bothReady: Bool { hostReady && guestReady }
 
@@ -227,7 +229,8 @@ final class MatchService: NSObject, ObservableObject {
             guard let self, let t, self.transport === t, t.partner != nil else { return }
             self.partnerJoined(t, myId: myId)
         }
-        t.onMessage = { [weak t] m in t?.onConnect?(); t?.onMessage?(m) }   // a first message also means they are here
+        // A first message also means they are here (then the lobby takes over the messages).
+        t.onMessage = { [weak self, weak t] m in t?.onConnect?(); if self?.status == .lobby { self?.receive(m) } }
     }
 
     private func partnerJoined(_ t: MatchTransport, myId: String) {

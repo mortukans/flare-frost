@@ -21,6 +21,8 @@ final class StoreService: ObservableObject {
     @Published private(set) var trialAvailable = true
 
     private var updates: Task<Void, Never>?
+    /// Asks the App Store again (it may ask for the Apple ID). Tests replace it: there is nobody to sign in.
+    var syncWithAppStore: () async throws -> Void = { try await AppStore.sync() }
 
     var isPro: Bool { subscribed || LaunchConfig.forcePro || (LaunchConfig.isTestBuild && SaveStore.shared.data.isProDebug) }
 
@@ -74,8 +76,22 @@ final class StoreService: ObservableObject {
         if let s = products[Products.proYearly]?.subscription { trialAvailable = await s.isEligibleForIntroOffer }
     }
 
+    private var refreshing: Task<Void, Never>?
+
+    /// One at a time: a slow older check must not overwrite what a newer one found.
     @MainActor
     func refreshEntitlements() async {
+        let before = refreshing
+        let mine = Task { @MainActor [weak self] in
+            await before?.value
+            await self?.readEntitlements()
+        }
+        refreshing = mine
+        await mine.value
+    }
+
+    @MainActor
+    private func readEntitlements() async {
         var pro = false
         var packs: Set<String> = []
         for await result in Transaction.currentEntitlements {
@@ -106,7 +122,6 @@ final class StoreService: ObservableObject {
 
     @MainActor
     func buy(_ id: String) async -> Bool {
-        guard !busy else { return false }
         busy = true
         defer { busy = false }
         message = nil
@@ -140,7 +155,7 @@ final class StoreService: ObservableObject {
         busy = true
         defer { busy = false }
         do {
-            try await AppStore.sync()
+            try await syncWithAppStore()
             await refreshEntitlements()
             message = subscribed || !ownedPacks.isEmpty ? "Purchases restored." : "No purchases found for this Apple ID."
         } catch {

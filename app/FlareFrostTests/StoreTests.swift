@@ -1,6 +1,7 @@
 import XCTest
 import StoreKit
 import StoreKitTest
+import UIKit
 @testable import FlareFrost
 
 final class PayOutTests: XCTestCase {
@@ -44,12 +45,23 @@ final class PurchaseTests: XCTestCase {
         session.resetToDefaultState()
         session.disableDialogs = true
         session.clearTransactions()
+        // A buy button needs the app in front, and the test store of a new simulator needs one purchase to wake up.
+        for _ in 0..<100 where UIApplication.shared.applicationState != .active { try await Task.sleep(nanoseconds: 100_000_000) }
+        if !Self.warm {
+            _ = try? await session.buyProduct(identifier: "lv.flarefrost.coins.small")
+            try await Task.sleep(nanoseconds: 2_000_000_000)
+            session.clearTransactions()
+            Self.warm = true
+        }
+        print("Golden store ready: app state \(UIApplication.shared.applicationState.rawValue)")
     }
+    private static var warm = false
 
     override func tearDown() async throws { session?.clearTransactions() }
 
     private func service() async throws -> StoreService {
         let s = StoreService()
+        s.syncWithAppStore = {}
         await s.load()
         XCTAssertEqual(Set(s.products.keys), Set(StoreService.allIds), "the test store has every product")
         return s
@@ -62,8 +74,10 @@ final class PurchaseTests: XCTestCase {
 
     func testCoinPackPaysOnceThroughTheBuyButton() async throws {
         let s = try await service(), before = SaveStore.shared.data.coins
-        let bought = await s.buy("lv.flarefrost.coins.small")
-        XCTAssertTrue(bought)
+        var bought: Bool?
+        Task { bought = await s.buy("lv.flarefrost.coins.small") }
+        for _ in 0..<300 where bought == nil { try await Task.sleep(nanoseconds: 100_000_000) }
+        XCTAssertEqual(bought, true, "coins \(SaveStore.shared.data.coins - before), busy \(s.busy), message \(s.message ?? "-"), transactions \(session.allTransactions().map { "\($0.productIdentifier) \($0.state.rawValue)" })")
         try await Task.sleep(nanoseconds: 1_000_000_000)
         XCTAssertEqual(SaveStore.shared.data.coins, before + 500)
         await s.restore()
@@ -102,6 +116,7 @@ final class PurchaseTests: XCTestCase {
         XCTAssertEqual(s.message, "No purchases found for this Apple ID.")
         _ = try await session.buyProduct(identifier: Products.proMonthly)
         _ = try await session.buyProduct(identifier: StoreService.skinPack)
+        await wait("the test store has both purchases") { s.isPro && s.ownedPacks.contains(StoreService.skinPack) }
         let fresh = try await service()   // a new phone
         await fresh.restore()
         XCTAssertEqual(fresh.message, "Purchases restored.")

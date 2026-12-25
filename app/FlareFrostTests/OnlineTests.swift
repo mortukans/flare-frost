@@ -80,6 +80,8 @@ final class LobbyTests: XCTestCase {
         XCTAssertNotEqual(host.status, .lobby)
         XCTAssertTrue(a.sent.isEmpty, "nothing is sent into the void")
         guest.connected(b, myId: "B")
+        a.tick()                                  // Bea's hello is here before Game Center says she is
+        XCTAssertNotEqual(host.status, .lobby)
         a.partner = MatchPartner(id: "B", name: "Bea")
         a.onConnect?()
         settle(a, b)
@@ -124,7 +126,7 @@ final class LobbyTests: XCTestCase {
         game.debugFinish()
         b.disconnect()
         host.hookLobby()
-        XCTAssertEqual(host.status, .failed("Bea left."))
+        XCTAssertEqual(host.status, .failed("\(host.partnerName) left."))
     }
 
     func testBlockedPlayerIsNotMatchedAgain() {

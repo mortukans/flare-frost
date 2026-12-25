@@ -5,7 +5,7 @@
 //   -demo              sample progress (World 1 done, coins, skins) so menus look lived-in
 //   -pro               behave as a Pro subscriber
 //   -screen <name>     open straight on a screen: home, worlds, levels, game, pause, stuck, results,
-//                      unlocked, online, join, quick, lobby, disconnected, report, paywall, welcomePro,
+//                      unlocked, online, join, quick, lobby, lobbyLeft, disconnected, report, paywall, welcomePro,
 //                      skins, packs, daily, profile, settings, layout, emotes, tutorial, splash
 //   -level <id>        level for -screen game / results (default 2-4)
 

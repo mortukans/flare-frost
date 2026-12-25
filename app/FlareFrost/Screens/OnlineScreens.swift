@@ -270,7 +270,7 @@ struct LobbyView: View {
     @EnvironmentObject var store: StoreService
 
     var body: some View {
-        let demo = LaunchConfig.isUITest
+        let demo = LaunchConfig.isUITest && LaunchConfig.screen != "lobbyLeft"
         let connected = match.status == .lobby || demo
         let problem: String? = if case .failed(let msg) = match.status { msg } else { nil }
         VStack(alignment: .leading, spacing: 14) {

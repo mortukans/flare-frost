@@ -148,7 +148,7 @@ final class AppModel: ObservableObject {
         case "online": stack = [.home, .onlineHub]
         case "join": stack = [.home, .onlineHub, .joinCode]
         case "quick": stack = [.home, .onlineHub, .quickMatch(2)]
-        case "lobby": stack = [.home, .onlineHub, .lobby]
+        case "lobby", "lobbyLeft": stack = [.home, .onlineHub, .lobby]
         case "report": stack = [.home, .report]
         case "paywall": stack = [.home, .paywall]
         case "welcomePro": stack = [.home, .welcomePro]
