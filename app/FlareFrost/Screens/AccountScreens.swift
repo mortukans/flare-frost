@@ -181,7 +181,7 @@ struct ProfileView: View {
 
     private func stat(_ value: String, _ label: String, _ color: Color) -> some View {
         VStack(spacing: 2) {
-            Text(value).font(FFFont.display(22)).foregroundStyle(color).oneLine()
+            Text(value).font(FFFont.display(22)).foregroundStyle(color).oneLine(0.6)
             Text(label).font(FFFont.body(12)).foregroundStyle(FFColor.textSecondary).oneLine()
         }
         .padding(.horizontal, 6)
