@@ -76,8 +76,22 @@ final class StoreService: ObservableObject {
         if let s = products[Products.proYearly]?.subscription { trialAvailable = await s.isEligibleForIntroOffer }
     }
 
+    private var refreshing: Task<Void, Never>?
+
+    /// One at a time: a slow older check must not overwrite what a newer one found.
     @MainActor
     func refreshEntitlements() async {
+        let before = refreshing
+        let mine = Task { @MainActor [weak self] in
+            await before?.value
+            await self?.readEntitlements()
+        }
+        refreshing = mine
+        await mine.value
+    }
+
+    @MainActor
+    private func readEntitlements() async {
         var pro = false
         var packs: Set<String> = []
         for await result in Transaction.currentEntitlements {

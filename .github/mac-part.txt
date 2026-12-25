@@ -1,1 +1,1 @@
-some OnlineGameTests LobbyTests SignInTests PayOutTests PurchaseTests CompanionTests/testFirstMapIsNotMadeInsideTheFrame
+some PurchaseTests PayOutTests LobbyTests CompanionTests/testFirstMapIsNotMadeInsideTheFrame

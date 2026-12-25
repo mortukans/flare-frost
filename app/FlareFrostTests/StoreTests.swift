@@ -63,8 +63,10 @@ final class PurchaseTests: XCTestCase {
 
     func testCoinPackPaysOnceThroughTheBuyButton() async throws {
         let s = try await service(), before = SaveStore.shared.data.coins
-        let bought = await s.buy("lv.flarefrost.coins.small")
-        XCTAssertTrue(bought)
+        var bought: Bool?
+        Task { bought = await s.buy("lv.flarefrost.coins.small") }
+        for _ in 0..<300 where bought == nil { try await Task.sleep(nanoseconds: 100_000_000) }
+        XCTAssertEqual(bought, true, "coins \(SaveStore.shared.data.coins - before), busy \(s.busy), message \(s.message ?? "-"), transactions \(session.allTransactions().map { "\($0.productIdentifier) \($0.state.rawValue)" })")
         try await Task.sleep(nanoseconds: 1_000_000_000)
         XCTAssertEqual(SaveStore.shared.data.coins, before + 500)
         await s.restore()
@@ -103,6 +105,7 @@ final class PurchaseTests: XCTestCase {
         XCTAssertEqual(s.message, "No purchases found for this Apple ID.")
         _ = try await session.buyProduct(identifier: Products.proMonthly)
         _ = try await session.buyProduct(identifier: StoreService.skinPack)
+        await wait("the test store has both purchases") { s.isPro && s.ownedPacks.contains(StoreService.skinPack) }
         let fresh = try await service()   // a new phone
         await fresh.restore()
         XCTAssertEqual(fresh.message, "Purchases restored.")
