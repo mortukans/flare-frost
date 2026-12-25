@@ -176,6 +176,7 @@ jobs:
             -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
             -derivedDataPath "$RUNNER_TEMP/dd" \
             -only-testing:FlareFrostTests -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 3600 \
             SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || true
           grep -E "error:|Test Case .* failed|XCTAssert|Executed [0-9]+ tests|R2-1 |[*][*] (TEST|BUILD)" "$RUNNER_TEMP/xcodebuild.log" | sort -u | head -200 || true
           grep -qF "** TEST SUCCEEDED **" "$RUNNER_TEMP/xcodebuild.log"
