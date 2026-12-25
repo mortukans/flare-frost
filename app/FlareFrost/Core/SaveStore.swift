@@ -126,6 +126,8 @@ struct SaveData: Codable {
     var claimedChests: Set<Int> = []
     /// App Store transactions whose coins were paid out (saved together with the coins, so each pays exactly once).
     var paidTransactions: Set<String> = []
+    /// Pro was set to renew when the App Store last said so (nil: never heard). Keeps Pro on for a payer who is offline.
+    var proRenews: Bool?
     init() {}
 
     /// Missing or changed fields fall back to defaults, so a save from an older build still loads.
@@ -152,9 +154,10 @@ struct SaveData: Codable {
         seenWorldUnlock = (try? c.decodeIfPresent(Set<Int>.self, forKey: .seenWorldUnlock)) ?? d.seenWorldUnlock
         claimedChests = (try? c.decodeIfPresent(Set<Int>.self, forKey: .claimedChests)) ?? d.claimedChests
         paidTransactions = (try? c.decodeIfPresent(Set<String>.self, forKey: .paidTransactions)) ?? d.paidTransactions
+        proRenews = (try? c.decodeIfPresent(Bool.self, forKey: .proRenews)) ?? d.proRenews
     }
 
-    private enum CodingKeys: String, CodingKey { case records, failedTries, coins, ownedSkins, equipped, tutorialDone, consentAsked, completions, onlineGames, onlineWins, partners, deaths, dailyBest, blockedPlayers, settings, isProDebug, unlockAllDebug, seenWorldUnlock, claimedChests, paidTransactions }
+    private enum CodingKeys: String, CodingKey { case records, failedTries, coins, ownedSkins, equipped, tutorialDone, consentAsked, completions, onlineGames, onlineWins, partners, deaths, dailyBest, blockedPlayers, settings, isProDebug, unlockAllDebug, seenWorldUnlock, claimedChests, paidTransactions, proRenews }
 }
 
 final class SaveStore: ObservableObject {
@@ -280,6 +283,7 @@ final class SaveStore: ObservableObject {
         let id = data.equipped[hero.rawValue] ?? "\(hero.rawValue).classic"
         let classic = Skin.all.first { $0.hero == hero }!
         guard let skin = Skin.all.first(where: { $0.id == id }) else { return classic }
+        if skin.pack != nil && !data.ownedSkins.contains(id) { return classic }   // the pack was refunded
         return skin.proOnly && !proSkinsOn && !(LaunchConfig.isTestBuild && data.isProDebug) && !data.ownedSkins.contains(id) ? classic : skin
     }
 }

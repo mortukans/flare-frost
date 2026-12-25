@@ -48,7 +48,7 @@ final class PurchaseTests: XCTestCase {
         session.disableDialogs = true
         session.clearTransactions()
         // A reset test store numbers its transactions from 0 again; the real App Store never reuses a number.
-        SaveStore.shared.update { $0.paidTransactions = [] }
+        SaveStore.shared.update { $0.paidTransactions = []; $0.proRenews = nil }
         // A buy button needs the app in front.
         for _ in 0..<100 where UIApplication.shared.applicationState != .active { try await Task.sleep(nanoseconds: 100_000_000) }
     }
@@ -120,5 +120,108 @@ final class PurchaseTests: XCTestCase {
         for await r in Transaction.currentEntitlements { owned.append(r.unsafePayloadValue.productID) }
         XCTAssertTrue(fresh.isPro, "StoreKit lists \(owned); the test store has \(session.allTransactions().map { "\($0.productIdentifier) \($0.state.rawValue) expires \(String(describing: $0.expirationDate))" })")
         XCTAssertTrue(SaveStore.shared.data.ownedSkins.isSuperset(of: ["flare.lavaknight", "frost.icequeen"]))
+    }
+
+    // MARK: Second look
+
+    /// Paid, and the app was closed before it could hand out the coins. Then opened twice more.
+    func testUnfinishedCoinPackPaysOnceAfterRestarts() async throws {
+        let before = SaveStore.shared.data.coins
+        _ = try await session.buyProduct(identifier: "lv.flarefrost.coins.large")
+        for _ in 0..<2 {
+            let s = try await service()
+            await wait("the coins arrive") { SaveStore.shared.data.coins == before + 3500 }
+            try await Task.sleep(nanoseconds: 700_000_000)
+            XCTAssertEqual(SaveStore.shared.data.coins, before + 3500)
+            withExtendedLifetime(s) {}
+        }
+        var open = 0
+        for await _ in Transaction.unfinished { open += 1 }
+        XCTAssertEqual(open, 0, "handed out and finished")
+    }
+
+    /// The app was closed between handing out the coins and telling the App Store.
+    func testCoinsHandedOutButNotFinishedAreNotPaidAgain() async throws {
+        let before = SaveStore.shared.data.coins
+        let t = try await session.buyProduct(identifier: "lv.flarefrost.coins.small")
+        XCTAssertTrue(SaveStore.shared.payOut(coins: 500, transaction: String(t.id)))
+        let s = try await service()
+        try await Task.sleep(nanoseconds: 1_500_000_000)
+        XCTAssertEqual(SaveStore.shared.data.coins, before + 500)
+        withExtendedLifetime(s) {}
+    }
+
+    func testRefunds() async throws {
+        let s = try await service(), coins = SaveStore.shared.data.coins
+        SaveStore.shared.update { $0.isProDebug = false }
+        for id in [Products.proMonthly, StoreService.skinPack, "lv.flarefrost.coins.small"] { let ok = await s.buy(id); XCTAssertTrue(ok, id) }
+        SaveStore.shared.update { $0.equipped["flare"] = "flare.lavaknight" }
+        XCTAssertTrue(s.isPro); XCTAssertEqual(SaveStore.shared.equippedSkin(for: .flare).id, "flare.lavaknight")
+        for t in session.allTransactions() { try session.refundTransaction(identifier: UInt(t.identifier)) }
+        for _ in 0..<50 where s.isPro || !s.ownedPacks.isEmpty || SaveStore.shared.data.ownedSkins.contains("flare.lavaknight") {
+            await s.appBecameActive(); try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        XCTAssertFalse(s.isPro)
+        XCTAssertFalse(SaveStore.shared.data.ownedSkins.contains("flare.lavaknight"))
+        XCTAssertEqual(SaveStore.shared.equippedSkin(for: .flare).id, "flare.classic")
+        XCTAssertEqual(SaveStore.shared.data.coins, coins + 500, "a refund does not pay coins again")
+        SaveStore.shared.update { $0.equipped["flare"] = "flare.classic" }
+    }
+
+    /// The paid month passes while the phone is offline: iOS lists nothing any more, but nothing says it ended.
+    func testAPayingPlayerWhoIsOfflineKeepsPro() async throws {
+        let s = try await service()
+        SaveStore.shared.update { $0.isProDebug = false }
+        let bought = await s.buy(Products.proMonthly)
+        XCTAssertTrue(bought); XCTAssertTrue(s.isPro)
+        s.activeTransactions = { [] }
+        await s.appBecameActive()
+        XCTAssertTrue(s.isPro, "a paying player lost Pro"); XCTAssertTrue(SaveStore.shared.proSkinsOn)
+        // Cancelled: the App Store's answer counts, and Pro ends with the paid month.
+        let t = try XCTUnwrap(session.allTransactions().first)
+        try session.disableAutoRenewForTransaction(identifier: UInt(t.identifier))
+        for _ in 0..<50 where s.isPro { await s.appBecameActive(); try await Task.sleep(nanoseconds: 100_000_000) }
+        XCTAssertFalse(s.isPro)
+    }
+
+    func testWhatCountsAsStillPaying() {
+        XCTAssertTrue(StoreService.staysPro(.renews, lastKnown: nil))
+        XCTAssertTrue(StoreService.staysPro(.unknown, lastKnown: true))
+        XCTAssertTrue(StoreService.staysPro(.unknown, lastKnown: nil))
+        XCTAssertFalse(StoreService.staysPro(.unknown, lastKnown: false), "had cancelled")
+        XCTAssertFalse(StoreService.staysPro(.ended, lastKnown: true))
+    }
+
+    func testProStaysDuringTheGracePeriod() async throws {
+        session.billingGracePeriodIsEnabled = true
+        session.shouldEnterBillingRetryOnRenewal = true
+        let s = try await service()
+        SaveStore.shared.update { $0.isProDebug = false }
+        let bought = await s.buy(Products.proMonthly)
+        XCTAssertTrue(bought)
+        try session.forceRenewalOfSubscription(productIdentifier: Products.proMonthly)
+        let group = try XCTUnwrap(s.products[Products.proMonthly]?.subscription?.subscriptionGroupID)
+        var state: Product.SubscriptionInfo.RenewalState?
+        for _ in 0..<50 where state != .inGracePeriod {
+            state = try await Product.SubscriptionInfo.status(for: group).first?.state
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        XCTAssertEqual(state, .inGracePeriod)
+        await s.appBecameActive()
+        XCTAssertTrue(s.isPro)
+    }
+
+    /// iOS never answers: a second tap at once does nothing, and after a while the button works again.
+    func testAPurchaseThatNeverAnswersFreesTheButton() async throws {
+        let s = try await service()
+        s.busyLimit = 0.5
+        var asked = 0
+        s.purchase = { _ in asked += 1; try await Task.sleep(nanoseconds: 4_000_000_000); throw CancellationError() }
+        Task { _ = await s.buy("lv.flarefrost.coins.small") }
+        await wait("the purchase starts") { asked == 1 }
+        XCTAssertTrue(s.busy)
+        let second = await s.buy("lv.flarefrost.coins.small")
+        XCTAssertFalse(second); XCTAssertEqual(asked, 1, "a double tap asks twice")
+        await wait("the button works again") { !s.busy }
     }
 }
