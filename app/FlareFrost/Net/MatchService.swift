@@ -54,6 +54,12 @@ final class MatchService: NSObject, ObservableObject {
     private var quickMatching = false
     /// The partner left while we were still on the results screen.
     private var partnerGone = false
+    /// Guest: the host has shown itself (it sends the lobby as soon as we are connected).
+    private var hostHeard = false
+    private var tookOver = false
+    var hostWait: TimeInterval = 4
+    /// A match was found and the other phone is still connecting to it.
+    var connecting: Bool { if case .searching = status { return transport != nil }; return false }
     /// Both phones are connected: the app shows the lobby, wherever the player is.
     var onLobby: (() -> Void)?
     /// Called when the host starts the level: (levelId, local hero, transport, partner name).
@@ -229,6 +235,7 @@ final class MatchService: NSObject, ObservableObject {
             guard let self, let t, self.transport === t, t.partner != nil else { return }
             self.partnerJoined(t, myId: myId)
         }
+        status = .searching("Connecting to your partner")
         // A first message also means they are here (then the lobby takes over the messages).
         t.onMessage = { [weak self, weak t] m in t?.onConnect?(); if self?.status == .lobby { self?.receive(m) } }
     }
@@ -247,9 +254,26 @@ final class MatchService: NSObject, ObservableObject {
         hostReady = false
         guestReady = false
         searchStarted = nil
+        hostHeard = false
+        tookOver = false
         hookLobby()
         try? t.send(.hello(protocolVersion: netProtocolVersion, playerName: playerName, skinId: SaveStore.shared.equippedSkin(for: .flare).id, unlockedWorld: 1))
         onLobby?()
+        guard !isHost, roomCode == nil else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + hostWait) { [weak self, weak t] in
+            guard let self, let t, self.transport === t, self.status == .lobby else { return }
+            self.takeOverIfNobodyHosts()
+        }
+    }
+
+    /// 1.0.0 makes itself the guest when its match arrives before we are connected. Then both wait for a host: we become it.
+    private func takeOverIfNobodyHosts() {
+        guard !isHost, !hostHeard, roomCode == nil else { return }
+        tookOver = true
+        isHost = true
+        hostReady = false
+        guestReady = false
+        sendLobby()
     }
 
     /// The lobby owns the transport until the level starts (and again after "Play again together").
@@ -304,13 +328,17 @@ final class MatchService: NSObject, ObservableObject {
             partnerName = name
             if version != netProtocolVersion { status = .failed(Self.versionProblem) } else if isHost { sendLobby() }
         case .lobby(let levelId, let hero, let ready):
+            if tookOver { tookOver = false; isHost = false; guestReady = false }   // there was a host after all, only slow
             guard !isHost else { return }
+            hostHeard = true
             lobbyLevelId = levelId; hostHero = hero; hostReady = ready
             // A host on 1.0.0 forgets our "ready" when it comes back to the lobby after us: say it again.
             if guestReady { try? transport?.send(.ready(true)) }
         case .ready(let r):
+            takeOverIfNobodyHosts()   // only a guest says "ready"
             if isHost { guestReady = r }
         case .startLevel(let levelId, let hero, _):
+            if tookOver { tookOver = false; isHost = false }
             if !isHost, let t = transport {
                 lobbyLevelId = levelId
                 hostHero = hero
@@ -361,16 +389,14 @@ extension MatchService: GKMatchmakerViewControllerDelegate, GKLocalPlayerListene
     func matchmakerViewController(_ viewController: GKMatchmakerViewController, didFind match: GKMatch) {
         viewController.dismiss(animated: true)
         let transport = GameKitTransport(match: match)
-        DispatchQueue.main.async { self.connected(transport, myId: GKLocalPlayer.local.gamePlayerID) }
+        DispatchQueue.main.async { self.roomCode = nil; self.connected(transport, myId: GKLocalPlayer.local.gamePlayerID) }
     }
 
     /// A friend's invite was accepted from a notification or Messages.
     func player(_ player: GKPlayer, didAccept invite: GKInvite) {
         guard let vc = GKMatchmakerViewController(invite: invite) else { return }
         vc.matchmakerDelegate = self
-        DispatchQueue.main.async {
-            self.roomCode = nil
-            MatchService.present(vc)
-        }
+        // An open room keeps its code (and its host) until the invite really turns into a match.
+        DispatchQueue.main.async { MatchService.present(vc) }
     }
 }
