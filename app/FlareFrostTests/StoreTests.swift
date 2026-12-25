@@ -105,7 +105,7 @@ final class PurchaseTests: XCTestCase {
         XCTAssertFalse(s.trialAvailable, "no second trial is promised")
     }
 
-    func testRestoreBringsBackProAndTheSkinPack() async throws {
+    func testANewPhoneRestoresProAndTheSkinPack() async throws {
         let s = try await service()
         SaveStore.shared.update { $0.isProDebug = false; $0.ownedSkins.subtract(["flare.lavaknight", "frost.icequeen"]) }
         await s.restore()
@@ -116,7 +116,9 @@ final class PurchaseTests: XCTestCase {
         let fresh = try await service()   // a new phone
         await fresh.restore()
         XCTAssertEqual(fresh.message, "Purchases restored.")
-        XCTAssertTrue(fresh.isPro)
+        var owned: [String] = []
+        for await r in Transaction.currentEntitlements { owned.append(r.unsafePayloadValue.productID) }
+        XCTAssertTrue(fresh.isPro, "StoreKit lists \(owned); the test store has \(session.allTransactions().map { "\($0.productIdentifier) \($0.state.rawValue) expires \(String(describing: $0.expirationDate))" })")
         XCTAssertTrue(SaveStore.shared.data.ownedSkins.isSuperset(of: ["flare.lavaknight", "frost.icequeen"]))
     }
 }
