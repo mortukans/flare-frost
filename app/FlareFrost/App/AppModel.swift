@@ -33,7 +33,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var session: GameSession?
     @Published var consentPrompt = false
     let save = SaveStore.shared
-    let store = StoreService()
+    let store = StoreService(loadNow: !LaunchConfig.isUnitTest)
     let match = MatchService()
 
     var top: Route { stack.last ?? .home }

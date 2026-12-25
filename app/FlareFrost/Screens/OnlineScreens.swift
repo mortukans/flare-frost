@@ -422,7 +422,7 @@ struct ReportPlayerView: View {
                 }
                 Spacer()
             } else {
-                Text("What happened? Blocking works right away. You can also email us a report on the next screen.").font(FFFont.body(15)).foregroundStyle(FFColor.textSecondary)
+                Text("What happened? Blocking works right away. You can also email us a report on the next screen.").font(FFFont.body(FFLayout.isSmall ? 13 : 15)).foregroundStyle(FFColor.textSecondary).lineLimit(2).minimumScaleFactor(0.8)
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                     ForEach(reasons, id: \.self) { r in
                         Button { reason = r } label: {
