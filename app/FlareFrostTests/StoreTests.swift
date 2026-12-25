@@ -1,6 +1,7 @@
 import XCTest
 import StoreKit
 import StoreKitTest
+import UIKit
 @testable import FlareFrost
 
 final class PayOutTests: XCTestCase {
@@ -44,7 +45,17 @@ final class PurchaseTests: XCTestCase {
         session.resetToDefaultState()
         session.disableDialogs = true
         session.clearTransactions()
+        // A buy button needs the app in front, and the test store of a new simulator needs one purchase to wake up.
+        for _ in 0..<100 where UIApplication.shared.applicationState != .active { try await Task.sleep(nanoseconds: 100_000_000) }
+        if !Self.warm {
+            _ = try? await session.buyProduct(identifier: "lv.flarefrost.coins.small")
+            try await Task.sleep(nanoseconds: 2_000_000_000)
+            session.clearTransactions()
+            Self.warm = true
+        }
+        print("Golden store ready: app state \(UIApplication.shared.applicationState.rawValue)")
     }
+    private static var warm = false
 
     override func tearDown() async throws { session?.clearTransactions() }
 

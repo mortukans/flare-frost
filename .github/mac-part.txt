@@ -1,1 +1,1 @@
-some PurchaseTests PayOutTests LobbyTests CompanionTests/testFirstMapIsNotMadeInsideTheFrame
+unit
