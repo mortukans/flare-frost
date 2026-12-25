@@ -50,6 +50,7 @@ final class PurchaseTests: XCTestCase {
 
     private func service() async throws -> StoreService {
         let s = StoreService()
+        s.syncWithAppStore = {}
         await s.load()
         XCTAssertEqual(Set(s.products.keys), Set(StoreService.allIds), "the test store has every product")
         return s

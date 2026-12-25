@@ -21,6 +21,8 @@ final class StoreService: ObservableObject {
     @Published private(set) var trialAvailable = true
 
     private var updates: Task<Void, Never>?
+    /// Asks the App Store again (it may ask for the Apple ID). Tests replace it: there is nobody to sign in.
+    var syncWithAppStore: () async throws -> Void = { try await AppStore.sync() }
 
     var isPro: Bool { subscribed || LaunchConfig.forcePro || (LaunchConfig.isTestBuild && SaveStore.shared.data.isProDebug) }
 
@@ -140,7 +142,7 @@ final class StoreService: ObservableObject {
         busy = true
         defer { busy = false }
         do {
-            try await AppStore.sync()
+            try await syncWithAppStore()
             await refreshEntitlements()
             message = subscribed || !ownedPacks.isEmpty ? "Purchases restored." : "No purchases found for this Apple ID."
         } catch {

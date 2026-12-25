@@ -227,7 +227,8 @@ final class MatchService: NSObject, ObservableObject {
             guard let self, let t, self.transport === t, t.partner != nil else { return }
             self.partnerJoined(t, myId: myId)
         }
-        t.onMessage = { [weak t] m in t?.onConnect?(); t?.onMessage?(m) }   // a first message also means they are here
+        // A first message also means they are here (then the lobby takes over the messages).
+        t.onMessage = { [weak self, weak t] m in t?.onConnect?(); if self?.status == .lobby { self?.receive(m) } }
     }
 
     private func partnerJoined(_ t: MatchTransport, myId: String) {

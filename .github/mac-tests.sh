@@ -20,7 +20,8 @@ newsim() { # label, device types to try; sets UDID
 run() { # label, xcodebuild test arguments
   local label=$1; shift
   xcodebuild test-without-building -project FlareFrost.xcodeproj -scheme FlareFrost -configuration Debug -destination "id=$UDID" \
-    -derivedDataPath "$DERIVED_DATA" -clonedSourcePackagesDirPath "$PACKAGES_DIR" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO "$@" > "$OUT/$label.txt" 2>&1
+    -derivedDataPath "$DERIVED_DATA" -clonedSourcePackagesDirPath "$PACKAGES_DIR" -parallel-testing-enabled NO \
+    -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 1800 CODE_SIGNING_ALLOWED=NO "$@" > "$OUT/$label.txt" 2>&1
   local ok=$?
   grep -E "error:|Test Case .* (failed|passed)|Executed [0-9]+ tests|Golden |R3-1 edges|[*][*] " "$OUT/$label.txt" | sort -u | tee "$OUT/$label-summary.txt" | grep -E "error:|failed|Executed"
   [ $ok = 0 ] || FAILED="$FAILED $label"
