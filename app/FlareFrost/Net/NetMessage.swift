@@ -114,16 +114,26 @@ enum NetRates {
 
 /// Anything that can send and receive NetMessages. GameKit for v1.
 protocol MatchTransport: AnyObject {
+    /// The other player, or nil while their phone is still connecting.
+    var partner: MatchPartner? { get }
+    /// The other phone has connected (only called if `partner` was nil at first).
+    var onConnect: (() -> Void)? { get set }
     var onMessage: ((NetMessage) -> Void)? { get set }
     var onDisconnect: (() -> Void)? { get set }
     func send(_ message: NetMessage) throws
     func disconnect()
 }
 
+struct MatchPartner: Equatable {
+    var id: String
+    var name: String
+}
+
 /// GameKit transport. Messages are JSON-encoded to start with; switch heroState to a
 /// fixed binary layout if bandwidth becomes a problem.
 final class GameKitTransport: NSObject, MatchTransport, GKMatchDelegate {
     let match: GKMatch
+    var onConnect: (() -> Void)?
     var onMessage: ((NetMessage) -> Void)?
     var onDisconnect: (() -> Void)?
 
@@ -134,6 +144,12 @@ final class GameKitTransport: NSObject, MatchTransport, GKMatchDelegate {
         self.match = match
         super.init()
         match.delegate = self
+    }
+
+    /// GameKit hands over a match before the other phone is connected; until then nothing can be sent.
+    var partner: MatchPartner? {
+        guard match.expectedPlayerCount == 0, let p = match.players.first else { return nil }
+        return MatchPartner(id: p.gamePlayerID, name: p.displayName)
     }
 
     func send(_ message: NetMessage) throws {
@@ -148,7 +164,13 @@ final class GameKitTransport: NSObject, MatchTransport, GKMatchDelegate {
     }
 
     func match(_ match: GKMatch, player: GKPlayer, didChange state: GKPlayerConnectionState) {
-        if state == .disconnected { DispatchQueue.main.async { [weak self] in self?.onDisconnect?() } }
+        DispatchQueue.main.async { [weak self] in
+            if state == .disconnected { self?.onDisconnect?() } else if state == .connected { self?.onConnect?() }
+        }
+    }
+
+    func match(_ match: GKMatch, didFailWithError error: Error?) {
+        DispatchQueue.main.async { [weak self] in self?.onDisconnect?() }
     }
 
     func disconnect() {
