@@ -461,6 +461,7 @@ final class CompanionBrain {
     private var nav: CompanionNav?
     private var navSignature = ""
     private var navBuilding = false
+    var hasMap: Bool { nav != nil }
     private var lastNavCheck = -1.0
     /// Tests build the graph on the calling thread.
     var synchronousNav = false
@@ -558,6 +559,8 @@ final class CompanionBrain {
         guard let me = w.heroes[buddy], me.alive, let pTile = w.heroTile(player), let pb = w.heroes[player] else { return HeroInput() }
         if w.platforms.contains(where: { $0.delta != .zero }) { lastLiftMove = t }
         refreshNav(w, t)
+        // No map yet (the first moment of a level): stand still, and do not give up jobs for want of a path.
+        guard hasMap else { return HeroInput() }
         trackPlayer(pb, tile: pTile, t)
         flying = false
         if let current = move, current.0.kind == .air {
@@ -613,7 +616,8 @@ final class CompanionBrain {
         let snap = w.navSnapshot(for: buddy)
         guard snap.signature != navSignature else { return }
         navSignature = snap.signature
-        if synchronousNav || nav == nil {
+        // The first map too is made off the game's thread: on a tall level it takes long enough to freeze the picture.
+        if synchronousNav {
             nav = CompanionNav(snapshot: snap)
             navBuiltAt = t
             return
