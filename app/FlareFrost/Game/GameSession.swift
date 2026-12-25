@@ -107,6 +107,8 @@ final class GameSession: ObservableObject {
     private var lastRemoteTick: UInt32 = 0
     private var lastReliableSnapshot: WorldSnapshot?
     private var partnerPaused = false
+    /// The day this level belongs to: finished after midnight, it is still that day's challenge.
+    var dailyKey = DailyKey.today
 
     var isSolo: Bool { if case .online = mode { return false }; return true }
     var isOnline: Bool { !isSolo }
@@ -400,7 +402,7 @@ final class GameSession: ObservableObject {
         let allGems = g.flare == g.flareTotal && g.frost == g.frostTotal
         let saved = store.finish(level: level, time: time, allGems: allGems, assist: world.assist)
         if mode == .daily {
-            let key = DailyKey.today
+            let key = dailyKey
             store.update { d in
                 if d.dailyBest[key].map({ time < $0 }) ?? true { d.dailyBest[key] = time }
             }

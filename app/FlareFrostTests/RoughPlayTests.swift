@@ -362,3 +362,15 @@ final class AdsAndGameTests: XCTestCase {
         withExtendedLifetime(b) {}
     }
 }
+
+final class DailyTests: XCTestCase {
+    func testADailyFinishedAfterMidnightCountsForItsOwnDay() throws {
+        let save = SaveStore.shared, before = save.data
+        defer { save.update { $0 = before } }
+        save.update { $0.dailyBest = [:] }
+        let s = GameSession(level: try XCTUnwrap(Catalog.shared.level("1-1")), mode: .daily)
+        s.dailyKey = "2000-01-01"     // it was started yesterday
+        s.debugFinish()
+        XCTAssertEqual(Array(save.data.dailyBest.keys), ["2000-01-01"], "today's challenge looks done, and it was never played")
+    }
+}
