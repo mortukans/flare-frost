@@ -47,6 +47,8 @@ struct GameScreen: View {
             if phase == .complete, let r = session.result { app.showResults(r) }
         }
         .onAppear {
+            // The partner finished the level while we were in Settings: this screen was not there to notice.
+            if session.phase == .complete, let r = session.result { app.showResults(r) }
             if LaunchConfig.screen == "pause" { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { session.pause() } }
             if LaunchConfig.screen == "stuck" { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { session.phase = .stuck } }
             if LaunchConfig.screen == "disconnected" { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { session.phase = .partnerLost } }
