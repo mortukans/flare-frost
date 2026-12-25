@@ -126,7 +126,7 @@ final class LobbyTests: XCTestCase {
         game.debugFinish()
         b.disconnect()
         host.hookLobby()
-        XCTAssertEqual(host.status, .failed("Bea left."))
+        XCTAssertEqual(host.status, .failed("\(host.partnerName) left."))
     }
 
     func testBlockedPlayerIsNotMatchedAgain() {

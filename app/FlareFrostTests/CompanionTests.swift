@@ -192,7 +192,7 @@ final class CompanionTests: XCTestCase {
 
     /// The first map used to be made inside the first frame: the picture froze at the start and after every death.
     func testFirstMapIsNotMadeInsideTheFrame() throws {
-        for id in ["4-12", allLevelIds.last!] {
+        for id in ["1-2", "4-12", allLevelIds.last!] {
             let w = GameWorld(level: try level(id))
             let b = CompanionBrain(buddy: .frost, script: w.level.companion, lines: LineBook())
             b.levelStarted(time: 0)
@@ -207,6 +207,7 @@ final class CompanionTests: XCTestCase {
             XCTAssertTrue(b.hasMap, "\(id): the map never came")
             print(String(format: "Golden first map %@: %.0f ms, off the game's thread", id, Date().timeIntervalSince(began) * 1000))
             XCTAssertEqual(w.heroes[.frost]!.pos.x, spot.x, accuracy: 1, "\(id): the buddy moved without a map")
+            guard id == "1-2" else { continue }   // here the first job needs nothing from the player, only a path
             for _ in 0..<600 where b.log.isEmpty { w.step(Physics.fixedStep, inputs: [.frost: b.tick(world: w)]) }
             XCTAssertFalse(b.log.isEmpty, "\(id): the buddy starts working once it has a map")
         }
