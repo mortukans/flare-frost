@@ -100,6 +100,12 @@ final class StoreService: ObservableObject {
 
     @MainActor
     private func readEntitlements() async {
+        // Paid but not handed out yet. iOS announces these only once; if that was missed, they are found here.
+        for await result in Transaction.unfinished {
+            guard case .verified(let t) = result else { continue }
+            payOut(t)
+            await t.finish()
+        }
         var pro = false
         var packs: Set<String> = []
         for t in await activeTransactions() where t.revocationDate == nil {

@@ -128,6 +128,7 @@ final class PurchaseTests: XCTestCase {
     func testUnfinishedCoinPackPaysOnceAfterRestarts() async throws {
         let before = SaveStore.shared.data.coins
         _ = try await session.buyProduct(identifier: "lv.flarefrost.coins.large")
+        try await Task.sleep(nanoseconds: 2_000_000_000)   // the announcement passes with nobody listening
         for _ in 0..<2 {
             let s = try await service()
             await wait("the coins arrive") { SaveStore.shared.data.coins == before + 3500 }
