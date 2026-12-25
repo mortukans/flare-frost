@@ -95,6 +95,15 @@ final class AppModel: ObservableObject {
         Ads.shared.start()
     }
 
+    /// Leaving the results, maybe after an ad. If a partner connected behind the ad, the lobby is open now and stays:
+    /// going on would start a solo level over it or end the match.
+    func leaveResults(_ r: LevelResult, ads: Ads = .shared, then next: @escaping () -> Void) {
+        ads.showInterstitialIfDue(online: r.partnerName != nil || store.isPro) { [weak self] in
+            guard let self, self.isResults(self.top) else { return }
+            next()
+        }
+    }
+
     func endGame() {
         let wasOnline = session?.isOnline ?? false
         session = nil
@@ -102,7 +111,8 @@ final class AppModel: ObservableObject {
             while stack.count > 1 && (top == .game || isResults(top)) { stack.removeLast() }
         }
         // Also after "Keep playing solo", when the match is over but not yet cleared away.
-        if wasOnline || match.transport != nil { match.cancel() }
+        // Not while a partner found during a solo level is still connecting.
+        if wasOnline || (match.transport != nil && !match.connecting) { match.cancel() }
     }
 
     /// A partner connected: by room code, quick match (maybe while playing solo) or an accepted invite (from any screen).

@@ -49,6 +49,15 @@ final class Ads: NSObject, ObservableObject, FullScreenContentDelegate {
     private var afterInterstitial: (() -> Void)?
     private var rewardDone: ((Bool) -> Void)?
     private var earned = false
+    private var openedAt = Date.distantPast
+    /// Tests: stands in for an ad that is ready to be shown.
+    var standIn: (() -> Void)?
+    /// An ad is opening or on screen. The buttons under it still take a quick second tap; that must not start the
+    /// game behind the ad. (If an ad never reports its end, the next tap after 3 s counts again.)
+    private var showing: Bool {
+        guard rewardDone != nil || afterInterstitial != nil else { return false }
+        return Date().timeIntervalSince(openedAt) < 3 || Self.somethingIsPresented
+    }
 
     // MARK: Consent + start
 
@@ -146,38 +155,53 @@ final class Ads: NSObject, ObservableObject, FullScreenContentDelegate {
 
     /// Leaving the results screen: shows an interstitial if one is due, then runs `next`.
     func showInterstitialIfDue(online: Bool, then next: @escaping () -> Void) {
-        guard !AdsConfig.sdkOff, !isPro(), !online, ready,
+        if showing { return }
+        guard !isPro(), !online,
               completionsSinceAd >= AdRules.interstitialEveryNthCompletion,
               Date().timeIntervalSince(lastInterstitial) >= AdRules.interstitialMinInterval,
-              let ad = interstitial, let vc = Self.topViewController() else {
+              let show = standIn ?? takeInterstitial() else {
             next()
             return
         }
-        interstitial = nil
         completionsSinceAd = 0
         lastInterstitial = Date()
+        openedAt = Date()
         afterInterstitial = next
-        ad.fullScreenContentDelegate = self
-        ad.present(from: vc)
+        show()
+    }
+
+    private func takeInterstitial() -> (() -> Void)? {
+        guard !AdsConfig.sdkOff, ready, let ad = interstitial, let vc = Self.topViewController() else { return nil }
+        interstitial = nil
+        return { ad.fullScreenContentDelegate = self; ad.present(from: vc) }
     }
 
     // MARK: Rewarded
 
     /// The player chose to watch an ad. `done(true)` = give the reward.
     func showRewarded(_ done: @escaping (Bool) -> Void) {
-        if AdsConfig.sdkOff || isPro() { done(true); return }
-        guard let ad = rewarded, let vc = Self.topViewController() else {
+        if showing { return }
+        if (AdsConfig.sdkOff && standIn == nil) || isPro() { done(true); return }
+        guard let show = standIn ?? takeRewarded() else {
             // No ad ready (offline, no fill, consent refused): give it anyway.
             loadRewarded()
             done(true)
             return
         }
-        rewarded = nil
         earned = false
+        openedAt = Date()
         rewardDone = done
-        ad.fullScreenContentDelegate = self
-        ad.present(from: vc) { [weak self] in
-            DispatchQueue.main.async { self?.earned = true }
+        show()
+    }
+
+    private func takeRewarded() -> (() -> Void)? {
+        guard let ad = rewarded, let vc = Self.topViewController() else { return nil }
+        rewarded = nil
+        return {
+            ad.fullScreenContentDelegate = self
+            ad.present(from: vc) { [weak self] in
+                DispatchQueue.main.async { self?.earned = true }
+            }
         }
     }
 
@@ -195,7 +219,7 @@ final class Ads: NSObject, ObservableObject, FullScreenContentDelegate {
         }
     }
 
-    private func finishFullScreen(failed: Bool) {
+    func finishFullScreen(failed: Bool) {
         if let done = rewardDone {
             rewardDone = nil
             done(failed || earned)
@@ -206,6 +230,10 @@ final class Ads: NSObject, ObservableObject, FullScreenContentDelegate {
         }
         loadInterstitial()
         loadRewarded()
+    }
+
+    private static var somethingIsPresented: Bool {
+        UIApplication.shared.connectedScenes.contains { ($0 as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController != nil }
     }
 
     private static func topViewController() -> UIViewController? {
