@@ -24,6 +24,7 @@ struct RootView: View {
     @EnvironmentObject var app: AppModel
     @EnvironmentObject var save: SaveStore
     @EnvironmentObject var match: MatchService
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ZStack {
@@ -55,7 +56,14 @@ struct RootView: View {
             let store = app.store
             Ads.shared.isPro = { store.isPro }
             // Returning players: consent was already asked after their tutorial, so start ads at launch.
-            if save.data.consentAsked { Ads.shared.start() }
+            // Only once we know whether they have Pro: Pro players get no ads and no questions about them.
+            Task {
+                await store.appBecameActive()
+                if save.data.consentAsked { Ads.shared.start() }
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await app.store.appBecameActive() } }
         }
     }
 

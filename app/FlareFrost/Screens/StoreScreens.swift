@@ -61,11 +61,11 @@ struct PaywallView: View {
                     plan(yearly: false)
                     Button {
                         Task { if await store.buy(yearly ? Products.proYearly : Products.proMonthly) { app.replaceTop(.welcomePro) } }
-                    } label: { Label(yearly ? "Start free trial" : "Subscribe", systemImage: "crown") }
+                    } label: { Label(yearly && store.trialAvailable ? "Start free trial" : "Subscribe", systemImage: "crown") }
                     .buttonStyle(.gem(.gold, height: 58))
                     .disabled(store.busy)
                     .accessibilityIdentifier("paywall.buy")
-                    Text(yearly ? "7 days free, then \(store.price(Products.proYearly) ?? "€29.99") a year. Cancel any time in Settings." : "Renews every month. Cancel any time in Settings.")
+                    Text(yearly ? "\(store.trialAvailable ? "7 days free, then " : "")\(store.price(Products.proYearly) ?? "€29.99") a year. Cancel any time in Settings." : "Renews every month. Cancel any time in Settings.")
                         .font(FFFont.body(13)).foregroundStyle(FFColor.textSecondary).multilineTextAlignment(.center)
                     if let m = store.message {
                         Text(m).font(FFFont.body(13)).foregroundStyle(PColor.trimGold).multilineTextAlignment(.center)
@@ -106,7 +106,7 @@ struct PaywallView: View {
                 .frame(width: 28, height: 28)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(isYearly ? "Yearly" : "Monthly") · \(price)").font(FFFont.display(21)).foregroundStyle(FFColor.snow).oneLine()
-                    if isYearly { Text("7 days free, then \(store.yearlyPerMonth ?? "€2.50") a month").font(FFFont.body(14)).foregroundStyle(PColor.trimGoldLight).oneLine() }
+                    if isYearly { Text("\(store.trialAvailable ? "7 days free, then " : "")\(store.yearlyPerMonth ?? "€2.50") a month").font(FFFont.body(14)).foregroundStyle(PColor.trimGoldLight).oneLine() }
                 }
                 Spacer()
             }
@@ -249,7 +249,7 @@ struct ShopSkinsView: View {
     /// Collectible card: rarity border and label, hero, name, status (premium P6).
     private func skinCell(_ s: Skin) -> some View {
         let owned = save.data.ownedSkins.contains(s.id) || (s.proOnly && store.isPro)
-        let equipped = save.data.equipped[s.hero.rawValue] == s.id
+        let equipped = save.equippedSkin(for: s.hero).id == s.id
         let tint = s.rarity.color
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         return Button {

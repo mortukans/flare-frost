@@ -124,6 +124,8 @@ struct SaveData: Codable {
     var unlockAllDebug = false              // TestFlight-only: every world and level open
     var seenWorldUnlock: Set<Int> = [1]
     var claimedChests: Set<Int> = []
+    /// App Store transactions whose coins were paid out (saved together with the coins, so each pays exactly once).
+    var paidTransactions: Set<String> = []
     init() {}
 
     /// Missing or changed fields fall back to defaults, so a save from an older build still loads.
@@ -149,9 +151,10 @@ struct SaveData: Codable {
         unlockAllDebug = (try? c.decodeIfPresent(Bool.self, forKey: .unlockAllDebug)) ?? d.unlockAllDebug
         seenWorldUnlock = (try? c.decodeIfPresent(Set<Int>.self, forKey: .seenWorldUnlock)) ?? d.seenWorldUnlock
         claimedChests = (try? c.decodeIfPresent(Set<Int>.self, forKey: .claimedChests)) ?? d.claimedChests
+        paidTransactions = (try? c.decodeIfPresent(Set<String>.self, forKey: .paidTransactions)) ?? d.paidTransactions
     }
 
-    private enum CodingKeys: String, CodingKey { case records, failedTries, coins, ownedSkins, equipped, tutorialDone, consentAsked, completions, onlineGames, onlineWins, partners, deaths, dailyBest, blockedPlayers, settings, isProDebug, unlockAllDebug, seenWorldUnlock, claimedChests }
+    private enum CodingKeys: String, CodingKey { case records, failedTries, coins, ownedSkins, equipped, tutorialDone, consentAsked, completions, onlineGames, onlineWins, partners, deaths, dailyBest, blockedPlayers, settings, isProDebug, unlockAllDebug, seenWorldUnlock, claimedChests, paidTransactions }
 }
 
 final class SaveStore: ObservableObject {
@@ -194,6 +197,14 @@ final class SaveStore: ObservableObject {
         guard chestReady(world: world) else { return nil }
         update { $0.claimedChests.insert(world); $0.coins += Progression.chestCoins }
         return Progression.chestCoins
+    }
+
+    /// Pays out a coin purchase. The App Store may deliver the same one twice (the app closed at the wrong moment).
+    @discardableResult
+    func payOut(coins: Int, transaction: String) -> Bool {
+        guard !data.paidTransactions.contains(transaction) else { return false }
+        update { $0.paidTransactions.insert(transaction); $0.coins += coins }
+        return true
     }
 
     /// A crown for every world with all its stars; any crown gives the gold profile frame.
@@ -262,8 +273,13 @@ final class SaveStore: ObservableObject {
         return Catalog.shared.dailyLevel(from: open)
     }
 
+    /// False once Pro has run out (set by StoreService). Pro skins are then put away, and come back with Pro.
+    @Published var proSkinsOn = true
+
     func equippedSkin(for hero: Hero) -> Skin {
         let id = data.equipped[hero.rawValue] ?? "\(hero.rawValue).classic"
-        return Skin.all.first { $0.id == id } ?? Skin.all.first { $0.hero == hero }!
+        let classic = Skin.all.first { $0.hero == hero }!
+        guard let skin = Skin.all.first(where: { $0.id == id }) else { return classic }
+        return skin.proOnly && !proSkinsOn && !(LaunchConfig.isTestBuild && data.isProDebug) && !data.ownedSkins.contains(id) ? classic : skin
     }
 }
