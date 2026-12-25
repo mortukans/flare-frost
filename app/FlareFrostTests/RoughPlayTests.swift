@@ -50,8 +50,9 @@ final class MixedVersionLobbyTests: XCTestCase {
         let (a, b) = LoopbackTransport.pair(delay: 3)
         let new = MatchService(); new.hostWait = 5
         new.connected(b, myId: "B")
-        _ = Lobby100(a, me: "A", knew: false)
+        let old = Lobby100(a, me: "A", knew: false)
         try? a.send(.ready(true)); run(0.1, a, b)
+        XCTAssertFalse(old.isHost)
         XCTAssertTrue(new.isHost); XCTAssertTrue(new.guestReady)
     }
 
@@ -250,24 +251,14 @@ final class RoughNetworkTests: XCTestCase {
 
     /// The guest runs up to an ice wall and melts it the moment it is in reach. The host draws the guest a little behind.
     func testAWallMeltedByARunningGuestIsMeltedOnBothPhones() throws {
-        var spot: (String, Int, Int)?
-        for l in Catalog.shared.levels where spot == nil && l.companion != nil {
-            let w = GameWorld(level: l)
-            for r in 1..<(w.rows - 1) where spot == nil {
-                for c in 8..<w.cols where w.tile(c, r) == .iceWall && w.tile(c, r + 1) == .stone
-                    && (1...7).allSatisfy({ w.tile(c - $0, r) == .empty && w.tile(c - $0, r + 1) == .stone })
-                    && l.objects.allSatisfy({ abs(($0.x ?? -99) - c) > 9 || abs(($0.y ?? -99) - r) > 2 }) { spot = (l.id, c, r); break }
-            }
-        }
-        let (id, c, r) = try XCTUnwrap(spot, "no level with a wall to run up to")
-        print("Golden wall \(id) at \(c), \(r)")
-        try start(id, delay: 6, host: .frost)
-        let at = CGPoint(x: guest.world.tileRect(c - 6, r).midX, y: guest.world.tileRect(c, r).minY)
-        guest.world.heroes[.flare]!.pos = at
+        try start("1-1", delay: 6, host: .frost)
+        let c = 15, r = 9     // the wall of 1-1, with open floor to its right
+        XCTAssertEqual(guest.world.tile(c, r), .iceWall)
+        guest.world.heroes[.flare]!.pos = CGPoint(x: guest.world.tileRect(c + 6, r).midX, y: guest.world.tileRect(c, r).minY)
         for _ in 0..<40 { frame() }
-        guest.controls.moveX = 1
+        guest.controls.moveX = -1
         for _ in 0..<120 {
-            if guest.world.melted.isEmpty, guest.world.col(guest.world.heroes[.flare]!.pos.x) == c - 2 { guest.controls.powerQueued = true }
+            if guest.world.melted.isEmpty, guest.world.col(guest.world.heroes[.flare]!.pos.x) == c + 2 { guest.controls.powerQueued = true }
             frame()
             if !guest.world.melted.isEmpty { guest.controls.moveX = 0 }
         }
